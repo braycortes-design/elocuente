@@ -18,6 +18,13 @@ FONDO, TINTA, TENUE = "#0a0f12", "#dfe6e9", "#8a979d"
 TEAL, AMBAR, ROJO = "#2fa3ae", "#d9822a", "#d8483c"
 
 
+def titulo(ax, t, tam):
+    """Número de panel en gris tenue y nombre en tinta, como lámina de atlas."""
+    n, _, nombre = t.partition("  ")
+    ax.annotate(n, xy=(0, 1), xycoords="axes fraction", xytext=(0, 9), textcoords="offset points", color=TENUE, fontsize=tam - 1.5, va="bottom")
+    ax.annotate(nombre, xy=(0, 1), xycoords="axes fraction", xytext=(tam * 1.25, 9), textcoords="offset points", color=TINTA, fontsize=tam, va="bottom")
+
+
 def a_rejilla(src, ref, orden=1):
     M = np.linalg.inv(src.affine) @ ref.affine
     return ndi.affine_transform(np.asanyarray(src.dataobj).squeeze().astype(float), M[:3, :3], M[:3, 3],
@@ -118,7 +125,7 @@ def main(CASO, AFNI, OUT, lang="es"):
     for a, t in zip(axs, titulos):
         a.set_facecolor(FONDO); a.set_xticks([]); a.set_yticks([]); a.set_aspect("equal", adjustable="datalim")
         for s in a.spines.values(): s.set_visible(False)
-        a.set_title(t, color=TINTA, fontsize=14, loc="left", pad=8)
+        titulo(a, t, 14)
     axs[0].text(0.02, 0.98, "D" if LANG == "es" else "R", transform=axs[0].transAxes, color=TENUE, fontsize=12, va="top")
     fig.savefig(OUT, facecolor=FONDO, dpi=150, bbox_inches="tight", pad_inches=0.15); print(OUT, f"corte de lenguaje z={pk}, lesión z={lk}")
 

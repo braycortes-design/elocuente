@@ -1,7 +1,6 @@
 # Referencia técnica
 
-Lo que hace falta para instalar Elocuente en otro servidor, integrarlo con otra cosa o encontrar un archivo.
-La descripción general está en el [README](../README.md).
+La descripción general y la instalación están en el [README](../README.md).
 
 ## Dependencias
 
@@ -50,7 +49,7 @@ La consola queda en `https://<máquina>.<red>.ts.net:8791/app/`. Sin HTTPS, se s
 | [`docs/`](.) | Imágenes del README (`img/`) y los scripts que las generan (`render/`). `render/renderizar.sh` las rehace todas. |
 | [`pruebas/`](../pruebas/) | Pruebas de interfaz con Playwright. |
 
-El repositorio no guarda datos: ni NIfTI, ni DICOM, ni tractos, ni casos, ni la configuración con la clave.
+El repositorio no guarda NIfTI, DICOM, tractos, casos ni la configuración con la clave.
 
 ## Formato de `caso.json`
 

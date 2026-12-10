@@ -14,7 +14,8 @@ AFNI="${AFNI_DEMO:-$HOME/casos/demo_ds000114/sub-07_ses-test/afni}"
 CASO="${CASO_DEMO:-$HOME/casos/suite/demo_bisturi}"   # caso de demostración ya procesado (con lesión simulada)
 PYH="${PYH:-$HOME/venvs/hdlab/bin/python}"            # matplotlib, nibabel, scipy y pydicom
 mkdir -p "$T/render" "$RAIZ/docs/img"
-"$PY" "$AQUI/bold.py" pasos "$AFNI" "$D" "$RAIZ/docs/img/bold_pasos.png"
+"$PY" "$AQUI/bold.py" pasos "$AFNI" "$D" "$RAIZ/docs/img/bold_pasos.png" es
+"$PY" "$AQUI/bold.py" pasos "$AFNI" "$D" "$RAIZ/docs/img/bold_pasos_en.png" en
 python3 "$AQUI/conexion.py" "$RAIZ/docs/img/conexion.svg" "$RAIZ/docs/img/conexion_en.svg"
 "$PYH" "$AQUI/etapas.py" "$CASO" "$AFNI" "$RAIZ/docs/img/etapas.png" es
 "$PYH" "$AQUI/etapas.py" "$CASO" "$AFNI" "$RAIZ/docs/img/etapas_en.png" en

@@ -6,11 +6,10 @@
 
 Elocuente is an open suite for presurgical planning with fMRI and tractography on the Philips Ambition X 1.5 T and
 Ingenia 3 T scanners. It builds the protocol, presents the paradigms in sync with the scanner, processes the studies
-on a server inside the hospital network and returns a web report and DICOM series. The data stays in the hospital.
+on a server inside the hospital network, where the data stays, and returns a web report and DICOM series.
 
-Commercial software exists for this. Elocuente does the same job with AFNI, FSL and DIPY, the standard research
-tools, and the report states which threshold, atlas and model produced each map. The interface and the code are in
-Spanish.
+It does the work of commercial planning software with AFNI, FSL and DIPY, and the report for each map records the
+threshold, atlas and model used. The interface and the code are in Spanish.
 
 <p align="center"><img src="docs/img/giro.webp" width="100%" alt="Brain of a public volunteer rendered as dark glass, with the corticospinal tract, the arcuate fasciculus and the language map, rotating"></p>
 
@@ -18,8 +17,8 @@ Spanish.
 > It is not validated for clinical use yet. Every DICOM image it writes carries the caption
 > "NO DIAGNÓSTICO - DEMOSTRACIÓN" (not for diagnosis, demonstration).
 
-The images on this page come from two public OpenNeuro volunteers (ds000114 and ds000030, CC0 license) processed
-with the suite itself. None of them is a patient.
+The images on this page come from two healthy OpenNeuro volunteers (ds000114 and ds000030, CC0 license), processed
+with the suite itself.
 
 ## Contents
 
@@ -43,8 +42,7 @@ Environment variables, the API, the `caso.json` format and the output files are 
 ## What it does not do yet
 
 It still has to be validated at the hospital: scan subjects on the Ambition X and the Ingenia with the trigger box
-and compare the maps against FSL FEAT, against Philips IViewBOLD and, where possible, against direct cortical
-stimulation. Sending to PACS and importing into surgical navigation have not been tested either.
+and compare the maps with FSL FEAT and Philips IViewBOLD and, where possible, with direct cortical stimulation. Sending to PACS and importing into surgical navigation have not been tested either.
 
 Diffusion has no eddy-current or susceptibility distortion correction, and the corticobulbar pathway (face and
 mouth) is not reconstructed. Resting-state maps use fixed MNI seeds, so a lesion that distorts the anatomy a lot can
@@ -55,7 +53,7 @@ replace the Wada test or direct cortical stimulation, and finding no fibers does
 
 <img src="docs/img/conexion_en.svg" width="100%" alt="The scanner sends a TTL pulse to the trigger box, which passes it to the console as a USB keystroke; the console shows the paradigm on the bore screen. The study DICOM and events.tsv reach the analysis server, which delivers the web report and the series to PACS">
 
-Before the study we enter the case in the copilot: lesion, handedness and scanner. The copilot proposes paradigms
+Before the study we enter the lesion, handedness and scanner in the copilot, which then proposes paradigms
 following the ASFNR algorithms, estimates the power of each one with a GLM simulated on noise measured on the
 Ingenia 3 T, and prints the sheet for the technologist.
 
@@ -115,9 +113,7 @@ machine.
 
 ## Installation
 
-One computer can act as both server and console.
-
-First install [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) and
+One computer can act as both server and console. On the server, first install [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) and
 [FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/install/) with their official installers, then:
 
 ```bash
@@ -203,13 +199,13 @@ noise in `3dREMLfit` and censor volumes with more than 0.3 mm of motion or more 
 has an active control, such as words against symbols, the contrast is task minus control. When it does not, each
 condition is compared with rest; that gives the usual motor map, with the fingers, foot and lips somatotopy.
 
-The threshold is the critical t for two-sided p < 0.001 with the model's degrees of freedom, with a minimum cluster
+The threshold is the critical t for two-sided p < 0.001 given the model's degrees of freedom, with a minimum cluster
 of 160 mm³. We then multiply the map by the FAST gray and white matter mask to remove pial veins and sulcal CSF, and
 the report states how much was removed. For each map we report the peak, the suprathreshold volume, the LI and the
 distance from the peak to its matching bundle: the arcuate of the dominant hemisphere for language, and the CST on
 the peak's side for hand and foot. The face runs through the corticobulbar pathway, which is not reconstructed.
 
-<img src="docs/img/bold_pasos.png" width="100%" alt="Four panels of the same slice: EPI aligned to T1, tSNR map, unthresholded verb t map and final thresholded map">
+<img src="docs/img/bold_pasos_en.png" width="100%" alt="Four panels of the same slice: EPI aligned to T1, tSNR map, unthresholded verb t map and final thresholded map">
 
 <p>
 <img src="docs/img/superficie.jpg" width="49.5%" alt="Left cortex with the verbs, fingers, foot and lips maps">
@@ -246,7 +242,7 @@ The resting-state LI uses a threshold-weighted bootstrap that leaves out 10 mm a
 autocorrelation does not inflate its side. If hand-to-hand connectivity does not exceed r = 0.4, the stage warns.
 Resting-state maps enter as layers of their own in the viewer, the scalpel and the DICOM series, but they are not used
 for peak-to-bundle distance, because the peak of a seed map is the seed itself. Without a language task,
-lateralization reports the resting-state LI as a guide. Resting state complements the task; it does not replace it.
+lateralization reports the resting-state LI, but only as a guide and not in place of the task.
 
 ## Language lateralization
 

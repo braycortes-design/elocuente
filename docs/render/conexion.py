@@ -34,7 +34,7 @@ ALTO = 64
 
 def nodo(k, t, salida=False):
     x, y, w = NODOS[k]; titulo, sub = t
-    borde = AMBAR if salida else BORDE
+    borde = BORDE   # el único acento es el pulso
     s = f'<rect x="{x - w / 2}" y="{y - ALTO / 2}" width="{w}" height="{ALTO}" rx="10" fill="{NODO}" stroke="{borde}" stroke-width="1"/>'
     s += f'<text x="{x}" y="{y - 4}" text-anchor="middle" font-size="17" fill="{TINTA}">{titulo}</text>'
     s += f'<text x="{x}" y="{y + 18}" text-anchor="middle" font-size="13" fill="{TENUE}">{sub}</text>'

@@ -6,11 +6,11 @@
 
 Elocuente es una suite abierta para planear cirugía con fMRI y tractografía en los resonadores Philips Ambition X
 de 1.5 T e Ingenia de 3 T. Arma el protocolo, proyecta los paradigmas sincronizados con el resonador, procesa los
-estudios en un servidor dentro de la red del hospital y regresa un reporte web y series DICOM. Los datos no salen
-del hospital.
+estudios en un servidor dentro de la red del hospital, de donde los datos no salen, y regresa un reporte web y series
+DICOM.
 
-Para esto existe software comercial. Elocuente hace el mismo trabajo con AFNI, FSL y DIPY, que son las
-herramientas de investigación de siempre, y el reporte dice qué umbral, qué atlas y qué modelo usó en cada mapa.
+Hace el trabajo del software comercial de planeación con AFNI, FSL y DIPY, y en el reporte de cada mapa queda
+escrito el umbral, el atlas y el modelo que se usaron.
 
 <p align="center"><img src="docs/img/giro.webp" width="100%" alt="Cerebro de un voluntario público en vidrio oscuro, con el tracto corticoespinal, el fascículo arqueado y el mapa de lenguaje, girando"></p>
 
@@ -18,8 +18,8 @@ herramientas de investigación de siempre, y el reporte dice qué umbral, qué a
 > Todavía no está validada para uso clínico. Cada imagen DICOM que genera lleva la leyenda
 > "NO DIAGNÓSTICO - DEMOSTRACIÓN".
 
-Las imágenes de esta página son de dos voluntarios públicos de OpenNeuro (ds000114 y ds000030, licencia CC0)
-procesados con la misma suite. Ninguna es de un paciente.
+Las imágenes de esta página son de dos voluntarios sanos de OpenNeuro (ds000114 y ds000030, licencia CC0),
+procesados con la misma suite.
 
 ## Contenido
 
@@ -43,7 +43,7 @@ Las variables de entorno, la API, el formato de `caso.json` y los archivos de sa
 ## Lo que todavía no hace
 
 Falta validarla en el hospital: escanear sujetos en el Ambition X y en el Ingenia con la caja de trigger y comparar
-los mapas contra FSL FEAT, contra IViewBOLD de Philips y, cuando se pueda, contra el mapeo cortical directo.
+los mapas con FSL FEAT e IViewBOLD de Philips y, cuando se pueda, con el mapeo cortical directo.
 Tampoco hemos probado el envío al PACS ni la importación en el navegador quirúrgico.
 
 La difusión no tiene corrección de corrientes de Foucault ni de distorsión por susceptibilidad, y la vía
@@ -55,8 +55,7 @@ sola tarea no sustituye al Wada ni al mapeo cortical directo, y que no salgan fi
 
 <img src="docs/img/conexion.svg" width="100%" alt="El resonador manda un pulso TTL a la caja de trigger, que lo pasa como tecla USB a la consola; la consola proyecta en la pantalla del bore. El DICOM del estudio y events.tsv llegan al servidor de análisis, que entrega el reporte web y las series al PACS">
 
-Antes del estudio capturamos el caso en el copiloto: la lesión, la lateralidad manual y el equipo. El copiloto
-propone paradigmas según los algoritmos de la ASFNR, estima la potencia de cada uno con un GLM simulado sobre
+Antes del estudio capturamos en el copiloto la lesión, la lateralidad manual y el equipo. Con eso propone paradigmas según los algoritmos de la ASFNR, estima la potencia de cada uno con un GLM simulado sobre
 ruido medido en el Ingenia 3 T e imprime la hoja para el técnico.
 
 <img src="docs/img/app_copiloto.png" width="100%" alt="Copiloto prequirúrgico con el caso, las regiones en riesgo, el orden de la sesión y la potencia estimada de cada paradigma">
@@ -116,9 +115,7 @@ máquina de 4 núcleos y 8 GB.
 
 ## Instalación
 
-Una misma computadora puede hacer de servidor y de consola.
-
-Primero se instalan [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) y
+Una misma computadora puede hacer de servidor y de consola. En el servidor, primero se instalan [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) y
 [FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/install/) con sus instaladores oficiales, y luego:
 
 ```bash
@@ -205,8 +202,8 @@ vóxeles atípicos. Si la corrida tiene un control activo, como palabras contra 
 menos el control. Si no lo tiene, cada condición se compara con el reposo; así sale el mapa motor habitual, con la
 somatotopía de dedos, pie y labios.
 
-El umbral es el t crítico para p < 0.001 bilateral con los grados de libertad del modelo, con un clúster mínimo de
-160 mm³. Después multiplicamos el mapa por la máscara de sustancia gris y blanca de FAST para quitar venas piales y
+El umbral es el t crítico para p < 0.001 bilateral según los grados de libertad del modelo, con un clúster mínimo
+de 160 mm³. Después multiplicamos el mapa por la máscara de sustancia gris y blanca de FAST para quitar venas piales y
 LCR de los surcos, y el reporte dice cuánto se quitó. De cada mapa reportamos el pico, el volumen sobre el umbral,
 el LI y la distancia del pico al haz que le corresponde: el arqueado del hemisferio dominante para lenguaje y el CST
 del lado del pico para mano y pie. La cara va por la vía corticobulbar, que no se reconstruye.
@@ -249,8 +246,8 @@ El LI en reposo se calcula con bootstrap ponderado por umbral, dejando fuera 10 
 que su autocorrelación local no infle su lado. Si la conectividad entre las dos manos no pasa de r = 0.4, la etapa
 lo avisa. Los mapas de reposo entran como capas propias en el visor, el bisturí y las series DICOM, pero no se usan
 para medir la distancia del pico al haz, porque el pico de un mapa de semilla es la semilla misma. Cuando no hay
-tarea de lenguaje, la lateralidad informa el LI en reposo como orientación. El reposo complementa a la tarea; no la
-reemplaza.
+tarea de lenguaje, la lateralidad informa el LI en reposo, pero sólo como orientación y sin ocupar el lugar de la
+tarea.
 
 ## Lateralidad del lenguaje
 

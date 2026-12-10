@@ -1,7 +1,7 @@
 """Cómo se analiza el BOLD, con datos reales (OpenNeuro ds000114 sub-07, CC0; generación encubierta de verbos, TR 2.5 s).
 
   python bold.py senal  CARPETA_AFNI CUADROS/      corte del EPI volumen a volumen + la señal del pico dibujándose
-  python bold.py pasos  CARPETA_AFNI DATOS SALIDA.png   EPI alineado, tSNR, mapa t y mapa final en el mismo corte del T1
+  python bold.py pasos  CARPETA_AFNI DATOS SALIDA.png [es|en]  EPI alineado, tSNR, mapa t y mapa final en el mismo corte del T1
 
 CARPETA_AFNI: salida de afni_proc del caso de demostración; DATOS: demo/reporte/datos (anat y mapas t en el T1).
 """
@@ -16,6 +16,13 @@ fm.fontManager.addfont(FUENTE); plt.rcParams["font.family"] = fm.FontProperties(
 FONDO, TINTA, TENUE, REJ, LINEA = "#0a0f12", "#dfe6e9", "#8a979d", "#1c252a", "#2a353b"
 SENAL, MODELO = "#2fa3ae", "#d9822a"
 TR = 2.5
+
+
+def titulo(ax, t, tam):
+    """Número de panel en gris tenue y nombre en tinta, como lámina de atlas."""
+    n, _, nombre = t.partition("  ")
+    ax.annotate(n, xy=(0, 1), xycoords="axes fraction", xytext=(0, 9), textcoords="offset points", color=TENUE, fontsize=tam - 1.5, va="bottom")
+    ax.annotate(nombre, xy=(0, 1), xycoords="axes fraction", xytext=(tam * 1.25, 9), textcoords="offset points", color=TINTA, fontsize=tam, va="bottom")
 
 
 def pico(AFNI):
@@ -86,7 +93,7 @@ def a_rejilla(src, ref):
     return ndi.affine_transform(np.asanyarray(src.dataobj).squeeze().astype(float), M[:3, :3], M[:3, 3], output_shape=ref.shape[:3], order=1)
 
 
-def pasos(AFNI, DATOS, OUT):
+def pasos(AFNI, DATOS, OUT, lang="es"):
     anat = nb.load(f"{DATOS}/anat.nii.gz"); tv = nb.load(f"{DATOS}/t_verbos.nii.gz")
     T1 = np.asanyarray(anat.dataobj).astype(float)
     T = a_rejilla(tv, anat)                                               # mapa final (con umbral y recorte)
@@ -124,11 +131,12 @@ def pasos(AFNI, DATOS, OUT):
     tf = np.nan_to_num(cortes["T"]); alfa = np.clip((tf - umbral) / 5, 0, 1) ** 1.5
     rgba = amb(np.clip((tf - umbral) / 5, 0, 1)); rgba[..., 3] = np.where(tf >= umbral, 0.35 + 0.65 * alfa, 0)
     axs[3].imshow(rgba, **kw)
-    nombres = ["1  EPI alineado al T1", "2  tSNR", "3  t de verbos, sin umbral", "4  t > 3.35, p < 0.001"]
+    nombres = (["1  EPI alineado al T1", "2  tSNR", "3  t de verbos, sin umbral", "4  t > 3.35, p < 0.001"] if lang == "es" else
+               ["1  EPI aligned to T1", "2  tSNR", "3  Verb t, unthresholded", "4  t > 3.35, p < 0.001"])
     for a, nom in zip(axs, nombres):
         a.set_facecolor(FONDO); a.set_xticks([]); a.set_yticks([]); [sp.set_visible(False) for sp in a.spines.values()]
-        a.set_title(nom, color=TINTA, fontsize=13.5, loc="left", pad=10)
-    axs[0].text(0.03, 0.97, "D", transform=axs[0].transAxes, color=TENUE, fontsize=12, va="top")
+        titulo(a, nom, 13.5)
+    axs[0].text(0.03, 0.97, "D" if lang == "es" else "R", transform=axs[0].transAxes, color=TENUE, fontsize=12, va="top")
     for a, im_, ticks in [(axs[1], tsnr_im, None), (axs[2], t_im, [-8, -4, 0, 4, 8])]:
         bb = a.get_position(); cax = fig.add_axes([bb.x0 + bb.width * 0.1, 0.11, bb.width * 0.8, 0.025])
         cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=im_.norm, cmap=im_.cmap), cax=cax, orientation="horizontal", ticks=ticks)
@@ -137,4 +145,4 @@ def pasos(AFNI, DATOS, OUT):
 
 
 if __name__ == "__main__":
-    {"senal": lambda: senal(sys.argv[2], sys.argv[3]), "pasos": lambda: pasos(sys.argv[2], sys.argv[3], sys.argv[4])}[sys.argv[1]]()
+    {"senal": lambda: senal(sys.argv[2], sys.argv[3]), "pasos": lambda: pasos(*sys.argv[2:6])}[sys.argv[1]]()
