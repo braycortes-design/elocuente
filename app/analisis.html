@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elocuente · análisis</title>
+<link rel="stylesheet" href="fuentes/atkinson.css">
+<link rel="stylesheet" href="tema.css">
+<script src="tema.js"></script>
+<link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
+<script src="marca.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
+  input, select, button { font-family: inherit; }
+  header { display: flex; align-items: baseline; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--linea); background: var(--panel); }
+  header h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  header a { color: var(--acento); font-size: 14px; }
+  header .seccion { font-size: 15px; color: var(--tenue); }
+  header .der { margin-left: auto; display: flex; gap: 12px; align-items: baseline; }
+  #srvEstado { font-size: 14px; color: var(--tenue); }
+  #srvEstado b { font-weight: 600; } #srvEstado.ok b { color: var(--ok); } #srvEstado.no b { color: var(--alerta); }
+  main { display: grid; grid-template-columns: minmax(380px, 440px) 1fr; min-height: calc(100vh - 52px); }
+  section { padding: 18px 22px; overflow: auto; max-height: calc(100vh - 52px); }
+  section.izq { border-right: 1px solid var(--linea); background: var(--panel); }
+  h2 { font-size: 13px; font-weight: 700; color: var(--tenue); margin: 0 0 10px; }
+  .bloque { border-top: 1px solid var(--linea); padding-top: 14px; margin-top: 14px; }
+  .bloque:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+  label.c { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+  input[type=text], input[type=password], input[type=number], select { font-size: 14px; padding: 6px 8px; border: 1px solid var(--linea); border-radius: 5px; background: var(--campo); color: var(--texto); width: 100%; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  button.b { font-size: 14px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--texto); cursor: pointer; }
+  button.b.chico { font-size: 13px; padding: 4px 9px; }
+  button.b:hover:not(:disabled) { border-color: var(--borde-fuerte); }
+  button.b:disabled { opacity: .45; cursor: default; }
+  button.prim { background: var(--acento); color: var(--texto-acento); border-color: var(--acento); font-weight: 600; }
+  button.prim:hover:not(:disabled) { background: var(--acento-osc); }
+  .nota { font-size: 13px; color: var(--tenue); line-height: 1.45; margin: 6px 0; }
+  .malo { color: var(--alerta); }
+  /* corridas y series */
+  .serie { border: 1px solid var(--linea); border-radius: 7px; padding: 9px 11px; margin: 8px 0; background: var(--campo); }
+  .serie.off { opacity: .55; }
+  .serie .cab { display: flex; gap: 8px; align-items: center; }
+  .serie .cab b { font-weight: 600; font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .serie .sub { font-size: 12.5px; color: var(--tenue); margin: 3px 0 6px 0; font-variant-numeric: tabular-nums; }
+  .dom { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--linea); color: var(--tenue); white-space: nowrap; background: none; }
+  select.dom { width: auto; font-size: 12px; padding: 2px 6px; cursor: pointer; }
+  .dom.lenguaje { color: var(--medio); border-color: currentColor; } .dom.motor { color: var(--ok); border-color: currentColor; }
+  .dom.reposo { color: var(--acento); border-color: currentColor; }
+  .elegir { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .elegir .que { color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .elegir .que.listo { color: var(--texto); }
+  /* avance */
+  .titular { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 2px 0 4px; }
+  .titular h3 { font-size: 24px; margin: 0; font-weight: 700; }
+  #girando .marca { width: 30px; height: 30px; margin: 0; vertical-align: -6px; }
+  .titular .reloj { font-size: 20px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+  #subTit { color: var(--tenue); font-size: 14px; min-height: 20px; margin-bottom: 14px; }
+  .barra { height: 6px; border-radius: 3px; background: var(--pista); overflow: hidden; margin: 10px 0 18px; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--acento); transition: width .3s ease; }
+  ol.etapas { list-style: none; margin: 0; padding: 0; max-width: 760px; }
+  ol.etapas li { position: relative; display: grid; grid-template-columns: 34px 1fr auto; gap: 0 12px; padding: 0 0 18px; }
+  ol.etapas li::before { content: ""; position: absolute; left: 16px; top: 26px; bottom: 0; width: 2px; background: var(--linea); }
+  ol.etapas li::after { content: ""; position: absolute; left: 16px; top: 26px; width: 2px; height: 0; background: var(--acento); transition: height .6s ease; }
+  ol.etapas li.hecha::after { height: calc(100% - 26px); }
+  ol.etapas li:last-child::before, ol.etapas li:last-child::after { display: none; }
+  .nodo { width: 22px; height: 22px; margin: 2px 6px; border-radius: 50%; border: 2px solid var(--borde-fuerte); background: var(--fondo); position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--texto-acento); transition: background .3s, border-color .3s; }
+  li.corriendo .nodo { border-color: var(--acento); }
+  li.corriendo .nodo::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--acento); animation: latido 1.4s ease-out infinite; }
+  li.listo .nodo, li.reutilizada .nodo { background: var(--acento); border-color: var(--acento); }
+  li.aviso .nodo { background: var(--medio); border-color: var(--medio); }
+  li.bloqueada .nodo, li.error .nodo { background: var(--alerta); border-color: var(--alerta); }
+  li.omitida .nodo { border-style: dashed; }
+  @keyframes latido { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+  .et-nombre { font-weight: 600; font-size: 15px; line-height: 26px; }
+  li.pendiente .et-nombre, li.omitida .et-nombre { color: var(--tenue); font-weight: 400; }
+  .et-detalle { grid-column: 2 / 4; font-size: 13.5px; color: var(--tenue); line-height: 1.4; }
+  li.corriendo .et-detalle { color: var(--texto); }
+  li.bloqueada .et-detalle, li.error .et-detalle { color: var(--alerta); }
+  .et-t { font-size: 13px; color: var(--tenue); font-variant-numeric: tabular-nums; line-height: 26px; text-align: right; }
+  .etiq { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; margin-left: 8px; vertical-align: 1px; font-weight: 400; border: 1px solid var(--linea); color: var(--tenue); }
+  .etiq.bloq { color: var(--alerta); border-color: currentColor; }
+  .paso { color: var(--acento); }
+  /* resultado */
+  #fin { margin: 4px 0 16px; max-width: 760px; }
+  #visor { width: 100%; height: 78vh; border: 1px solid var(--linea); border-radius: 8px; background: #000; display: block; }
+  .vacio { color: var(--tenue); max-width: 560px; line-height: 1.5; }
+  @media (prefers-reduced-motion: reduce) { li.corriendo .nodo::after { animation: none; opacity: .5; } ol.etapas li::after, .barra i { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-marca>Elocuente</h1><span class="seccion">Análisis del caso</span>
+  <a href="index.html">Volver a la consola</a>
+  <div class="der"><span id="srvEstado" class="no">Servidor: <b>sin conectar</b></span><button class="tema" id="bTema"></button></div>
+</header>
+<main>
+  <section class="izq">
+    <div class="bloque">
+      <h2>Servidor de análisis</h2>
+      <label class="c">Dirección <input type="text" id="srvUrl" placeholder="http://servidor:8790" spellcheck="false"></label>
+      <label class="c">Clave <input type="password" id="srvClave" autocomplete="off"></label>
+      <div class="fila"><button class="b" id="bConectar">Conectar</button><span class="nota" id="srvNota"></span></div>
+    </div>
+
+    <div class="bloque">
+      <h2>Caso</h2>
+      <label class="c">Código <input type="text" id="etiqueta" maxlength="24" placeholder="VOL01" spellcheck="false"></label>
+      <p class="nota">Usa un código, no el nombre del paciente: es lo que queda en el reporte y en las series DICOM.</p>
+    </div>
+
+    <div class="bloque">
+      <h2>Corridas</h2>
+      <div id="corridas"></div>
+      <p class="nota" id="sinCorridas" hidden>Aún no hay corridas en este navegador. Termina una en la consola, o usa el caso de demostración.</p>
+      <div class="fila"><button class="b chico" id="bLimpiar">Quitar corridas viejas</button></div>
+    </div>
+
+    <div class="bloque">
+      <h2>Anatomía, difusión y lesión</h2>
+      <div class="serie" id="sT1"><div class="cab"><b>T1 3D</b><span class="dom">obligatorio</span></div><div class="elegir" data-rol="t1"></div></div>
+      <div class="serie" id="sDwi"><div class="cab"><b>Difusión</b><span class="dom">opcional</span></div><div class="elegir" data-rol="dwi"></div>
+        <p class="nota">Carpeta DICOM, o el NIfTI con su .bval y .bvec. Sin difusión el reporte sale sin tractos.</p></div>
+      <div class="serie" id="sLesion"><div class="cab"><b>Lesión</b><span class="dom">opcional · bisturí virtual</span></div><div class="elegir" data-rol="lesion"></div>
+        <p class="nota">Máscara de la lesión en NIfTI, dibujada sobre el T1 de este estudio (ITK-SNAP, 3D Slicer). Con ella el reporte mide el margen a cada activación y haz; sin ella, el bisturí mide sólo en vivo desde la cruz del visor.</p></div>
+    </div>
+
+    <div class="bloque">
+      <div class="fila"><button class="b prim" id="bAnalizar" disabled>Analizar</button><button class="b" id="bDemo" hidden>Caso de demostración</button></div>
+      <p class="nota" id="faltan"></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="titular"><span id="girando" hidden></span><h3 id="tit">Listo para analizar</h3><span class="reloj" id="reloj"></span></div>
+    <div id="subTit">Elige las series del caso y pulsa «Analizar». Las series pesadas se quedan en el servidor de análisis; aquí sólo ves el avance.</div>
+    <div class="barra" id="barra" hidden><i></i></div>
+    <ol class="etapas" id="etapas"></ol>
+    <div id="fin" hidden>
+      <div class="fila">
+        <button class="b prim" id="bAbrir">Abrir reporte en otra pestaña</button>
+        <button class="b" id="bZip">Descargar DICOM</button>
+        <button class="b" id="bPacs">Enviar al PACS</button>
+        <span class="nota" id="pacsNota"></span>
+      </div>
+    </div>
+    <iframe id="visor" title="Reporte del caso" hidden></iframe>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const CLAVE_SRV = "pf_servidor", CLAVE_CORRIDAS = "pf_corridas";
+Tema.boton($("bTema"));
+
+// ---------- servidor ----------
+let srv = JSON.parse(localStorage.getItem(CLAVE_SRV) || "{}"), salud = null;
+// Servida por el propio servidor (/app/, directo en :8790 o por el HTTPS de Tailscale): usar el mismo origen.
+// Desde HTTPS una dirección http:// quedaría bloqueada por el navegador (contenido mixto).
+const propio = location.pathname.startsWith("/app/");
+if (propio && (!srv.url || (location.protocol === "https:" && !srv.url.startsWith("https:")))) srv.url = location.origin;
+$("srvUrl").value = srv.url || ""; $("srvClave").value = srv.clave || "";
+const base = () => $("srvUrl").value.trim().replace(/\/+$/, "");
+async function api(ruta, opt = {}) {
+  const r = await fetch(base() + ruta, { ...opt, headers: { "X-Clave": $("srvClave").value, ...(opt.headers || {}) } });
+  if (!r.ok) { let m = r.status; try { m = (await r.json()).error || m; } catch (e) { /* sin cuerpo */ } throw new Error(m); }
+  return r;
+}
+async function conectar() {
+  $("srvNota").textContent = "Conectando…";
+  try {
+    salud = await (await api("/api/salud")).json();
+    localStorage.setItem(CLAVE_SRV, JSON.stringify({ url: base(), clave: $("srvClave").value }));
+    $("srvEstado").className = "ok"; $("srvEstado").innerHTML = "Servidor: <b>conectado</b>";
+    $("srvNota").textContent = salud.ocupado ? `Ocupado: ${salud.en_cola} caso(s) en cola` : "Libre";
+    $("bDemo").hidden = !salud.demo;
+  } catch (e) {
+    salud = null; $("srvEstado").className = "no"; $("srvEstado").innerHTML = "Servidor: <b>sin conectar</b>";
+    $("srvNota").textContent = e.message === "clave incorrecta" ? "Clave incorrecta." : "No responde. Revisa la dirección y que el servidor esté corriendo.";
+    $("bDemo").hidden = true;
+  }
+  revisar();
+}
+$("bConectar").onclick = conectar;
+
+// ---------- corridas guardadas por la consola ----------
+const corridas = JSON.parse(localStorage.getItem(CLAVE_CORRIDAS) || "[]");
+const elegidos = {};   // rol → File[]
+function pintarCorridas() {
+  const c = $("corridas"); c.innerHTML = "";
+  $("sinCorridas").hidden = corridas.length > 0;
+  corridas.forEach((r, i) => {
+    const d = document.createElement("div");
+    d.className = "serie" + (r.usar === false ? " off" : "");
+    const fecha = new Date(r.fecha).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    d.innerHTML = `<div class="cab"><input type="checkbox" ${r.usar === false ? "" : "checked"} aria-label="Usar esta corrida"><b></b><select class="dom ${r.dominio}" aria-label="Tipo de tarea">${["lenguaje", "motor", "visual", "reposo"].map((x) => `<option ${x === r.dominio ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="sub">${fecha} · TR ${r.tr} s · ${r.triggers} triggers${r.abortado ? " · detenida" : ""}</div><div class="elegir" data-rol="bold${i}"></div>`;
+    d.querySelector("b").textContent = r.nombre;
+    d.querySelector("input").onchange = (e) => { r.usar = e.target.checked; guardarCorridas(); pintarCorridas(); };
+    d.querySelector("select").onchange = (e) => { r.dominio = e.target.value; guardarCorridas(); pintarCorridas(); };
+    c.appendChild(d);
+  });
+  document.querySelectorAll(".elegir").forEach(armarSelector);
+  revisar();
+}
+function guardarCorridas() { localStorage.setItem(CLAVE_CORRIDAS, JSON.stringify(corridas)); }
+$("bLimpiar").onclick = () => { corridas.splice(0, corridas.length, ...corridas.filter((r) => r.usar !== false).slice(0, 6)); guardarCorridas(); pintarCorridas(); };
+if (corridas[0]?.sujeto) $("etiqueta").value = corridas[0].sujeto.replace(/[^A-Za-z0-9-]/g, "").slice(0, 24);
+
+function armarSelector(el) {
+  const rol = el.dataset.rol;
+  el.innerHTML = `<button class="b chico" data-k="dir">Carpeta DICOM</button><button class="b chico" data-k="arch">Archivos</button><span class="que"></span>
+    <input type="file" data-k="dir" webkitdirectory hidden><input type="file" data-k="arch" multiple accept=".nii,.gz,.zip,.bval,.bvec,.json,.dcm" hidden>`;
+  el.querySelectorAll("button").forEach((b) => (b.onclick = () => el.querySelector(`input[data-k=${b.dataset.k}]`).click()));
+  el.querySelectorAll("input").forEach((inp) => (inp.onchange = () => { elegidos[rol] = [...inp.files]; mostrar(el, rol); revisar(); }));
+  mostrar(el, rol);
+}
+function mostrar(el, rol) {
+  const f = elegidos[rol] || [], q = el.querySelector(".que");
+  q.className = "que" + (f.length ? " listo" : "");
+  q.textContent = f.length ? `${f.length} archivo${f.length > 1 ? "s" : ""} · ${mb(f.reduce((s, x) => s + x.size, 0))}` : "sin elegir";
+}
+const mb = (b) => (b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(b > 1e7 ? 0 : 1) + " MB");
+const usadas = () => corridas.map((r, i) => ({ r, i })).filter(({ r }) => r.usar !== false);
+
+function revisar() {
+  const falta = [];
+  if (!salud) falta.push("conectar con el servidor");
+  if (!usadas().length) falta.push("al menos una corrida");
+  usadas().forEach(({ r, i }) => { if (!elegidos["bold" + i]?.length) falta.push(`el BOLD de «${r.nombre}»`); });
+  if (!elegidos.t1?.length) falta.push("el T1");
+  $("faltan").textContent = falta.length ? "Falta: " + falta.join(", ") + "." : "";
+  $("bAnalizar").disabled = !!falta.length || ocupado;
+}
+
+// ---------- análisis ----------
+let caso = null, ocupado = false, deriva = 0, temporizador = null, ultimo = null;
+$("bDemo").onclick = async () => {
+  try { ocupado = true; revisar(); caso = (await (await api("/api/demo", { method: "POST" })).json()).id; seguir(); }
+  catch (e) { falla(e); }
+};
+$("bAnalizar").onclick = async () => {
+  ocupado = true; revisar();
+  try {
+    const us = usadas();
+    const cuerpo = { etiqueta: $("etiqueta").value, corridas: us.map(({ r }) => ({ nombre: r.nombre, dominio: r.dominio, paradigma: r.paradigma, tr: r.tr, events_tsv: r.events_tsv })) };
+    caso = (await (await api("/api/casos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })).json()).id;
+    const tareas = [];
+    us.forEach(({ i }, k) => (elegidos["bold" + i] || []).forEach((f) => tareas.push(["bold" + k, f])));
+    for (const rol of ["t1", "dwi", "lesion"]) (elegidos[rol] || []).forEach((f) => tareas.push([rol, f]));
+    await subir(tareas);
+    await api(`/api/casos/${caso}/analizar`, { method: "POST" });
+    seguir();
+  } catch (e) { falla(e); }
+};
+async function subir(tareas) {
+  const total = tareas.reduce((s, [, f]) => s + f.size, 0);
+  let hecho = 0, sig = 0;
+  girar(true); $("tit").textContent = "Subiendo las series"; $("barra").hidden = false; $("etapas").innerHTML = ""; $("fin").hidden = true; $("visor").hidden = true;
+  const pintar = () => { $("barra").firstElementChild.style.width = (100 * hecho / total).toFixed(1) + "%"; $("subTit").textContent = `${tareas.length} archivos · ${mb(hecho)} de ${mb(total)}`; };
+  pintar();
+  const uno = async () => {
+    while (sig < tareas.length) {
+      const [rol, f] = tareas[sig++];
+      const rel = (f.webkitRelativePath || f.name).split("/").map(encodeURIComponent).join("/");
+      await api(`/api/casos/${caso}/archivos/${rol}/${rel}`, { method: "PUT", body: f });
+      hecho += f.size; pintar();
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, uno));
+}
+function falla(e) {
+  ocupado = false; revisar(); girar(false);
+  $("tit").textContent = "No se pudo"; $("subTit").innerHTML = ""; $("subTit").textContent = String(e.message || e);
+}
+
+async function seguir() {
+  girar(true);
+  $("barra").hidden = true; $("fin").hidden = true; $("visor").hidden = true;
+  clearInterval(temporizador); temporizador = setInterval(reloj, 250);
+  while (caso) {
+    try {
+      const e = await (await api(`/api/casos/${caso}/estado`)).json();
+      deriva = e.ahora * 1000 - Date.now(); ultimo = e; pintarEstado(e);
+      if (e.estado === "listo" || e.estado === "error") break;
+    } catch (err) { $("subTit").textContent = "Sin respuesta del servidor; reintentando…"; }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  clearInterval(temporizador); reloj(); ocupado = false; revisar(); girar(false);
+}
+function girar(on) {
+  const g = $("girando"); if (on && !g.firstChild) g.innerHTML = window.MARCA_SVG.replace('class="marca"', 'class="marca animada"');
+  g.hidden = !on;
+}
+const ahora = () => (Date.now() + deriva) / 1000;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function reloj() {
+  const e = ultimo; if (!e || !e.inicio) { $("reloj").textContent = ""; return; }
+  $("reloj").textContent = mmss((e.fin || ahora()) - e.inicio);
+  document.querySelectorAll("li.corriendo .et-t").forEach((t) => { const x = e.etapas.find((y) => y.id === t.parentElement.dataset.id); if (x?.inicio) t.textContent = mmss(ahora() - x.inicio); });
+}
+const ESTADOS = { pendiente: "", corriendo: "", listo: "", aviso: "", bloqueada: "Bloqueada", omitida: "No aplica", error: "Error" };
+function pintarEstado(e) {
+  if (e.estado === "en_cola") { $("tit").textContent = "En cola"; $("subTit").textContent = e.delante ? `${e.delante} caso(s) antes que este` : "Arrancando…"; return; }
+  const ol = $("etapas");
+  if (ol.children.length !== e.etapas.length) {
+    ol.innerHTML = e.etapas.map((x) => `<li data-id="${x.id}"><span class="nodo"></span><span class="et-nombre"></span><span class="et-t"></span><span class="et-detalle"></span></li>`).join("");
+  }
+  let n = 0;
+  e.etapas.forEach((x, k) => {
+    const li = ol.children[k];
+    const cls = x.estado === "listo" && x.reutilizado ? "reutilizada" : x.estado;
+    li.className = cls + (["listo", "aviso", "omitida", "bloqueada"].includes(x.estado) ? " hecha" : "");
+    li.querySelector(".nodo").textContent = { listo: "✓", aviso: "!", bloqueada: "×", error: "×" }[x.estado] || "";
+    const nom = li.querySelector(".et-nombre"); nom.textContent = x.nombre;
+    if (x.reutilizado && x.estado === "listo") nom.insertAdjacentHTML("beforeend", `<span class="etiq">misma entrada</span>`);
+    if (ESTADOS[x.estado]) nom.insertAdjacentHTML("beforeend", `<span class="etiq ${x.estado === "omitida" ? "" : "bloq"}">${ESTADOS[x.estado]}</span>`);
+    const det = li.querySelector(".et-detalle");
+    det.textContent = x.estado === "corriendo" && e.paso ? "" : (x.detalle || "");
+    if (x.estado === "corriendo" && e.paso) { det.innerHTML = `<span class="paso"></span>`; det.firstChild.textContent = e.paso[0].toUpperCase() + e.paso.slice(1) + "…"; }
+    if (x.inicio && x.fin) li.querySelector(".et-t").textContent = mmss(x.fin - x.inicio);
+    if (x.estado !== "pendiente" && x.estado !== "corriendo") n++;
+  });
+  const act = e.etapas.find((x) => x.estado === "corriendo");
+  if (e.estado === "listo") {
+    $("tit").textContent = "Reporte listo"; const reus = e.etapas.filter((x) => x.reutilizado).length;
+    $("subTit").textContent = `${n} etapas en ${mmss(e.fin - e.inicio)}` + (reus ? `; ${reus} reutilizaron cálculos de la misma entrada.` : ".");
+    terminar(e);
+  } else if (e.estado === "error") {
+    $("tit").textContent = "Se detuvo"; $("subTit").textContent = e.error || "Error en una etapa.";
+  } else {
+    $("tit").textContent = act ? act.nombre : "Analizando"; $("subTit").textContent = `Etapa ${n + 1} de ${e.etapas.length}`;
+  }
+}
+function terminar(e) {
+  $("fin").hidden = false;
+  const url = base() + e.reporte_url;
+  $("bAbrir").onclick = () => window.open(url, "_blank", "noopener");
+  $("bZip").onclick = async () => {
+    const b = await (await api(`/api/casos/${caso}/dicom.zip`)).blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `suite_dicom_${$("etiqueta").value || "caso"}.zip`; a.click();
+  };
+  $("bPacs").disabled = !salud?.pacs; $("pacsNota").textContent = salud?.pacs ? "" : "PACS no configurado en el servidor.";
+  $("bPacs").onclick = async () => {
+    $("pacsNota").textContent = "Enviando…";
+    try { await api(`/api/casos/${caso}/pacs`, { method: "POST" }); $("pacsNota").textContent = "Enviado al PACS."; }
+    catch (err) { $("pacsNota").textContent = "No se pudo: " + err.message; }
+  };
+  const v = $("visor");
+  const conTema = () => url + "?tema=" + (Tema.actual() === "claro" ? "claro" : "oscuro");
+  if (!v.src.startsWith(url)) v.src = conTema();
+  Tema.alCambiar(() => { if (!v.hidden) v.src = conTema(); });
+  v.hidden = false;
+}
+
+// ---------- arranque ----------
+pintarCorridas();
+if (base() && $("srvClave").value) conectar(); else revisar();
+const enUrl = new URLSearchParams(location.search).get("caso");
+if (enUrl && /^[0-9a-f]{16}$/.test(enUrl)) { caso = enUrl; ocupado = true; seguir(); }
+</script>
+</body>
+</html>

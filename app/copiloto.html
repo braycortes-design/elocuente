@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elocuente · copiloto prequirúrgico</title>
+<link rel="stylesheet" href="fuentes/atkinson.css">
+<link rel="stylesheet" href="tema.css">
+<script src="tema.js"></script>
+<link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
+<script src="marca.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
+  input, select, textarea, button { font-family: inherit; }
+  header { display: flex; align-items: baseline; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--linea); background: var(--panel); }
+  header h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  header a { color: var(--acento); font-size: 14px; }
+  header .der { margin-left: auto; display: flex; gap: 8px; }
+  main { display: grid; grid-template-columns: 300px minmax(520px, 1fr) 380px; min-height: calc(100vh - 52px); }
+  section { padding: 18px 20px; border-right: 1px solid var(--linea); overflow: auto; max-height: calc(100vh - 52px); }
+  section:last-child { border-right: 0; background: var(--panel); }
+  h2 { font-size: 13px; font-weight: 700; color: var(--tenue); margin: 0 0 10px; }
+  h3 { font-size: 17px; margin: 0 0 4px; }
+  .tenue { color: var(--tenue); } .chico { font-size: 13px; }
+  label.c { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+  label.c select, label.c input { font-size: 14px; padding: 5px 7px; border: 1px solid var(--linea); border-radius: 5px; background: var(--campo); color: var(--texto); width: 100%; }
+  .grupo-c { border-top: 1px solid var(--linea); margin-top: 12px; padding-top: 10px; }
+  .regiones { display: grid; gap: 3px; margin: 6px 0; }
+  .regiones label { display: flex; gap: 7px; align-items: center; font-size: 14px; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  button.b { font-size: 14px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--texto); cursor: pointer; }
+  button.b.chico { font-size: 13px; padding: 5px 9px; }
+  button.b:hover:not(:disabled) { border-color: var(--borde-fuerte); }
+  button.b:disabled { opacity: .45; cursor: default; }
+  button.prim { background: var(--acento); color: var(--texto-acento); border-color: var(--acento); }
+  button.prim:hover:not(:disabled) { background: var(--acento-osc); }
+  .cifras { display: flex; gap: 28px; margin: 2px 0 16px; flex-wrap: wrap; }
+  .cifra .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cifra .e { font-size: 13px; color: var(--tenue); }
+  .sesion { counter-reset: paso; margin: 0 0 18px; padding: 0; list-style: none; }
+  .sesion li { counter-increment: paso; display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--sutil); font-size: 14px; }
+  .sesion li::before { content: counter(paso); color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .sesion li.fmri { font-weight: 600; }
+  .sesion .min { color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .tarjeta { background: var(--campo); border: 1px solid var(--linea); border-radius: 8px; padding: 12px 14px; margin: 0 0 12px; }
+  .tarjeta.omitida { opacity: .55; }
+  .t-cab { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .t-cab .dur { margin-left: auto; color: var(--tenue); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .motivo { margin: 4px 0 8px; line-height: 1.4; font-size: 14px; }
+  .adapt { font-size: 13.5px; color: var(--medio); margin: 0 0 8px; }
+  .qc { display: grid; grid-template-columns: 1fr 210px; gap: 14px; align-items: center; }
+  canvas.reg { width: 100%; height: 54px; display: block; }
+  .potencia { font-size: 13.5px; }
+  .potencia .barra { height: 7px; background: var(--sutil); border-radius: 4px; overflow: hidden; margin: 4px 0 2px; }
+  .potencia .barra i { display: block; height: 100%; }
+  .avisos { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+  .avisos li { padding: 3px 0 3px 12px; border-left: 3px solid var(--linea); margin: 3px 0; line-height: 1.35; }
+  .avisos li.alto { border-color: var(--alerta); } .avisos li.medio { border-color: var(--medio); } .avisos li.bajo { border-color: var(--borde-fuerte); color: var(--tenue); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .chips span { background: var(--chip-azul); border: 1px solid var(--chip-azul-borde); border-radius: 12px; padding: 2px 9px; font-size: 13px; }
+  table.p { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 6px 0; }
+  table.p td { padding: 4px 6px; border-bottom: 1px solid var(--sutil); vertical-align: top; }
+  table.p td:first-child { color: var(--tenue); width: 34%; }
+  .sincr td:last-child { font-weight: 700; }
+  .vivo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 10px; }
+  .vivo .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vivo .e { font-size: 12.5px; color: var(--tenue); }
+  #grafSync { width: 100%; height: 120px; background: var(--campo); border: 1px solid var(--linea); border-radius: 6px; margin-top: 10px; display: block; }
+  #veredicto { font-weight: 700; margin-top: 8px; min-height: 20px; }
+  #veredicto.ok { color: var(--ok); } #veredicto.mal { color: var(--alerta); }
+  .check label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 5px 0; line-height: 1.35; }
+  .check input { margin-top: 3px; }
+  .bloque { border-top: 1px solid var(--linea); padding-top: 14px; margin-top: 16px; }
+  .nota { font-size: 13px; color: var(--tenue); line-height: 1.45; }
+  kbd { font-family: inherit; border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--campo); font-size: 13px; }
+  .escuchando { outline: 3px solid var(--sel); }
+  #hoja { display: none; }
+  @media print {
+    header, main { display: none !important; }
+    #hoja { display: block; font-size: 12pt; color: #000; }
+    #hoja h1 { font-size: 18pt; margin: 0 0 4pt; }
+    #hoja h2 { font-size: 12pt; color: #000; margin: 14pt 0 4pt; border-bottom: 1px solid #000; }
+    #hoja table { border-collapse: collapse; width: 100%; }
+    #hoja td, #hoja th { border: 1px solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+    #hoja .guion { white-space: pre-line; margin: 0 0 8pt; }
+    #hoja .salto { page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-marca>Elocuente <span style="font-weight:400;color:var(--tenue)">copiloto prequirúrgico</span></h1>
+  <a href="index.html" target="consola">Consola de paradigmas</a>
+  <div class="der">
+    <button class="tema" id="bTema"></button>
+    <button class="b chico" id="bHoja">Imprimir hoja del técnico</button>
+    <button class="b chico" id="bGuion">Imprimir guion del paciente</button>
+    <button class="b chico" id="bPlan">Descargar plan de procesamiento</button>
+  </div>
+</header>
+<main>
+  <section id="caso">
+    <h2>Caso</h2>
+    <label class="c">Equipo <select id="equipo"><option value="ambition15">Ambition X 1.5T</option><option value="ingenia3">Ingenia 3T</option></select></label>
+    <label class="c">Indicación <select id="indicacion"><option value="tumor">Tumor</option><option value="epilepsia">Epilepsia</option><option value="mav">MAV / cavernoma</option><option value="otra">Otra</option></select></label>
+    <label class="c">Hemisferio de la lesión <select id="hemisferio"><option value="izq">Izquierdo</option><option value="der">Derecho</option><option value="medial">Línea media / bilateral</option></select></label>
+    <div class="grupo-c"><h2>Regiones que toca o rodea la lesión</h2><div class="regiones" id="regiones"></div></div>
+    <div class="grupo-c">
+      <h2>Paciente</h2>
+      <label class="c">Lateralidad manual <select id="mano"><option value="diestro">Diestro</option><option value="zurdo">Zurdo</option><option value="ambidiestro">Ambidiestro</option></select></label>
+      <label class="c">Edad (años) <input type="number" id="edad" min="1" max="100" value="45"></label>
+      <label class="c">Colaboración <select id="colabora"><option value="completa">Completa</option><option value="limitada">Limitada</option><option value="no">No colabora / sedado</option></select></label>
+      <label class="c">Paresia contralateral <select id="paresia"><option value="ninguna">Ninguna</option><option value="leve">Leve</option><option value="severa">Severa</option></select></label>
+      <label class="c">Afasia <select id="afasia"><option value="no">No</option><option value="leve">Leve</option><option value="moderada">Moderada</option><option value="severa">Severa</option></select></label>
+      <label class="c">Sabe leer <select id="lee"><option value="si">Sí</option><option value="no">No</option></select></label>
+      <label class="c">Ve la pantalla <select id="vision"><option value="si">Sí (con lentes MR si los usa)</option><option value="no">No / hemianopsia densa</option></select></label>
+      <label class="c">Gadolinio <select id="contraste"><option value="si">Permitido</option><option value="no">No</option></select></label>
+      <label class="c">Falla renal <select id="renal"><option value="no">No</option><option value="si">Sí</option></select></label>
+      <label class="c">Minutos para fMRI <input type="number" id="minutos" min="5" max="90" value="30"></label>
+    </div>
+    <p class="nota">Las recomendaciones son reglas explícitas basadas en la ASFNR (lenguaje, Black et al. 2017), el consenso DSC de gliomas (Boxerman 2020) y el libro blanco de ASL (Alsop 2015). Revíselas como cualquier protocolo: la decisión es del neurorradiólogo.</p>
+  </section>
+
+  <section id="centro">
+    <div class="cifras">
+      <div class="cifra"><div class="v" id="cSesion">—</div><div class="e">minutos de sesión</div></div>
+      <div class="cifra"><div class="v" id="cCorridas">—</div><div class="e">corridas de fMRI</div></div>
+      <div class="cifra"><div class="v" id="cFmri">—</div><div class="e">minutos de fMRI</div></div>
+    </div>
+    <h2>Orden de la sesión</h2>
+    <ol class="sesion" id="sesion"></ol>
+    <ul class="avisos" id="avisosCaso"></ul>
+    <h2 style="margin-top:16px">fMRI</h2>
+    <div id="fmri"></div>
+    <h2>Parámetros de partida en el Philips</h2>
+    <div class="tarjeta" id="parBold"></div>
+    <div id="dti"></div>
+    <div id="perf"></div>
+  </section>
+
+  <section id="derecha">
+    <h2>Prueba de sincronía con el Philips</h2>
+    <p class="nota">Con la caja conectada, corra una dinámica BOLD corta (o el generador de prueba). Cada pulso llega como la tecla <kbd id="kTecla">s</kbd>. Si además conecta la caja por USB serie, compara el tiempo del hardware (µs) con el del teclado.</p>
+    <label class="c">TR esperado (s) <input type="number" id="sTr" step="0.001" value="2"></label>
+    <label class="c">Dinámicas esperadas <input type="number" id="sDin" min="0" value="20"></label>
+    <label class="c">Tecla del trigger <input type="text" id="sTecla" maxlength="1" value="s"></label>
+    <div class="fila">
+      <button class="b prim" id="bEscuchar">Escuchar triggers</button>
+      <button class="b" id="bSerie">Conectar caja (USB serie)</button>
+      <button class="b" id="bLimpiar">Limpiar</button>
+    </div>
+    <div class="vivo">
+      <div><div class="v" id="vN">0</div><div class="e">pulsos recibidos / esperados</div></div>
+      <div><div class="v" id="vMedia">—</div><div class="e">intervalo medio (s)</div></div>
+      <div><div class="v" id="vDe">—</div><div class="e">variación (DE, ms) teclado</div></div>
+      <div><div class="v" id="vHw">—</div><div class="e">variación (DE, ms) hardware</div></div>
+      <div><div class="v" id="vPerd">0</div><div class="e">pulsos perdidos</div></div>
+      <div><div class="v" id="vDobles">0</div><div class="e">pulsos dobles</div></div>
+    </div>
+    <canvas id="grafSync" width="680" height="240"></canvas>
+    <div class="nota">Desviación de cada intervalo respecto al TR, en ms. Gris: teclado. Verde: hardware.</div>
+    <div id="veredicto"></div>
+
+    <div class="bloque check" id="lista">
+      <h2>Lista antes del paciente</h2>
+    </div>
+  </section>
+</main>
+<div id="hoja"></div>
+
+<script src="comun.js"></script>
+<script src="paradigmas.js"></script>
+<script src="paradigmas_clinicos.js"></script>
+<script src="almacen.js"></script>
+<script src="motor_diseno.js"></script>
+<script src="copiloto_reglas.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const CLAVE = "copiloto_caso";
+const CAMPOS = ["equipo", "indicacion", "hemisferio", "mano", "edad", "colabora", "paresia", "afasia", "lee", "vision", "contraste", "renal", "minutos"];
+
+// ---------- formulario ----------
+$("regiones").innerHTML = Object.entries(Copiloto.REGIONES).map(([k, v]) => `<label><input type="checkbox" value="${k}"> ${esc(v)}</label>`).join("");
+function leerCaso() {
+  const c = {}; for (const k of CAMPOS) c[k] = $(k).value;
+  c.regiones = [...document.querySelectorAll("#regiones input:checked")].map((i) => i.value);
+  return c;
+}
+function ponerCaso(c) {
+  for (const k of CAMPOS) if (c[k] !== undefined) $(k).value = c[k];
+  document.querySelectorAll("#regiones input").forEach((i) => (i.checked = (c.regiones || []).includes(i.value)));
+}
+ponerCaso(JSON.parse(localStorage.getItem(CLAVE) || '{"regiones":["motor","broca"]}'));
+$("caso").addEventListener("change", () => { localStorage.setItem(CLAVE, JSON.stringify(leerCaso())); pintar(); });
+
+// ---------- plan ----------
+let plan = null;
+const pct = (x) => Math.round(x * 100) + " %";
+function colorPot(p) { return p >= 0.9 ? "var(--ok)" : p >= 0.7 ? "var(--medio)" : "var(--alerta)"; }
+
+function pintar() {
+  const caso = leerCaso();
+  plan = Copiloto.planear(caso);
+  const eq = plan.equipo, activas = plan.fmri.filter((f) => !f.omitida);
+  $("cSesion").textContent = Math.round(plan.totalMin);
+  $("cCorridas").textContent = activas.length;
+  $("cFmri").textContent = Math.round(activas.reduce((a, f) => a + f.duracion, 0) / 60);
+  $("sTr").value = eq.tr;
+
+  $("sesion").innerHTML = plan.sesion.map((s) => `<li class="${s.fmri ? "fmri" : ""}"><span>${esc(s.paso)}</span><span class="min">${s.min} min</span></li>`).join("");
+  $("avisosCaso").innerHTML = plan.avisos.map((a) => `<li class="${a.nivel}">${esc(a.txt)}</li>`).join("");
+
+  $("fmri").innerHTML = "";
+  if (!plan.fmri.length) $("fmri").innerHTML = '<p class="tenue">Marque al menos una región elocuente para proponer paradigmas.</p>';
+  for (const f of plan.fmri) {
+    const an = Diseno.analizar(f.par, { tr: eq.tr, campo: eq.campo, dominio: f.par.clinico.dominio });
+    f.analisis = an;
+    const c = an.condiciones;
+    const pot = c.length ? Math.min(...c.map((x) => x.potencia)) : null;
+    const tmin = c.length ? Math.min(...c.map((x) => x.t_esperada)) : null;
+    const repetir = pot !== null && pot < 0.8;
+    f.repetir = repetir;
+    const div = document.createElement("div");
+    div.className = "tarjeta" + (f.omitida ? " omitida" : "");
+    div.innerHTML = `
+      <div class="t-cab"><h3>${esc(f.par.nombre)}</h3><span class="dur">${PF.mmss(f.duracion)} · ${an.nvol} dinámicas${f.omitida ? " · omitida por tiempo" : ""}</span></div>
+      <p class="motivo">${esc(f.motivo)}</p>
+      ${f.adaptacion ? `<p class="adapt">${esc(f.adaptacion)}</p>` : ""}
+      ${c.length ? `<div class="qc">
+        <canvas class="reg" width="640" height="108"></canvas>
+        <div class="potencia">
+          Potencia estimada a ${eq.campo} T: <b style="color:${colorPot(pot)}">${pct(pot)}</b>
+          <div class="barra"><i style="width:${pct(pot)};background:${colorPot(pot)}"></i></div>
+          <span class="tenue">t esperada en el pico ≈ ${tmin.toFixed(1)} (umbral ${Diseno.UMBRAL_T})${repetir ? `. <b>Haga 2 corridas</b> (potencia con dos ≈ ${pct(potDos(tmin))}).` : ""}</span>
+        </div></div>` : `<p class="chico tenue">Sin modelo de tarea: se analiza por ICA / conectividad.</p>`}
+      <ul class="avisos">${an.avisos.filter((a) => !(repetir && a.txt.includes("potencia"))).map((a) => `<li class="${a.nivel}">${esc(a.txt)}</li>`).join("")}</ul>
+      <div class="fila">
+        <button class="b prim chico" data-abrir="${f.id}">Abrir en la consola</button>
+        <button class="b chico" data-ensayo="${f.id}">Crear ensayo corto (fuera del resonador)</button>
+      </div>`;
+    $("fmri").appendChild(div);
+    if (c.length) dibujarRegresores(div.querySelector("canvas"), an, f.par);
+  }
+
+  const b = eq.bold;
+  $("parBold").innerHTML = `<h3>BOLD · ${esc(eq.nombre)}</h3>
+    <table class="p">
+      <tr><td>Secuencia</td><td>${esc(b.sec)}</td></tr><tr><td>TR / TE / ángulo</td><td>${esc(b.tr)} · ${esc(b.te)} · ${esc(b.fa)}</td></tr>
+      <tr><td>Vóxel · cortes</td><td>${esc(b.voxel)} · ${esc(b.cortes)}</td></tr><tr><td>Aceleración</td><td>${esc(b.acel)}</td></tr><tr><td>Además</td><td>${esc(b.extra)}</td></tr>
+    </table>
+    <h3 style="margin-top:10px">Página din/angio, para cada corrida</h3>
+    <table class="p sincr">${Copiloto.sincroniaPhilips("según la corrida (ver arriba)").map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+    <p class="nota">La caja FBI da un pulso TTL de 4 V y ~5 µs (IFU Ingenia Ambition R12.1, p. 950). Con «inicio en din.» = 1 e «intervalo» = 1 llega un pulso por dinámica, que es lo que espera la consola. El Philips no exporta el tiempo de cada corte: anote el orden de corte (ascendente o intercalado) del ExamCard para el análisis.</p>`;
+
+  $("dti").innerHTML = plan.dti ? `<div class="tarjeta"><h3>Difusión y tractografía</h3>
+    <p class="motivo">${esc(plan.dti.motivo)}</p>
+    <div class="chips">${plan.dti.haces.map((h) => `<span>${esc(h.nombre)}</span>`).join("")}</div>
+    <table class="p"><tr><td>Secuencia</td><td>${esc(plan.dti.parametros.sec)}</td></tr><tr><td>Vóxel</td><td>${esc(plan.dti.parametros.voxel)}</td></tr>
+    <tr><td>Valores b</td><td>${esc(plan.dti.parametros.b)}</td></tr><tr><td>Tiempo</td><td>${esc(plan.dti.parametros.tiempo)}</td></tr><tr><td>Además</td><td>${esc(plan.dti.parametros.extra)}</td></tr>
+    <tr><td>Procesamiento</td><td>${esc(plan.dti.metodo)}</td></tr></table></div>` : "";
+
+  const p = plan.perfusion;
+  $("perf").innerHTML = p ? `<div class="tarjeta"><h3>Perfusión · ${p.tipo}</h3><p class="motivo">${esc(p.motivo)}</p>
+    <table class="p">${p.tipo === "DSC"
+      ? `<tr><td>TE / TR</td><td>${esc(p.parametros.te)} · ${esc(p.parametros.tr)}</td></tr><tr><td>Ángulo</td><td>${esc(p.parametros.fa)}</td></tr><tr><td>Dinámicas</td><td>${esc(p.parametros.din)}</td></tr><tr><td>Inyección</td><td>${esc(p.parametros.extra)}</td></tr>`
+      : `<tr><td>Secuencia</td><td>${esc(p.parametros.sec)}</td></tr><tr><td>Marcaje / PLD</td><td>${esc(p.parametros.lab)} · ${esc(p.parametros.pld)}</td></tr><tr><td>Además</td><td>${esc(p.parametros.extra)}</td></tr>`}
+    </table></div>` : "";
+
+  pintarLista();
+}
+
+// Potencia con dos corridas: t crece √2.
+function potDos(t) { const z = t * Math.SQRT2 - Diseno.UMBRAL_T; return 0.5 * (1 + erf(z / Math.SQRT2)); }
+function erf(x) { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); }
+
+// Bloques de la tarea (fondo) y respuesta BOLD esperada (línea), como en el GLM.
+function dibujarRegresores(cv, an, par) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const bl = PF.expandir(par), tot = PF.total(bl), nombres = an.nombres;
+  for (const b of bl) {
+    if (b.condicion === "reposo" || b.condicion.startsWith("control")) continue;
+    g.fillStyle = PF.colorCondicion(b.condicion, ["reposo", ...nombres]) + "33";
+    g.fillRect(b.inicio / tot * W, 0, b.duracion / tot * W, H);
+  }
+  an.regresores.forEach((r, j) => {
+    const max = Math.max(...r, 1e-9);
+    g.strokeStyle = PF.colorCondicion(nombres[j], ["reposo", ...nombres]); g.lineWidth = 2.5; g.beginPath();
+    r.forEach((v, i) => { const x = (i + 0.5) / r.length * W, y = H - 6 - (v / max) * (H - 14); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  });
+}
+
+// ---------- hacia la consola ----------
+function ajustesConsola(tr) {
+  const a = JSON.parse(localStorage.getItem("pf_ajustes") || "{}");
+  a.tr = tr; a.inicio = a.inicio || "trigger"; a.tecla_trigger = a.tecla_trigger || "s";
+  localStorage.setItem("pf_ajustes", JSON.stringify(a));
+}
+function abrirConsola(id) {
+  localStorage.setItem("pf_seleccion", id); ajustesConsola(plan.equipo.tr);
+  window.open("index.html", "consola");
+}
+async function crearEnsayo(id) {
+  const p = PARADIGMAS_BASE.find((x) => x.id === id), bl = PF.expandir(p);
+  // Primeros cinco bloques: basal + dos ciclos. Suficiente para que el paciente entienda la tarea.
+  const sec = bl.slice(0, 5).map((b) => ({ condicion: b.condicion, duracion: b.duracion, estimulo: b.estimulo }));
+  const nuevo = { id: "propio_ensayo_" + Date.now().toString(36), nombre: "Ensayo · " + p.nombre, descripcion: "Versión corta para practicar fuera del resonador. No es para análisis.",
+    instrucciones: p.instrucciones, secuencia: sec, creado: Date.now() };
+  try { await Almacen.guardar(nuevo); abrirConsola(nuevo.id); }
+  catch (e) { alert("No se pudo guardar el ensayo en este navegador."); }
+}
+$("fmri").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-abrir]"), s = e.target.closest("[data-ensayo]");
+  if (a) abrirConsola(a.dataset.abrir); if (s) crearEnsayo(s.dataset.ensayo);
+});
+
+// ---------- prueba de sincronía ----------
+let escuchando = false, tk = [], hw = [], puerto = null, hwVuelta = 0, hwUlt = null;
+$("bEscuchar").onclick = () => {
+  escuchando = !escuchando;
+  $("bEscuchar").textContent = escuchando ? "Dejar de escuchar" : "Escuchar triggers";
+  document.body.classList.toggle("escuchando", escuchando);
+};
+$("bLimpiar").onclick = () => { tk = []; hw = []; hwVuelta = 0; hwUlt = null; pintarSync(); };
+$("sTecla").oninput = () => ($("kTecla").textContent = $("sTecla").value || "s");
+window.addEventListener("keydown", (e) => {
+  if (!escuchando || e.repeat) return;
+  if (e.key.toLowerCase() === ($("sTecla").value || "s").toLowerCase()) { e.preventDefault(); tk.push(e.timeStamp / 1000); pintarSync(); }
+});
+$("bSerie").onclick = async () => {
+  if (!("serial" in navigator)) { alert("Este navegador no tiene USB serie. Use Chrome o Edge."); return; }
+  try {
+    puerto = await navigator.serial.requestPort();
+    await puerto.open({ baudRate: 115200 });
+    $("bSerie").textContent = "Caja conectada"; $("bSerie").disabled = true;
+    const lector = puerto.readable.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await lector.read(); if (done) break;
+      buf += value; let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const linea = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        const m = linea.match(/^pulso\s+\d+\s+t_us\s+(\d+)/);
+        if (m) {
+          let t = Number(m[1]);
+          if (hwUlt !== null && t < hwUlt) hwVuelta += 4294967296; // micros() da la vuelta cada ~71 min
+          hwUlt = t; hw.push((t + hwVuelta) / 1e6); pintarSync();
+        }
+      }
+    }
+  } catch (e) { if (e.name !== "NotFoundError") alert("No se pudo abrir la caja: " + e.message); }
+};
+const difs = (a) => a.slice(1).map((v, i) => v - a[i]);
+const media = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+const de = (a) => { const m = media(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+function pintarSync() {
+  const tr = Number($("sTr").value) || 2, esp = Number($("sDin").value) || 0;
+  const ivK = difs(tk), ivH = difs(hw), base = ivH.length >= ivK.length ? ivH : ivK;
+  const n = Math.max(tk.length, hw.length);
+  $("vN").textContent = n + (esp ? " / " + esp : "");
+  $("vMedia").textContent = base.length ? media(base).toFixed(4) : "—";
+  $("vDe").textContent = ivK.length > 1 ? (de(ivK) * 1000).toFixed(2) : "—";
+  $("vHw").textContent = ivH.length > 1 ? (de(ivH) * 1000).toFixed(3) : "—";
+  const perd = base.filter((d) => d > tr * 1.5).reduce((s, d) => s + Math.round(d / tr) - 1, 0);
+  const dob = base.filter((d) => d < tr * 0.5).length;
+  $("vPerd").textContent = perd; $("vDobles").textContent = dob;
+  $("vPerd").style.color = perd ? "var(--alerta)" : ""; $("vDobles").style.color = dob ? "var(--alerta)" : "";
+
+  const cv = $("grafSync"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = Tema.css("--linea", "#dcd7cd"); g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  const todas = [...ivK, ...ivH].map((d) => Math.abs(d - tr) * 1000), esc_ms = Math.max(5, ...todas.filter((x) => x < tr * 500));
+  g.fillStyle = Tema.css("--tenue", "#6b6e68"); g.font = "18px Atkinson, sans-serif"; g.fillText(`±${esc_ms.toFixed(1)} ms`, 6, 20);
+  const serie = (iv, color, r) => { const m = Math.max(iv.length, 1); g.fillStyle = color;
+    iv.forEach((d, i) => { const y = H / 2 - Math.max(-1, Math.min(1, ((d - tr) * 1000) / esc_ms)) * (H / 2 - 8); g.beginPath(); g.arc(14 + i / m * (W - 28), y, r, 0, 7); g.fill(); }); };
+  serie(ivK, Tema.css("--tenue", "#9a968c"), 4); serie(ivH, Tema.css("--ok", "#3f7a3a"), 3);
+
+  const v = $("veredicto");
+  if (base.length < 3) { v.textContent = ""; v.className = ""; return; }
+  const dm = Math.abs(media(base) - tr) * 1000;
+  if (perd || dob) { v.className = "mal"; v.textContent = `Revisar: ${perd} perdidos y ${dob} dobles. Pruebe un pulso más ancho o revise el cable y la tierra.`; }
+  else if (dm > 20) { v.className = "mal"; v.textContent = `El intervalo real difiere ${dm.toFixed(0)} ms del TR. Con el pulso de sincronía activo el Philips puede alargar la dinámica: use el TR medido en el análisis.`; }
+  else if (esp && n !== esp) { v.className = "mal"; v.textContent = `Llegaron ${n} pulsos de ${esp}. Si faltan al inicio, son dinámicas de preparación sin pulso: arranque la consola con el primer pulso.`; }
+  else { v.className = "ok"; v.textContent = `Sincronía correcta: intervalo ${media(base).toFixed(4)} s, sin pérdidas.`; }
+}
+$("sTr").onchange = pintarSync; $("sDin").onchange = pintarSync;
+
+// ---------- lista ----------
+const LISTA = [
+  "Caja de trigger conectada por BNC a la salida FBI y por USB a la PC de estímulos.",
+  "Prueba de sincronía en verde con una dinámica corta.",
+  "En cada corrida: «dispositivo ext. sincr.» = Sí, «inicio en din.» = 1, «intervalo (din.)» = 1.",
+  "Dinámicas del Philips iguales a las que indica la consola para cada paradigma.",
+  "Pantalla del paciente en el proyector, en pantalla completa y volteada si mira por espejo.",
+  "Lentes compatibles con RM si los necesita; el paciente lee la letra más chica de la pantalla.",
+  "Botones de respuesta probados (rimas).",
+  "Paciente entrenado con el ensayo corto fuera del resonador.",
+  "Cabeza inmovilizada con almohadillas; explicar que no hable ni mueva la boca.",
+  "Al terminar: descargar events.tsv y la bitácora de cada corrida.",
+  "Exportar DICOM clásico (no mejorado) para el análisis; anotar orden de cortes."
+];
+function pintarLista() {
+  const marcadas = JSON.parse(sessionStorage.getItem("copiloto_lista") || "[]");
+  $("lista").innerHTML = "<h2>Lista antes del paciente</h2>" + LISTA.map((t, i) => `<label><input type="checkbox" data-i="${i}" ${marcadas.includes(i) ? "checked" : ""}> ${esc(t)}</label>`).join("");
+}
+$("lista").addEventListener("change", () => sessionStorage.setItem("copiloto_lista", JSON.stringify([...document.querySelectorAll("#lista input:checked")].map((i) => +i.dataset.i))));
+
+// ---------- impresos y plan ----------
+function hojaTecnico() {
+  const eq = plan.equipo, act = plan.fmri.filter((f) => !f.omitida);
+  return `<h1>Protocolo prequirúrgico · ${esc(eq.nombre)}</h1>
+  <div>${new Date().toLocaleDateString("es-MX")} · ${Math.round(plan.totalMin)} min estimados</div>
+  <h2>Orden</h2><table>${plan.sesion.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.paso)}</td><td>${s.min} min</td></tr>`).join("")}</table>
+  <h2>Corridas de fMRI</h2>
+  <table><tr><th>Paradigma</th><th>Dinámicas</th><th>Duración</th><th>Corridas</th></tr>
+  ${act.map((f) => `<tr><td>${esc(f.par.nombre)}</td><td><b>${f.analisis.nvol}</b></td><td>${PF.mmss(f.duracion)}</td><td>${f.repetir ? "2" : "1"}</td></tr>`).join("")}</table>
+  <h2>En cada corrida BOLD (página din/angio)</h2>
+  <table><tr><td>dispositivo ext. sincr.</td><td><b>Sí</b></td></tr><tr><td>inicio en din.</td><td><b>1</b></td></tr><tr><td>intervalo (din.)</td><td><b>1</b></td></tr>
+  <tr><td>TR / TE / ángulo</td><td>${esc(eq.bold.tr)} · ${esc(eq.bold.te)} · ${esc(eq.bold.fa)}</td></tr><tr><td>Vóxel · cortes</td><td>${esc(eq.bold.voxel)} · ${esc(eq.bold.cortes)}</td></tr></table>
+  ${plan.dti ? `<h2>DTI</h2><table><tr><td>Vóxel</td><td>${esc(plan.dti.parametros.voxel)}</td></tr><tr><td>b</td><td>${esc(plan.dti.parametros.b)}</td></tr><tr><td>Además</td><td>${esc(plan.dti.parametros.extra)}</td></tr><tr><td>Haces</td><td>${plan.dti.haces.map((h) => esc(h.nombre)).join(", ")}</td></tr></table>` : ""}
+  ${plan.perfusion ? `<h2>Perfusión ${plan.perfusion.tipo}</h2><table>${Object.entries(plan.perfusion.parametros).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
+  ${plan.avisos.length ? `<h2>Avisos</h2>${plan.avisos.map((a) => `<div>• ${esc(a.txt)}</div>`).join("")}` : ""}`;
+}
+function guionPaciente() {
+  const act = plan.fmri.filter((f) => !f.omitida);
+  return `<h1>Guion para explicar al paciente</h1>
+  <p>Leer en voz alta antes de entrar y repetir por el intercomunicador antes de cada corrida.</p>
+  <h2>Antes de entrar</h2><div class="guion">Vamos a tomar imágenes de su cerebro mientras hace algunas tareas sencillas.
+Va a ver una pantalla a través de un espejo. Lo más importante: no mueva la cabeza, ni para asentir.
+No hable durante las tareas, aunque le pidamos pensar palabras: todo es en silencio, con la boca quieta.
+Entre cada tarea le hablaremos por el intercomunicador.</div>
+  ${act.map((f, i) => `<h2>${i + 1}. ${esc(f.par.nombre)} · ${PF.mmss(f.duracion)}</h2><div class="guion">${esc(f.par.instrucciones || "")}</div>`).join("")}`;
+}
+function imprimir(html) { $("hoja").innerHTML = html; window.print(); }
+$("bHoja").onclick = () => imprimir(hojaTecnico());
+$("bGuion").onclick = () => imprimir(guionPaciente());
+$("bPlan").onclick = () => {
+  const datos = { creado: new Date().toISOString(), caso: leerCaso(), sesion: plan.sesion, procesamiento: plan.procesamiento,
+    fmri: plan.fmri.filter((f) => !f.omitida).map((f) => ({ id: f.id, nombre: f.par.nombre, dinamicas: f.analisis.nvol, tr: plan.equipo.tr, corridas: f.repetir ? 2 : 1,
+      potencia: f.analisis.condiciones.map((c) => ({ condicion: c.condicion, t: +c.t_esperada.toFixed(2), potencia: +c.potencia.toFixed(3) })) })) };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
+  a.download = "plan_prequirurgico.json"; a.click();
+};
+
+Tema.boton($("bTema"));
+Tema.alCambiar(() => { pintar(); pintarSync(); });
+pintar(); pintarSync();
+</script>
+</body>
+</html>

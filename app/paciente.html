@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pantalla del paciente</title>
+<link rel="stylesheet" href="fuentes/atkinson.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: "Atkinson", system-ui, sans-serif; color: #f2f2f2; cursor: default; user-select: none; }
+  body.corriendo { cursor: none; }
+  #escena { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transform-origin: 50% 50%; }
+  #grande { font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; white-space: pre-line; }
+  #grande.texto { font-size: calc(9vh * var(--escala, 1)); }
+  #grande.letra { font-size: calc(30vh * var(--escala, 1)); }
+  #grande.fijacion { font-size: calc(14vh * var(--escala, 1)); font-weight: 400; }
+  #img { display: none; max-width: 82vw; max-height: calc(70vh * var(--escala, 1)); object-fit: contain; }
+  #img.ver { display: block; }
+  #sub { margin-top: 3.5vh; font-size: calc(4.6vh * var(--escala, 1)); color: #bdbdbd; font-weight: 400; white-space: pre-line; }
+  #instr { max-width: 78vw; font-size: calc(4.4vh * var(--escala, 1)); line-height: 1.45; color: #e8e8e8; white-space: pre-line; }
+  #aviso { position: fixed; left: 50%; bottom: 3vh; transform: translateX(-50%); font-size: 15px; color: #8a8a8a; font-family: system-ui, sans-serif; text-align: center; }
+  #aviso button { margin-top: 10px; font: 600 16px system-ui, sans-serif; color: #111; background: #d8dde0; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; }
+  body.completa #aviso, body.corriendo #aviso { display: none; }
+  /* Cuadrícula de alineación: marca el borde del recuadro para ajustarlo a la pantalla del bore. */
+  #calib { position: absolute; inset: 0; pointer-events: none; outline: 0.5vh solid #fff; outline-offset: -0.5vh; font-family: system-ui, sans-serif; font-weight: 700; color: #fff;
+    background-image: linear-gradient(#ffffff38 2px, transparent 2px), linear-gradient(90deg, #ffffff38 2px, transparent 2px); background-size: 10% 10%; background-position: center; }
+  #calib .cruz { position: absolute; left: 50%; top: 50%; width: 12vh; height: 12vh; transform: translate(-50%, -50%);
+    background: linear-gradient(#fff, #fff) center / 100% 0.5vh no-repeat, linear-gradient(#fff, #fff) center / 0.5vh 100% no-repeat; }
+  #calib .circ { position: absolute; left: 50%; top: 50%; width: 60vh; height: 60vh; transform: translate(-50%, -50%); border: 0.4vh solid #f0a23c; border-radius: 50%; }
+  #calib b { position: absolute; font-size: 5vh; letter-spacing: .05em; }
+  #calib .arr { top: 3vh; left: 50%; transform: translateX(-50%); }
+  #calib .abj { bottom: 3vh; left: 50%; transform: translateX(-50%); color: #9a9a9a; }
+  #calib .izq { left: 2vw; top: 50%; transform: translateY(-50%); color: #5aaaff; }
+  #calib .der { right: 2vw; top: 50%; transform: translateY(-50%); color: #6cc46a; }
+  body.corriendo #calib { display: none; }
+</style>
+</head>
+<body>
+<div id="escena"><div id="calib" hidden><i class="circ"></i><i class="cruz"></i><b class="arr">ARRIBA</b><b class="abj">ABAJO</b><b class="izq">IZQ</b><b class="der">DER</b></div><div id="instr"></div><img id="img" alt=""><div id="grande"></div><div id="sub"></div></div>
+<div id="aviso">Pantalla del paciente. Arrastra esta ventana al monitor del paciente y ponla en pantalla completa.<br><button type="button" id="bFS">Pantalla completa</button></div>
+<script src="comun.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const ahora = () => performance.now();
+const aEpoca = (t) => performance.timeOrigin + t;          // ms absolutos (para pasar entre ventanas)
+const deEpoca = (a) => a - performance.timeOrigin;
+
+let par = null, bloques = [], total = 0, aj = {};
+let estado = "sin_paradigma";      // sin_paradigma | listo | armado | corriendo | terminado
+let t0 = null, idxMostrado = -1, itemMostrado = -1;
+let eventos = [], items = [], triggers = [], respuestas = [], cuadros = [];
+let ultimoCuadro = null, simTimer = null, simN = 0, simInicio = 0;
+
+// Dos canales posibles con la consola: la ventana que la abrió (monitor por cable) o una conexión de
+// la Presentation API (transmisión a Chromecast o pantalla inalámbrica). Los mensajes son los mismos.
+let conexionCast = null;
+function enviar(msg) {
+  if (conexionCast && conexionCast.state === "connected") { try { conexionCast.send(JSON.stringify(msg)); } catch (e) { /* conexión caída */ } return; }
+  if (window.opener && !window.opener.closed) window.opener.postMessage(msg, "*");
+}
+const esCast = !!(navigator.presentation && navigator.presentation.receiver);
+if (esCast) {
+  navigator.presentation.receiver.connectionList.then((lista) => {
+    const usar = (c) => {
+      conexionCast = c;
+      c.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } alMensaje(m); };
+      enviar({ t: "lista" });
+    };
+    lista.connections.forEach(usar);
+    lista.onconnectionavailable = (e) => usar(e.connection);
+  });
+}
+// La pantalla ocupa todo el monitor: por la API de pantalla completa, por F11, o porque es un receptor de transmisión.
+const enCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function pedirCompleta() {
+  const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!f) return Promise.reject(new Error("sin pantalla completa"));
+  try { return Promise.resolve(f.call(el)); } catch (e) { return Promise.reject(e); }
+}
+const salirCompleta = () => (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+const ocupaTodo = () => enCompleta() || esCast || (innerWidth >= screen.width - 2 && innerHeight >= screen.height - 2);
+
+function aplicarAjustes() {
+  const e = $("escena");
+  // Recuadro: mover en % de la pantalla, luego tamaño y volteos (para una pantalla chica al fondo del bore).
+  const t = (aj.area || 100) / 100;
+  e.style.transform = `translate(${aj.dx || 0}%, ${aj.dy || 0}%) scale(${(aj.espejo_h ? -1 : 1) * t}, ${(aj.espejo_v ? -1 : 1) * t})`;
+  $("calib").hidden = !aj.cuadricula;
+  e.style.setProperty("--escala", aj.escala || 1);
+}
+
+function mostrar(c) {
+  $("instr").textContent = "";
+  const img = $("img");
+  if (c.tipo === "imagen") { img.src = c.src; img.classList.add("ver"); $("grande").textContent = ""; $("grande").className = ""; }
+  else { img.classList.remove("ver"); img.removeAttribute("src"); $("grande").className = c.tipo; $("grande").textContent = c.grande; }
+  $("sub").textContent = c.sub || "";
+}
+function mostrarInstrucciones() {
+  $("img").classList.remove("ver");
+  $("grande").textContent = ""; $("sub").textContent = "";
+  $("instr").textContent = (par && par.instrucciones) || "";
+}
+
+// ---------- medios: se precargan al cargar el paradigma para que no haya retraso al mostrarlos ----------
+let cacheImg = [], cacheAudio = new Map(), audioActual = null;
+function precargar() {
+  const m = PF.medios(par);
+  cacheImg = m.imagenes.map((src) => { const im = new Image(); im.src = src; im.decode().catch(() => {}); return im; });
+  for (const a of cacheAudio.values()) a.pause();
+  cacheAudio = new Map(m.audios.map((src) => { const a = new Audio(src); a.preload = "auto"; return [src, a]; }));
+}
+function detenerAudio() { if (audioActual) { audioActual.pause(); audioActual.currentTime = 0; audioActual = null; } }
+function reproducir(src, evento) {
+  detenerAudio();
+  const a = cacheAudio.get(src) || new Audio(src);
+  audioActual = a; a.currentTime = 0;
+  a.addEventListener("playing", () => { if (t0 !== null) evento.audio_inicio = +((ahora() - t0) / 1000).toFixed(4); }, { once: true });
+  a.play().catch(() => enviar({ t: "aviso", texto: "El navegador bloqueó el audio. Haz doble clic en la pantalla del paciente antes de iniciar (eso habilita el sonido)." }));
+}
+
+function cargar(p, ajustes) {
+  detenerSimulacion(); detenerAudio();
+  par = p; aj = ajustes || {}; bloques = PF.expandir(par); total = PF.total(bloques);
+  estado = "listo"; t0 = null; idxMostrado = -1; itemMostrado = -1;
+  eventos = []; items = []; triggers = []; respuestas = []; cuadros = [];
+  document.body.classList.remove("corriendo");
+  precargar(); aplicarAjustes(); mostrarInstrucciones(); reportar(true);
+}
+
+function armar() {
+  if (!par) return;
+  if (estado === "corriendo") return;
+  cargar(par, aj); estado = "armado"; mostrarInstrucciones();
+  if (aj.simular) iniciarSimulacion();
+  reportar(true);
+}
+
+function iniciar(tInicio, origen) {
+  if (estado !== "armado" && estado !== "listo") return;
+  t0 = tInicio; estado = "corriendo"; idxMostrado = -1;
+  document.body.classList.add("corriendo");
+  enviar({ t: "inicio", origen, epoca: aEpoca(t0) });
+  requestAnimationFrame(cuadro);
+}
+
+// Inicio manual: botón o barra espaciadora. El tiempo cero es el instante de la pulsación.
+function inicioManual(t, origen) {
+  if (estado !== "listo" && estado !== "armado") return;
+  if (estado === "listo") armar();
+  iniciar(t, "manual_" + origen);
+  triggers.push({ t: 0, origen: "manual_" + origen });
+}
+
+function terminar() {
+  estado = "terminado";
+  detenerSimulacion(); detenerAudio();
+  mostrar({ grande: "+", sub: "", tipo: "fijacion" });
+  cerrarEvento(t0 + total * 1000);
+  document.body.classList.remove("corriendo");
+  enviar({ t: "resultados", datos: resultados() });
+  reportar(true);
+}
+
+function detener() {
+  const corria = estado === "corriendo";
+  detenerSimulacion(); detenerAudio();
+  if (corria) { cerrarEvento(ahora()); estado = "terminado"; mostrar({ grande: "+", sub: "", tipo: "fijacion" }); }
+  document.body.classList.remove("corriendo");
+  if (t0 !== null) enviar({ t: "resultados", datos: resultados(), abortado: corria });
+  if (!corria && estado !== "terminado") { estado = "listo"; mostrarInstrucciones(); }
+  reportar(true);
+}
+
+function cerrarEvento(tFin) {
+  const e = eventos[eventos.length - 1];
+  if (e && e.duracion == null) e.duracion = +(((tFin - t0) / 1000) - e.onset).toFixed(4);
+}
+
+// Bucle de cuadros: cambia de bloque en el primer cuadro en que el tiempo cruza su inicio.
+function cuadro(ts) {
+  if (estado !== "corriendo") return;
+  if (ultimoCuadro !== null) cuadros.push(ts - ultimoCuadro);
+  ultimoCuadro = ts;
+  const t = (ts - t0) / 1000;
+  if (t >= total) { terminar(); return; }
+  // Se adelanta medio cuadro para que el cambio caiga centrado en el tiempo programado (error ±½ cuadro).
+  const medio = cuadros.length > 10 ? estadisticaMediana() / 2000 : 0;
+  let i = idxMostrado < 0 ? 0 : idxMostrado;
+  while (i < bloques.length - 1 && t + medio >= bloques[i].inicio + bloques[i].duracion) i++;
+  const b = bloques[i];
+  const c = PF.contenido(b.estimulo, t + medio - b.inicio);
+  if (i !== idxMostrado) {
+    cerrarEvento(ts);
+    const ev = { onset: +Math.max(0, t).toFixed(4), programado: b.inicio, duracion: null, condicion: b.condicion, estimulo: c.etiqueta, bloque: i + 1 };
+    eventos.push(ev);
+    idxMostrado = i; itemMostrado = -1; mostrar(c);
+    if (c.audio) reproducir(c.audio, ev); else detenerAudio();
+    reportar(true);
+  }
+  if (c.item !== undefined && c.item !== itemMostrado) {
+    items.push({ onset: +Math.max(0, t).toFixed(4), bloque: i + 1, condicion: b.condicion, estimulo: c.etiqueta });
+    itemMostrado = c.item; mostrar(c);
+  }
+  requestAnimationFrame(cuadro);
+}
+
+function tecla(key, t, origen) {
+  const k = String(key).toLowerCase();
+  if (k === String(aj.tecla_trigger || "s").toLowerCase()) return trigger(t, origen);
+  if ((aj.teclas_respuesta || "").toLowerCase().includes(k) && k.length === 1) {
+    if (estado !== "corriendo") return;
+    const b = bloques[idxMostrado] || {};
+    respuestas.push({ t: +((t - t0) / 1000).toFixed(4), tecla: k, condicion: b.condicion, bloque: idxMostrado + 1 });
+    reportar(true);
+  }
+}
+
+function trigger(t, origen) {
+  if (estado === "armado" && aj.inicio !== "manual") iniciar(t, origen);
+  if (estado === "corriendo" || estado === "terminado") {
+    triggers.push({ t: +((t - t0) / 1000).toFixed(4), origen });
+    reportar(true);
+  }
+}
+
+// Resonador simulado: un pulso cada TR, sin deriva acumulada.
+function iniciarSimulacion() {
+  detenerSimulacion();
+  const tr = Number(aj.tr) * 1000; simN = 0; simInicio = ahora() + 1500;
+  const paso = () => {
+    trigger(ahora(), "simulado"); simN++;
+    simTimer = setTimeout(paso, Math.max(0, simInicio + simN * tr - ahora()));
+  };
+  simTimer = setTimeout(paso, 1500);
+}
+function detenerSimulacion() { if (simTimer) clearTimeout(simTimer); simTimer = null; }
+
+let _med = 16.7, _medN = 0;
+function estadisticaMediana() {
+  if (cuadros.length - _medN > 120) { const s = cuadros.slice(-240).sort((a, b) => a - b); _med = s[Math.floor(s.length / 2)]; _medN = cuadros.length; }
+  return _med;
+}
+function estadisticaCuadros() {
+  if (cuadros.length < 2) return { mediana_ms: null, max_ms: null, perdidos: 0, n: cuadros.length };
+  const s = [...cuadros].sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
+  return { mediana_ms: +med.toFixed(2), max_ms: +s[s.length - 1].toFixed(2), perdidos: cuadros.filter((d) => d > med * 1.5).length, n: cuadros.length };
+}
+
+function intervalos() {
+  const iv = []; for (let i = 1; i < triggers.length; i++) iv.push(triggers[i].t - triggers[i - 1].t);
+  return iv;
+}
+
+function resultados() {
+  const iv = intervalos();
+  return {
+    paradigma: { id: par.id, nombre: par.nombre, plantilla: JSON.parse(JSON.stringify(par, (k, v) => (typeof v === "string" && v.startsWith("data:") ? "[archivo incrustado]" : v))) },
+    ajustes: aj, inicio_epoca: new Date(aEpoca(t0)).toISOString(),
+    duracion_programada: total, eventos, items, triggers, respuestas,
+    intervalo_trigger_medio: iv.length ? +(iv.reduce((a, b) => a + b, 0) / iv.length).toFixed(4) : null,
+    cuadros: estadisticaCuadros(), pantalla: { ancho: screen.width, alto: screen.height, escala: devicePixelRatio, completa: ocupaTodo(), transmision: esCast },
+    navegador: navigator.userAgent
+  };
+}
+
+let ultimoReporte = 0;
+function reportar(forzar) {
+  const n = ahora(); if (!forzar && n - ultimoReporte < 100) return; ultimoReporte = n;
+  const b = bloques[idxMostrado];
+  const iv = intervalos();
+  enviar({ t: "estado", estado, idx: idxMostrado, total, n_bloques: bloques.length,
+    t_seg: t0 !== null && estado === "corriendo" ? (n - t0) / 1000 : (estado === "terminado" ? total : 0),
+    condicion: b ? b.condicion : null, item: itemMostrado, tb: b && t0 !== null ? (n - t0) / 1000 - b.inicio : 0,
+    instrucciones: estado === "listo" || estado === "armado",
+    triggers: triggers.length, ultimo_intervalo: iv.length ? iv[iv.length - 1] : null,
+    respuestas: respuestas.length, ultima_respuesta: respuestas[respuestas.length - 1] || null,
+    cuadros: estadisticaCuadros(), completa: ocupaTodo(), transmision: esCast, pantalla: `${screen.width}×${screen.height}` });
+}
+setInterval(() => reportar(false), 250);
+
+window.addEventListener("message", (ev) => alMensaje(ev.data || {}));
+function alMensaje(m) {
+  if (m.t === "completa") { pantallaCompleta(); return; }
+  if (m.t === "ajustes") { aj = { ...aj, ...m.ajustes }; aplicarAjustes(); return; }
+  if (m.t === "cargar") cargar(m.paradigma, m.ajustes);
+  else if (m.t === "armar") armar();
+  else if (m.t === "iniciar") inicioManual(m.epoca != null ? deEpoca(m.epoca) : ahora(), m.origen || "boton");
+  else if (m.t === "detener") detener();
+  else if (m.t === "tecla") tecla(m.key, deEpoca(m.epoca), "consola");
+  else if (m.t === "ping") reportar(true);
+}
+
+// La consola pide pantalla completa delegando su clic (Capability Delegation). Si el navegador no lo
+// permite, queda F11 o doble clic sobre esta ventana.
+function pantallaCompleta() {
+  if (enCompleta()) return;
+  pedirCompleta().catch(() =>
+    enviar({ t: "aviso", texto: "Este navegador no deja ponerla en pantalla completa desde la consola: pulsa «Pantalla completa» o haz doble clic en la ventana del paciente." }));
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  if (e.key === " ") { e.preventDefault(); if (estado === "armado") inicioManual(e.timeStamp, "espacio"); return; }
+  tecla(e.key, e.timeStamp, "teclado");
+});
+document.addEventListener("dblclick", () => {
+  if (estado === "corriendo") return;
+  if (enCompleta()) salirCompleta(); else pedirCompleta().catch(() => {});
+});
+function marcarCompleta() { document.body.classList.toggle("completa", ocupaTodo()); reportar(true); }
+document.addEventListener("fullscreenchange", marcarCompleta);
+document.addEventListener("webkitfullscreenchange", marcarCompleta);
+$("bFS").addEventListener("click", (e) => { e.stopPropagation(); pedirCompleta().catch(() => {}); });
+window.addEventListener("resize", marcarCompleta);
+marcarCompleta();
+window.addEventListener("beforeunload", () => enviar({ t: "cerrada" }));
+enviar({ t: "lista" });
+</script>
+</body>
+</html>

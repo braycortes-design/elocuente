@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elocuente · consola</title>
+<link rel="stylesheet" href="fuentes/atkinson.css">
+<link rel="stylesheet" href="tema.css">
+<script src="tema.js"></script>
+<link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
+<script src="marca.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
+  input, select, textarea, button { font-family: inherit; }
+  header { display: flex; align-items: baseline; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--linea); background: var(--panel); }
+  header h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  #conexion { font-size: 14px; color: var(--tenue); }
+  #conexion b { font-weight: 600; }
+  #conexion.ok b { color: var(--ok); } #conexion.no b { color: var(--alerta); }
+  #guardado { margin-left: auto; margin-right: 6px; font-size: 13px; color: var(--tenue); }
+  main { display: grid; grid-template-columns: 240px minmax(460px, 1fr) 370px; min-height: calc(100vh - 52px); }
+  section { padding: 18px 20px; border-right: 1px solid var(--linea); overflow: auto; max-height: calc(100vh - 52px); }
+  section:last-child { border-right: 0; background: var(--panel); }
+  h2 { font-size: 13px; font-weight: 700; color: var(--tenue); margin: 0 0 10px; }
+  h3 { font-size: 22px; margin: 0 0 4px; font-weight: 700; }
+  .desc { color: var(--tenue); margin: 0 0 14px; line-height: 1.4; }
+  .tenue { color: var(--tenue); } .chico { font-size: 13px; }
+  #lista button.par { display: block; width: 100%; text-align: left; padding: 9px 10px; margin: 0 0 4px; border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; line-height: 1.3; }
+  #lista button.par:hover { background: var(--hover); }
+  #lista button.par.sel { background: var(--campo); border-color: var(--linea); font-weight: 600; }
+  #lista .propio { font-size: 12px; color: var(--tenue); font-weight: 400; }
+  #lista .grupo-l { font-size: 12.5px; color: var(--tenue); margin: 12px 0 6px; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  button.b { font-size: 14px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--texto); cursor: pointer; }
+  button.b.chico { font-size: 13px; padding: 5px 9px; }
+  button.b:hover:not(:disabled) { border-color: var(--borde-fuerte); }
+  button.b:disabled { opacity: .45; cursor: default; }
+  button.prim { background: var(--acento); color: var(--texto-acento); border-color: var(--acento); }
+  button.prim:hover:not(:disabled) { background: var(--acento-osc); }
+  .peligro { color: var(--alerta) !important; }
+  .cifras { display: flex; gap: 26px; margin: 4px 0 14px; }
+  .cifra .v { font-size: 26px; font-weight: 700; }
+  .cifra .e { font-size: 13px; color: var(--tenue); }
+  #linea { position: relative; height: 46px; border-radius: 5px; overflow: hidden; display: flex; background: var(--pista); margin-bottom: 6px; }
+  #linea div.seg { height: 100%; border-right: 1px solid var(--separador); cursor: pointer; }
+  #linea div.seg.sel { box-shadow: inset 0 0 0 3px var(--contraste); }
+  #cursor { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--contraste); display: none; pointer-events: none; }
+  #leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--tenue); margin-bottom: 10px; }
+  #leyenda i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .pestanas { display: flex; gap: 2px; border-bottom: 1px solid var(--linea); margin: 14px 0 14px; }
+  .pestanas button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; font-size: 14px; color: var(--tenue); cursor: pointer; margin-bottom: -1px; }
+  .pestanas button.act { color: var(--texto); border-bottom-color: var(--acento); font-weight: 600; }
+  .aviso-base { background: var(--campo); border: 1px solid var(--linea); border-radius: 6px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 14px; }
+  #erroresEd { color: var(--alerta); font-size: 14px; white-space: pre-line; margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--tenue); font-size: 12.5px; border-bottom: 1px solid var(--linea); padding: 5px 6px; }
+  td { padding: 5px 6px; border-bottom: 1px solid var(--sutil); }
+  tr.actual td { background: var(--sel); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #json { width: 100%; min-height: 360px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; border: 1px solid var(--linea); border-radius: 6px; padding: 10px; background: var(--campo); color: var(--texto); }
+  #errores { color: var(--alerta); font-size: 14px; white-space: pre-line; }
+
+  /* editor */
+  .ed-meta label { display: block; font-size: 13px; color: var(--tenue); margin: 0 0 10px; }
+  .ed-meta input, .ed-meta textarea { display: block; width: 100%; margin-top: 4px; font-size: 15px; color: var(--texto); padding: 7px 9px; border: 1px solid var(--linea); border-radius: 6px; background: var(--campo); }
+  .ed-meta textarea { resize: vertical; line-height: 1.4; }
+  .ed-sec { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .tarjeta { background: var(--campo); border: 1px solid var(--linea); border-radius: 7px; padding: 8px 10px; }
+  .tarjeta.sel { border-color: var(--oro); box-shadow: 0 0 0 2px var(--sel); }
+  .tarjeta.arrastrando, .grupo.arrastrando { opacity: .4; }
+  .antes { box-shadow: 0 -3px 0 0 var(--acento) !important; } .despues { box-shadow: 0 3px 0 0 var(--acento) !important; }
+  .t-cab, .g-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .asa { cursor: grab; color: var(--asa); font-size: 13px; letter-spacing: -2px; user-select: none; padding: 0 2px; }
+  .chip { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .t-cab input.cond { width: 150px; }
+  .t-cab input, .t-cab select, .g-cab input, .campo input, .campo textarea, .lista-ed input, .lista-ed textarea { font-size: 14px; padding: 5px 7px; border: 1px solid var(--linea); border-radius: 5px; background: var(--campo); color: var(--texto); }
+  .dur input { width: 64px; } .g-cab input.rep { width: 56px; }
+  .acc { margin-left: auto; display: flex; gap: 2px; }
+  button.ico { border: 0; background: none; cursor: pointer; color: var(--tenue); font-size: 14px; padding: 3px 6px; border-radius: 4px; }
+  button.ico:hover { background: var(--hover); color: var(--texto); }
+  .t-cuerpo { padding: 6px 0 0 26px; display: grid; gap: 6px; }
+  .campo { display: grid; gap: 3px; }
+  .campo > label { font-size: 12.5px; color: var(--tenue); }
+  .campo input[type=text], .campo textarea { width: 100%; }
+  .campo textarea { resize: vertical; }
+  .fila-c { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fila-c input { width: 70px; }
+  label.chk { display: flex; gap: 8px; align-items: center; margin: 4px 0; font-size: 14px; }
+  .grupo { border: 1px dashed var(--grupo-borde); border-radius: 8px; padding: 8px 10px; background: var(--grupo); }
+  .g-cuerpo { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0 14px; }
+  .g-cuerpo > button { align-self: flex-start; }
+  .items, .medios { display: flex; flex-wrap: wrap; gap: 6px; }
+  .item { display: inline-flex; align-items: center; gap: 4px; background: var(--chip); border-radius: 5px; padding: 3px 4px 3px 8px; font-size: 13.5px; }
+  .item.img img { width: 44px; height: 33px; object-fit: cover; border-radius: 3px; background: #000; }
+  .item.img { padding-left: 4px; }
+  .lista-ed textarea.nuevo { flex: 1; min-width: 200px; resize: vertical; }
+
+  /* corrida */
+  label.c { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+  label.c input[type=text], label.c input[type=number], label.c select { font-size: 14px; padding: 5px 7px; border: 1px solid var(--linea); border-radius: 5px; background: var(--campo); color: var(--texto); width: 100%; }
+  .bloque { border-top: 1px solid var(--linea); padding-top: 14px; margin-top: 14px; }
+  #vista { aspect-ratio: 16 / 9; background: #000; color: #f2f2f2; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; padding: 10px; position: relative; }
+  #vista .g { font-weight: 700; font-size: 30px; line-height: 1.05; }
+  #vista .g.letra { font-size: 70px; } #vista .g.fijacion { font-size: 40px; font-weight: 400; }
+  #vista img { max-width: 80%; max-height: 72%; object-fit: contain; }
+  #vista .s { font-size: 13px; color: #bdbdbd; margin-top: 6px; }
+  #vista .ins { font-size: 11.5px; line-height: 1.4; color: #ddd; white-space: pre-line; padding: 0 12px; }
+  #vista .etq { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #8d8d8d; z-index: 2; }
+  #vista .marco { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; transform-origin: 50% 50%; }
+  #vista .marco.calib { outline: 2px solid #fff; outline-offset: -2px; background-image: linear-gradient(#ffffff40 1px, transparent 1px), linear-gradient(90deg, #ffffff40 1px, transparent 1px); background-size: 10% 10%; background-position: center; }
+  .recuadro { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--linea); }
+  .recuadro h3 { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+  .rango { display: flex; align-items: center; gap: 6px; }
+  .rango input { flex: 1; min-width: 0; accent-color: var(--acento); }
+  .rango output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--tenue); }
+  #estadoTxt { font-size: 20px; font-weight: 700; margin: 12px 0 2px; }
+  #estadoSub { color: var(--tenue); font-size: 14px; min-height: 20px; }
+  #avisoPac { color: var(--alerta); font-size: 14px; margin-top: 6px; }
+  .vivo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; }
+  .vivo .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vivo .e { font-size: 12.5px; color: var(--tenue); }
+  .malo { color: var(--alerta); }
+  #descargas a { display: block; margin: 5px 0; color: var(--acento); font-size: 14px; }
+  .nota { font-size: 13px; color: var(--tenue); line-height: 1.45; }
+  kbd { font-family: inherit; border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--campo); font-size: 13px; }
+  /* monitores */
+  .monitores { border: 1px solid var(--linea); border-radius: 8px; padding: 10px 12px; margin: 4px 0 10px; background: var(--campo); }
+  .m-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .mapa { position: relative; margin: 10px 0 4px; }
+  .mon { position: absolute; border: 2px solid var(--linea); border-radius: 6px; background: var(--panel); display: flex; flex-direction: column; justify-content: space-between; padding: 6px; font-size: 12px; overflow: hidden; }
+  .mon.paciente { border-color: var(--alerta); } .mon.mia { border-color: var(--acento); }
+  .mon .n { font-weight: 600; line-height: 1.2; } .mon .r { color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .mon .rol { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mon .rol button { font: inherit; font-size: 11.5px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--linea); background: var(--campo); color: var(--texto); cursor: pointer; }
+  .mon.mia .rol button.bm, .mon.paciente .rol button.bp { color: var(--texto-acento); }
+  .mon.mia .rol button.bm { background: var(--acento); border-color: var(--acento); }
+  .mon.paciente .rol button.bp { background: var(--alerta); border-color: var(--alerta); }
+  .mon .aqui { color: var(--tenue); font-size: 11px; }
+
+  /* splash «Habla»: el logo se arma, el pulso recorre el arqueado y el nombre se pronuncia letra por letra; al llegar, el nodo temporal suelta ondas */
+  #splash { position: fixed; inset: 0; z-index: 9999; background: var(--fondo); display: grid; place-items: center; cursor: pointer;
+    animation: sp-salir .55s ease 3.5s forwards; }
+  .sp-lockup { display: flex; align-items: center; gap: 26px; }
+  #splash .marca.sp { width: 150px; height: 150px; margin: 0; overflow: visible; }
+  .sp .m-barra { stroke-dasharray: 30; stroke-dashoffset: 30; animation: sp-trazo .3s ease-out forwards; }
+  .sp .m-fibra { stroke-dasharray: 140; stroke-dashoffset: 140; animation: sp-trazo .45s ease-out forwards; animation-delay: calc(.1s + var(--i) * .05s); }
+  .sp .m-nodo { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: sp-nodo .3s cubic-bezier(.3,1.6,.5,1) .3s forwards; }
+  .sp-pulso { fill: var(--marca-nodo); opacity: 0; animation: sp-pulso 1.15s linear .6s forwards; }
+  .sp-halo { opacity: .35; }
+  .sp-onda { fill: none; stroke: var(--marca-nodo); stroke-width: 1; transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .sp-o1 { animation: sp-onda .8s ease-out 1.75s; } .sp-o2 { animation: sp-onda .8s ease-out 2s; }
+  .sp-nombre { font-size: 54px; font-weight: 650; line-height: 1; letter-spacing: .005em; color: var(--texto); display: flex; }
+  .sp-nombre span { display: inline-block; opacity: 0; transform: translateY(8px) scale(.7); animation: sp-letra .28s cubic-bezier(.3,1.5,.6,1) forwards; animation-delay: calc(.6s + var(--k) * .13s); }
+  .sp-firma { margin-top: 10px; display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--tenue); letter-spacing: .06em; opacity: 0; animation: sp-entra .4s ease 1.9s forwards; }
+  /* entrada de la insignia RadCortex (≈1 s): el anillo se traza como un gantry, una línea de corte barre el cerebro, el disco entra girando */
+  .rc { position: relative; width: 80px; height: 80px; margin: -8px; }
+  .rc > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .rc .rc-fondo { inset: 9.8%; width: auto; height: auto; border-radius: 50%; background: #000; transform: scale(0); animation: sp-nodo .3s cubic-bezier(.3,1.5,.6,1) 1.95s forwards; }
+  .rc-anillo, .rc-anillo2 { -webkit-mask: conic-gradient(#000 var(--rc-a), transparent 0); mask: conic-gradient(#000 var(--rc-a), transparent 0); animation: rc-gira .55s cubic-bezier(.6,0,.3,1) 2s forwards; }
+  .rc-anillo2 { animation-delay: 2.08s; transform: scaleX(-1); }
+  .rc-cerebro { clip-path: inset(0 0 100% 0); animation: rc-corte .4s linear 2.2s forwards; }
+  .rc .rc-corte { inset: auto 24%; width: auto; top: 28%; height: 1.5px; background: #8fe3ff; box-shadow: 0 0 6px 1px #5fd0e2aa; opacity: 0; animation: rc-linea .4s linear 2.2s forwards; }
+  .rc-deco, .rc-letras { opacity: 0; animation: sp-entra .3s ease 2.45s forwards; }
+  .rc-letras { transform: scale(1.12); animation-delay: 2.5s; }
+  .rc-disco { opacity: 0; transform-origin: 77.9% 48.7%; animation: rc-disco .7s cubic-bezier(.2,.7,.2,1) 2.35s forwards; }
+  @property --rc-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @keyframes rc-gira { to { --rc-a: 360deg; } }
+  @keyframes rc-corte { to { clip-path: inset(0 0 0 0); } }
+  @keyframes rc-linea { 0% { opacity: 1; top: 28%; } 92% { opacity: 1; top: 71%; } 100% { opacity: 0; top: 71%; } }
+  @keyframes rc-disco { 0% { opacity: 0; transform: rotate(-540deg); } 25% { opacity: 1; } 100% { opacity: 1; transform: rotate(0); } }
+  @keyframes sp-trazo { to { stroke-dashoffset: 0; } }
+  @keyframes sp-nodo { to { transform: scale(1); } }
+  @keyframes sp-pulso { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes sp-letra { to { opacity: 1; transform: none; } }
+  @keyframes sp-onda { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.4); } }
+  @keyframes sp-entra { to { opacity: 1; transform: none; } }
+  @keyframes sp-salir { to { opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) {
+    #splash *, #splash .marca.sp * { animation: none !important; stroke-dashoffset: 0 !important; transform: none !important; opacity: 1 !important; }
+    .sp-pulso, .sp-onda, .rc-corte { display: none; } .rc-anillo, .rc-anillo2 { -webkit-mask: none !important; mask: none !important; } .rc-cerebro { clip-path: none !important; } .rc-anillo2 { transform: scaleX(-1) !important; } #splash { animation: sp-salir .4s ease 1.2s forwards; }
+  }
+</style>
+</head>
+<body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-lockup"><svg class="marca sp" viewBox="0 0 64 64" aria-hidden="true"><path class="m-barra" d="M18 32 H42" stroke="var(--marca-barra)" stroke-width="4" stroke-linecap="round"/><path class="m-fibra" style="--i:0" d="M52.00 32.00 A18.4 18.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:1" d="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:2" d="M52.00 32.00 A22.6 22.6 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><circle class="m-nodo" cx="52.00" cy="32.00" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="m-nodo" cx="46.86" cy="45.38" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="sp-onda sp-o1" cx="46.86" cy="45.38" r="4.4"/><circle class="sp-onda sp-o2" cx="46.86" cy="45.38" r="4.4"/><g class="sp-pulso"><circle r="5" class="sp-halo"/><circle r="2.4"/><animateMotion dur="1.2s" begin="0.55s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".6 0 .25 1" path="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38"/></g></svg><div class="sp-texto"><div class="sp-nombre" aria-label="elocuente"><span style="--k:0">e</span><span style="--k:1">l</span><span style="--k:2">o</span><span style="--k:3">c</span><span style="--k:4">u</span><span style="--k:5">e</span><span style="--k:6">n</span><span style="--k:7">t</span><span style="--k:8">e</span></div><div class="sp-firma"><span>by</span><div class="rc" role="img" aria-label="RadCortex"><i class="rc-fondo"></i><img class="rc-anillo" src="marca/rc/anillo.png" alt=""><img class="rc-anillo2" src="marca/rc/anillo2.png" alt=""><img class="rc-deco" src="marca/rc/deco.png" alt=""><img class="rc-cerebro" src="marca/rc/cerebro.png" alt=""><img class="rc-disco" src="marca/rc/disco.png" alt=""><img class="rc-letras" src="marca/rc/letras.png" alt=""><i class="rc-corte"></i></div></div></div></div>
+</div>
+<header>
+  <h1 data-marca>Elocuente</h1>
+  <span id="conexion" class="no">Pantalla del paciente: <b>cerrada</b></span>
+  <a href="copiloto.html" target="copiloto" style="color:var(--acento);font-size:14px">Copiloto prequirúrgico</a>
+  <a href="analisis.html" target="analisis" style="color:var(--acento);font-size:14px">Análisis</a>
+  <span id="guardado"></span>
+  <button class="tema" id="bTema"></button>
+</header>
+<main>
+  <section>
+    <div class="fila" style="margin-top:0"><button class="b prim" id="bNuevo">+ Nuevo paradigma</button></div>
+    <div id="lista"></div>
+    <div class="fila">
+      <button class="b chico" id="bDuplicar">Duplicar</button>
+      <button class="b chico" id="bImportar">Importar</button>
+      <button class="b chico" id="bExportar">Exportar</button>
+      <button class="b chico peligro" id="bEliminar">Eliminar</button>
+    </div>
+    <input type="file" id="archivo" accept=".json,application/json" hidden>
+    <p class="nota">Tus paradigmas se guardan solos en este navegador, con sus imágenes y audios. «Exportar» los guarda en un archivo para respaldarlos o pasarlos a otra computadora.</p>
+  </section>
+
+  <section>
+    <h3 id="nombre"></h3>
+    <p class="desc" id="descripcion"></p>
+    <div class="cifras">
+      <div class="cifra"><div class="v" id="cDur"></div><div class="e">duración</div></div>
+      <div class="cifra"><div class="v" id="cDin"></div><div class="e">dinámicas a programar en el Philips</div></div>
+      <div class="cifra"><div class="v" id="cBloq"></div><div class="e">bloques</div></div>
+    </div>
+    <div id="linea"><div id="cursor"></div></div>
+    <div id="leyenda"></div>
+    <div class="pestanas">
+      <button data-p="editor" id="pEditor">Editor</button>
+      <button data-p="tabla">Bloques en orden</button>
+      <button data-p="json">Avanzado</button>
+    </div>
+    <div id="panelEditor">
+      <div id="avisoBase" class="aviso-base" hidden><span>Es un paradigma de ejemplo y no se modifica. Duplícalo para hacer tu versión.</span><button class="b prim chico" id="bDuplicar2">Duplicar y editar</button></div>
+      <div id="erroresEd"></div>
+      <div id="editor"></div>
+    </div>
+    <div id="panelTabla" hidden>
+      <table><thead><tr><th>#</th><th>Inicio</th><th>Duración</th><th>Condición</th><th>Lo que ve el paciente</th></tr></thead><tbody id="tabla"></tbody></table>
+    </div>
+    <div id="panelJson" hidden>
+      <textarea id="json" spellcheck="false"></textarea>
+      <div id="errores"></div>
+      <div class="fila"><button class="b prim" id="bAplicar">Guardar cambios</button><button class="b" id="bDescartar">Descartar</button></div>
+      <p class="nota">Formato interno del paradigma. Las imágenes y audios aparecen abreviados como <code>data:…#n</code>; no los borres.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Corrida</h2>
+    <div class="fila">
+      <button class="b prim" id="bProyectar">Proyectar en el monitor del paciente</button>
+      <button class="b" id="bCast">Transmitir</button>
+      <button class="b" id="bAbrir">Abrir en ventana</button>
+    </div>
+    <div id="monitores" class="monitores" hidden>
+      <div class="m-cab"><b id="mTitulo">Monitor externo detectado</b><button class="b chico" id="bConfigMon">Elegir monitores</button></div>
+      <div id="mapa" class="mapa" hidden></div>
+      <div class="fila" id="filaMia" hidden><button class="b chico" id="bConsolaMia">Llevar la consola a mi pantalla</button></div>
+    </div>
+    <div class="fila" id="filaCompleta" hidden><button class="b prim" id="bCompleta">Pantalla completa en el proyector</button></div>
+    <div id="infoPantalla" class="nota"></div>
+    <div id="vista"></div>
+    <div id="estadoTxt">Sin pantalla</div>
+    <div id="estadoSub"></div>
+    <div id="avisoPac"></div>
+    <div class="fila">
+      <button class="b prim" id="bArmar">Preparar</button>
+      <button class="b" id="bManual">Iniciar ya <kbd>espacio</kbd></button>
+      <button class="b peligro" id="bDetener">Detener</button>
+    </div>
+    <div class="vivo">
+      <div><div class="v" id="vTiempo">0:00</div><div class="e">tiempo / total</div></div>
+      <div><div class="v" id="vTrig">0</div><div class="e">triggers recibidos / esperados</div></div>
+      <div><div class="v" id="vIntervalo">—</div><div class="e">último intervalo entre triggers</div></div>
+      <div><div class="v" id="vResp">0</div><div class="e">respuestas del paciente</div></div>
+      <div><div class="v" id="vCuadros">—</div><div class="e">cuadros perdidos</div></div>
+      <div><div class="v" id="vPantalla">—</div><div class="e">pantalla</div></div>
+    </div>
+    <div id="descargas" class="bloque" hidden><h2>Archivos de la corrida</h2></div>
+
+    <div class="bloque">
+      <h2>Ajustes</h2>
+      <label class="c">Código del participante <input type="text" id="aSujeto" placeholder="p. ej. 001"></label>
+      <label class="c">Corrida <input type="number" id="aRun" min="1" value="1"></label>
+      <label class="c">TR (s) <input type="number" id="aTr" step="0.001" min="0.1" value="2"></label>
+      <label class="c">Inicio
+        <select id="aInicio"><option value="trigger">con el primer trigger</option><option value="manual">manual (barra espaciadora)</option></select></label>
+      <label class="c">Tecla del trigger <input type="text" id="aTecla" maxlength="1" value="s"></label>
+      <label class="c">Teclas de respuesta <input type="text" id="aResp" value="1234"></label>
+      <label class="c">Tamaño del texto
+        <select id="aEscala"><option value="0.8">pequeño</option><option value="1" selected>normal</option><option value="1.25">grande</option><option value="1.5">muy grande</option></select></label>
+      <label class="chk"><input type="checkbox" id="aEspejoH"> Voltear horizontal (proyección con espejo)</label>
+      <label class="chk"><input type="checkbox" id="aEspejoV"> Voltear vertical</label>
+      <div class="recuadro">
+        <h3>Recuadro en la pantalla del paciente</h3>
+        <label class="c">Tamaño <span class="rango"><input type="range" id="aArea" min="15" max="100" step="1" value="100"><output id="oArea">100 %</output></span></label>
+        <label class="c">Mover ↔ <span class="rango"><input type="range" id="aDx" min="-45" max="45" step="0.5" value="0"><output id="oDx">0</output></span></label>
+        <label class="c">Mover ↕ <span class="rango"><input type="range" id="aDy" min="-45" max="45" step="0.5" value="0"><output id="oDy">0</output></span></label>
+        <label class="chk"><input type="checkbox" id="aCuadricula"> Cuadrícula de alineación</label>
+        <div class="fila"><button class="b chico" id="bCentrar" type="button">Centrar al 100 %</button></div>
+        <p class="nota">Para una pantalla al fondo del bore: activa la cuadrícula, achica y mueve el recuadro hasta que el borde quede justo dentro de la pantalla, y voltea hasta que «ARRIBA» se lea derecho en el espejo del paciente. Se recuerda en este navegador.</p>
+      </div>
+      <label class="chk"><input type="checkbox" id="aSimular"> Simular el resonador (un trigger cada TR)</label>
+      <p class="nota">Con la caja de trigger conectada, cada pulso del Philips llega como una tecla (<kbd>s</kbd>). Sin caja: elige inicio manual, pulsa «Preparar» y luego la <kbd>barra espaciadora</kbd> justo cuando el Philips empieza a adquirir. Si el paradigma tiene audio, haz doble clic en la pantalla del paciente antes de empezar: eso habilita el sonido.</p>
+    </div>
+  </section>
+</main>
+
+<script src="comun.js"></script>
+<script src="paradigmas.js"></script>
+<script src="paradigmas_clinicos.js"></script>
+<script src="almacen.js"></script>
+<script src="editor.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const CLAVE_AJUSTES = "pf_ajustes", CLAVE_ULTIMA = "pf_ultima_corrida", CLAVE_SEL = "pf_seleccion";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let propios = [], almacenOk = true;
+let selId = localStorage.getItem(CLAVE_SEL), pestana = "editor";
+let pac = null, ultimoEstado = null, conectada = false, ultimoPong = 0, corriendo = false;
+let rutaSel = null;
+
+const base = () => PARADIGMAS_BASE.map((p) => ({ ...p, base: true }));
+const todos = () => [...base(), ...propios];
+const actual = () => todos().find((p) => p.id === selId) || todos()[0];
+const limpio = (p) => { const { base, ...r } = p; return r; };
+const nuevoId = () => "propio_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+// ---------- ajustes ----------
+const CAMPOS = { aSujeto: "sujeto", aRun: "run", aTr: "tr", aInicio: "inicio", aTecla: "tecla_trigger", aResp: "teclas_respuesta", aEscala: "escala", aEspejoH: "espejo_h", aEspejoV: "espejo_v", aSimular: "simular", aArea: "area", aDx: "dx", aDy: "dy", aCuadricula: "cuadricula" };
+function leerAjustes() {
+  const a = {};
+  for (const [id, k] of Object.entries(CAMPOS)) { const el = $(id); a[k] = el.type === "checkbox" ? el.checked : el.value; }
+  a.tr = Number(a.tr); a.run = Number(a.run) || 1; a.escala = Number(a.escala);
+  a.area = Number(a.area) || 100; a.dx = Number(a.dx) || 0; a.dy = Number(a.dy) || 0;
+  return a;
+}
+function ponerAjustes(a) {
+  for (const [id, k] of Object.entries(CAMPOS)) {
+    if (a[k] === undefined) continue; const el = $(id);
+    if (el.type === "checkbox") el.checked = !!a[k]; else el.value = a[k];
+  }
+}
+ponerAjustes(JSON.parse(localStorage.getItem(CLAVE_AJUSTES) || "{}"));
+// Recuadro: mientras se arrastra, sólo se reposiciona la pantalla del paciente (sin recargar el paradigma).
+function pintarRecuadro() {
+  const a = leerAjustes();
+  $("oArea").textContent = a.area + " %"; $("oDx").textContent = (a.dx > 0 ? "+" : "") + a.dx; $("oDy").textContent = (a.dy > 0 ? "+" : "") + a.dy;
+}
+for (const id of ["aArea", "aDx", "aDy"]) $(id).addEventListener("input", () => {
+  pintarRecuadro(); vistaBloque();
+  if (conectada && !corriendo) enviar({ t: "ajustes", ajustes: leerAjustes() });
+});
+$("bCentrar").onclick = () => {
+  $("aArea").value = 100; $("aDx").value = 0; $("aDy").value = 0;
+  $("aArea").dispatchEvent(new Event("change"));
+  pintarRecuadro();
+};
+pintarRecuadro();
+for (const id of Object.keys(CAMPOS)) $(id).addEventListener("change", () => {
+  localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes())); pintarResumen(); vistaBloque();
+  if (conectada && !corriendo) cargarEnPantalla();
+});
+
+// ---------- guardado ----------
+let tGuardar = null, tCargar = null;
+function programarGuardado(p) {
+  $("guardado").textContent = "Guardando…";
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(async () => {
+    try { await Almacen.guardar(p); $("guardado").textContent = "Guardado"; }
+    catch (e) { $("guardado").innerHTML = '<span class="peligro">No se pudo guardar en este navegador: usa «Exportar»</span>'; }
+  }, 400);
+  clearTimeout(tCargar);
+  tCargar = setTimeout(() => { if (conectada && !corriendo) cargarEnPantalla(); }, 700);
+}
+
+// ---------- lista ----------
+function pintarLista() {
+  const l = $("lista"); l.innerHTML = "";
+  const boton = (p) => {
+    const b = document.createElement("button");
+    b.className = "par" + (p.id === actual().id ? " sel" : "");
+    b.textContent = p.nombre || "Sin nombre";
+    b.onclick = () => { if (corriendo) return; seleccionarParadigma(p.id); };
+    return b;
+  };
+  if (propios.length) { l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Mis paradigmas</div>'); propios.forEach((p) => l.appendChild(boton(p))); }
+  const clin = base().filter((p) => p.clinico), ej = base().filter((p) => !p.clinico);
+  if (clin.length) { l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Biblioteca clínica</div>'); clin.forEach((p) => l.appendChild(boton(p))); }
+  l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Ejemplos</div>');
+  ej.forEach((p) => l.appendChild(boton(p)));
+  $("bEliminar").disabled = !!actual().base;
+}
+
+function seleccionarParadigma(id) {
+  selId = id; localStorage.setItem(CLAVE_SEL, id); rutaSel = null;
+  montarEditor(); pintarTodo();
+  if (conectada) cargarEnPantalla();
+}
+
+// ---------- vista del paradigma ----------
+function pintarResumen() {
+  const p = actual(), bl = PF.expandir(p), tot = PF.total(bl), tr = leerAjustes().tr;
+  $("cDur").textContent = PF.mmss(tot);
+  $("cDin").textContent = tr > 0 ? Math.ceil(tot / tr - 1e-9) : "—";
+  $("cBloq").textContent = bl.length;
+}
+
+function pintarTodo() {
+  const p = actual(), bl = PF.expandir(p), tot = PF.total(bl) || 1;
+  pintarLista();
+  $("nombre").textContent = p.nombre || "Sin nombre"; $("descripcion").textContent = p.descripcion || "";
+  pintarResumen();
+  const conds = [...new Set(bl.map((b) => b.condicion))];
+  const linea = $("linea"); linea.querySelectorAll(".seg").forEach((n) => n.remove());
+  const mapa = p.base ? null : Editor.mapa();
+  bl.forEach((b, i) => {
+    const d = document.createElement("div"); d.className = "seg"; d.dataset.i = i;
+    d.style.width = (100 * b.duracion / tot) + "%"; d.style.background = PF.colorCondicion(b.condicion, conds);
+    d.title = `${i + 1}. ${b.condicion.replace(/_/g, " ")} · ${b.duracion} s`;
+    d.onclick = () => {
+      if (mapa) { rutaSel = mapa[i]; Editor.irA(rutaSel); if (pestana !== "editor") cambiarPestana("editor"); }
+      marcarSegmentos(i); vistaBloque(i);
+    };
+    linea.insertBefore(d, $("cursor"));
+  });
+  $("leyenda").innerHTML = conds.map((c) => `<span><i style="background:${PF.colorCondicion(c, conds)}"></i>${esc(c.replace(/_/g, " "))}</span>`).join("");
+  $("tabla").innerHTML = bl.map((b, i) =>
+    `<tr data-i="${i}"><td class="num">${i + 1}</td><td class="num">${PF.mmss(b.inicio)}</td><td class="num">${b.duracion} s</td><td>${esc(b.condicion.replace(/_/g, " "))}</td><td>${esc(PF.resumen(b.estimulo))}</td></tr>`).join("");
+  const err = PF.validar(p);
+  $("erroresEd").textContent = !p.base && err.length ? "Falta revisar:\n" + err.join("\n") : "";
+  $("avisoBase").hidden = !p.base;
+  pintarJson();
+  if (rutaSel && mapa) marcarSegmentos(null, rutaSel, mapa); else marcarSegmentos(-1);
+  if (!corriendo) vistaBloque();
+}
+
+function marcarSegmentos(i, ruta, mapa) {
+  document.querySelectorAll("#linea .seg").forEach((s) => {
+    const k = +s.dataset.i;
+    s.classList.toggle("sel", ruta ? mapa[k] === ruta : k === i);
+  });
+}
+
+function montarEditor() {
+  const p = actual();
+  $("pEditor").textContent = p.base ? "Contenido" : "Editor";
+  if (p.base) {
+    $("editor").innerHTML = "";
+    const copia = JSON.parse(JSON.stringify(limpio(p)));
+    Editor.montar($("editor"), copia, { alCambiar: () => {}, alSeleccionar: alSeleccionarRuta });
+    $("editor").querySelectorAll("input,select,textarea,button").forEach((el) => (el.disabled = true));
+    $("editor").querySelectorAll("[draggable]").forEach((el) => (el.draggable = false));
+  } else {
+    Editor.montar($("editor"), p, {
+      alCambiar: (par) => { pintarTodo(); programarGuardado(par); },
+      alSeleccionar: alSeleccionarRuta
+    });
+  }
+}
+function alSeleccionarRuta(ruta, mapa) {
+  rutaSel = ruta; marcarSegmentos(null, ruta, mapa);
+  const i = mapa.indexOf(ruta); if (i >= 0 && !corriendo) vistaBloque(i);
+}
+
+// ---------- pestañas ----------
+function cambiarPestana(p) {
+  pestana = p;
+  document.querySelectorAll(".pestanas button").forEach((b) => b.classList.toggle("act", b.dataset.p === p));
+  $("panelEditor").hidden = p !== "editor"; $("panelTabla").hidden = p !== "tabla"; $("panelJson").hidden = p !== "json";
+  if (p === "json") pintarJson();
+}
+document.querySelectorAll(".pestanas button").forEach((b) => (b.onclick = () => cambiarPestana(b.dataset.p)));
+
+// JSON con los archivos incrustados abreviados (si no, el texto sería enorme).
+let mediosJson = [];
+function pintarJson() {
+  if (pestana !== "json") return;
+  mediosJson = [];
+  const p = limpio(actual());
+  $("json").value = JSON.stringify(p, (k, v) => {
+    if (typeof v === "string" && v.startsWith("data:")) { mediosJson.push(v); return `data:…#${mediosJson.length - 1}`; }
+    return v;
+  }, 2);
+  $("json").readOnly = !!actual().base; $("bAplicar").disabled = !!actual().base; $("errores").textContent = "";
+}
+$("bDescartar").onclick = () => pintarJson();
+$("bAplicar").onclick = async () => {
+  let p;
+  try { p = JSON.parse($("json").value, (k, v) => (typeof v === "string" && /^data:…#\d+$/.test(v) ? mediosJson[+v.split("#")[1]] : v)); }
+  catch (e) { $("errores").textContent = "Hay un error de formato: " + e.message; return; }
+  const err = PF.validar(p); if (err.length) { $("errores").textContent = err.join("\n"); return; }
+  const a = actual(); p.id = a.id; p.creado = a.creado;
+  propios[propios.findIndex((x) => x.id === p.id)] = p;
+  await Almacen.guardar(p).catch(() => {});
+  montarEditor(); pintarTodo(); if (conectada && !corriendo) cargarEnPantalla();
+};
+
+// ---------- crear, duplicar, eliminar, importar, exportar ----------
+async function agregar(p) {
+  p.id = nuevoId(); p.creado = Date.now();
+  propios.push(p);
+  try { await Almacen.guardar(p); } catch (e) { $("guardado").innerHTML = '<span class="peligro">No se pudo guardar en este navegador: usa «Exportar»</span>'; }
+  seleccionarParadigma(p.id); cambiarPestana("editor");
+}
+$("bNuevo").onclick = () => agregar({
+  nombre: "Nuevo paradigma", descripcion: "", instrucciones: "",
+  secuencia: [
+    { condicion: "reposo", duracion: 20, estimulo: { clase: "fijacion" } },
+    { repetir: 6, bloques: [
+      { condicion: "tarea", duracion: 20, estimulo: { clase: "texto", texto: "TAREA", sub: "" } },
+      { condicion: "reposo", duracion: 20, estimulo: { clase: "fijacion" } }] }]
+});
+const duplicar = () => { const p = JSON.parse(JSON.stringify(limpio(actual()))); p.nombre = (p.nombre || "Paradigma") + " (copia)"; agregar(p); };
+$("bDuplicar").onclick = duplicar; $("bDuplicar2").onclick = duplicar;
+$("bEliminar").onclick = async () => {
+  const p = actual(); if (p.base) return;
+  if (!confirm(`¿Eliminar «${p.nombre}»? No se puede deshacer (salvo que lo hayas exportado).`)) return;
+  propios = propios.filter((x) => x.id !== p.id); await Almacen.borrar(p.id).catch(() => {});
+  seleccionarParadigma(todos()[0].id);
+};
+$("bExportar").onclick = () => {
+  const p = limpio(actual()); const n = (p.nombre || "paradigma").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_");
+  descargar(`${n}.json`, JSON.stringify(p, null, 2), "application/json");
+};
+$("bImportar").onclick = () => $("archivo").click();
+$("archivo").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  let p; try { p = JSON.parse(await f.text()); } catch (err) { alert("El archivo no es un paradigma válido."); return; }
+  const errs = PF.validar(p); if (errs.length) { alert("No se pudo importar:\n" + errs.join("\n")); return; }
+  agregar(p);
+};
+
+// ---------- pantalla del paciente ----------
+// Canales con la pantalla del paciente: ventana propia (monitor por cable) o transmisión (Presentation API).
+let cast = null;
+const castActiva = () => !!(cast && cast.state === "connected");
+function enviar(m) {
+  if (castActiva()) { try { cast.send(JSON.stringify(m)); } catch (e) { /* conexión caída */ } return; }
+  if (pac && !pac.closed) pac.postMessage(m, "*");
+}
+function cargarEnPantalla() { enviar({ t: "cargar", paradigma: limpio(actual()), ajustes: leerAjustes() }); $("avisoPac").textContent = ""; }
+
+// ---------- proyección sin arrastrar ventanas ----------
+// Con la Window Management API (Chrome/Edge) la consola sabe qué monitores hay y abre la pantalla del
+// paciente directamente en el proyector, del tamaño del monitor. Un segundo clic la pone en pantalla
+// completa (el clic se delega a esa ventana). Sin la API, queda la ventana normal.
+let pantallas = null;
+const CLAVE_MON = "pf_monitores";
+const claveMon = (m) => `${m.label || "monitor"}|${m.width}x${m.height}`;
+const nombreMon = (m, i) => m.label || (m.isPrimary ? "Monitor principal" : `Monitor ${i + 1}`);
+function roles() { try { return JSON.parse(localStorage.getItem(CLAVE_MON) || "{}"); } catch (e) { return {}; } }
+function guardarRoles(r) { localStorage.setItem(CLAVE_MON, JSON.stringify(r)); }
+
+// Sin pedir permiso, screen.isExtended dice si hay más de un monitor, y screen «change» avisa al
+// conectar o desconectar el proyector. Para ver nombres y posiciones hace falta el permiso de ventanas.
+function revisarMonitores() {
+  // El cuadro siempre se ve y dice por qué no hay detección: antes se escondía y parecía que no hacía nada.
+  $("monitores").hidden = false;
+  const solo = (titulo, html, boton) => {
+    $("mTitulo").textContent = titulo; $("mapa").hidden = true; $("filaMia").hidden = true;
+    $("bConfigMon").hidden = !boton; if (boton) $("bConfigMon").textContent = boton;
+    $("infoPantalla").innerHTML = html;
+    $("bProyectar").textContent = "Proyectar en el monitor del paciente";
+  };
+  if (!window.isSecureContext) {
+    // El nombre HTTPS real lo da el servidor (cambia si se renombra la máquina en Tailscale).
+    if (location.port === "8790")
+      fetch("/nombre", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+        const el = $("ligaHttps");
+        if (!j.dns || !el) return;
+        const https = "https://" + j.dns + ":8791" + location.pathname;
+        el.innerHTML = ` Ábrela aquí: <a href="${https}">${https.replace("https://", "")}</a>`;
+      }).catch(() => {});
+    return solo("Sin detección de monitores",
+      "Abriste la consola por <b>http</b>; el navegador sólo deja ver los monitores por https o en localhost." +
+      '<span id="ligaHttps"></span>');
+  }
+  if (!("getScreenDetails" in window))
+    return solo("Modo manual (Safari, Firefox)",
+      "Este navegador no deja elegir el monitor, pero funciona igual en tres pasos: 1) «Proyectar»; 2) arrastra la ventana del paciente al monitor externo; 3) en ella pulsa «Pantalla completa» (o doble clic). Para hacerlo con un clic, usa Chrome o Edge.");
+  const extendido = !!screen.isExtended || (pantallas && pantallas.screens.length > 1);
+  if (!extendido)
+    return solo(pantallas ? "Chrome ve un solo monitor" : "Un solo monitor (o en espejo)",
+      "Conecta la pantalla externa como <b>extendida</b>, no duplicada. Mac: Ajustes del Sistema → Pantallas → el monitor externo → «Usar como: Pantalla extendida» (⌘+F1 alterna el espejo). Windows: tecla Windows + P → Extender.",
+      "Buscar monitores");
+  $("bConfigMon").textContent = "Elegir monitores";
+  $("mTitulo").textContent = pantallas ? `${pantallas.screens.length} monitores conectados` : "Monitor externo detectado";
+  $("bConfigMon").hidden = !!pantallas;
+  if (pantallas) pintarMapa(); else $("infoPantalla").textContent = "Pulsa «Elegir monitores» para decir cuál es tu pantalla y cuál la del paciente.";
+}
+if ("isExtended" in screen) screen.addEventListener("change", revisarMonitores);
+
+async function detectarPantallas() {
+  if (!("getScreenDetails" in window)) return null;
+  try {
+    pantallas = await window.getScreenDetails();
+    pantallas.addEventListener("screenschange", revisarMonitores);
+    pantallas.addEventListener("currentscreenchange", revisarMonitores);
+  } catch (e) { $("infoPantalla").textContent = "El navegador no dio permiso para ver los monitores. Usa «Abrir en ventana»."; pantallas = null; }
+  revisarMonitores();
+  return pantallas;
+}
+$("bConfigMon").onclick = () => detectarPantallas();
+
+// Asignación de roles. Por defecto: «mía» es donde está la consola y «paciente» el otro (o el externo).
+function asignacion() {
+  const ms = pantallas ? pantallas.screens : [], r = roles();
+  let mia = ms.find((m) => claveMon(m) === r.mia) || pantallas?.currentScreen || ms[0];
+  let pac_ = ms.find((m) => claveMon(m) === r.paciente && m !== mia) || ms.find((m) => m !== mia && !m.isPrimary) || ms.find((m) => m !== mia) || null;
+  return { mia, paciente: pac_ };
+}
+function pantallaPaciente() { return pantallas ? asignacion().paciente : null; }
+function asignar(rol, m) {
+  const r = roles(), actual = asignacion();
+  r[rol] = claveMon(m);
+  const otro = rol === "mia" ? "paciente" : "mia";
+  // Si el mismo monitor tenía el otro rol, se lo pasa al monitor que quedó libre.
+  if (r[otro] === r[rol] || claveMon(actual[otro] || {}) === r[rol]) {
+    const libre = pantallas.screens.find((x) => claveMon(x) !== r[rol]);
+    r[otro] = libre ? claveMon(libre) : null;
+  }
+  guardarRoles(r); pintarMapa();
+  if (rol === "paciente" && pac && !pac.closed) colocar(pac, m);
+}
+function pintarMapa() {
+  const ms = pantallas.screens, a = asignacion(), cont = $("mapa");
+  const x0 = Math.min(...ms.map((m) => m.left)), y0 = Math.min(...ms.map((m) => m.top));
+  const x1 = Math.max(...ms.map((m) => m.left + m.width)), y1 = Math.max(...ms.map((m) => m.top + m.height));
+  const ancho = cont.parentElement.clientWidth - 26 || 320, esc_ = ancho / (x1 - x0);
+  cont.hidden = false; cont.style.height = Math.max(70, (y1 - y0) * esc_) + "px"; cont.innerHTML = "";
+  ms.forEach((m, i) => {
+    const d = document.createElement("div");
+    d.className = "mon" + (m === a.mia ? " mia" : "") + (m === a.paciente ? " paciente" : "");
+    Object.assign(d.style, { left: (m.left - x0) * esc_ + 2 + "px", top: (m.top - y0) * esc_ + 2 + "px", width: m.width * esc_ - 4 + "px", height: m.height * esc_ - 4 + "px" });
+    d.innerHTML = `<div><div class="n">${esc(nombreMon(m, i))}</div><div class="r">${m.width}×${m.height}</div>${m === pantallas.currentScreen ? '<div class="aqui">aquí está la consola</div>' : ""}</div>
+      <div class="rol"><button class="bm" type="button">Mía</button><button class="bp" type="button">Paciente</button></div>`;
+    d.querySelector(".bm").onclick = () => asignar("mia", m);
+    d.querySelector(".bp").onclick = () => asignar("paciente", m);
+    cont.appendChild(d);
+  });
+  const p = a.paciente;
+  $("bProyectar").textContent = p ? `Proyectar en ${nombreMon(p, ms.indexOf(p))}` : "Proyectar en el monitor del paciente";
+  $("filaMia").hidden = !a.mia || a.mia === pantallas.currentScreen;
+  $("infoPantalla").textContent = p ? "" : "Marca qué monitor es el del paciente.";
+}
+// La consola no puede moverse sola a otro monitor, pero sí ponerse en pantalla completa en él.
+$("bConsolaMia").onclick = () => {
+  const m = asignacion().mia;
+  document.documentElement.requestFullscreen({ screen: m }).catch(() => ($("infoPantalla").textContent = "No se pudo mover la consola; arrástrala a tu monitor."));
+};
+window.addEventListener("resize", () => { if (pantallas && !$("mapa").hidden) pintarMapa(); });
+const caracteristicas = (s) => (s ? `popup,left=${s.availLeft},top=${s.availTop},width=${s.availWidth},height=${s.availHeight}` : "popup,width=1024,height=640");
+function colocar(w, s) { try { w.moveTo(s.availLeft, s.availTop); w.resizeTo(s.availWidth, s.availHeight); } catch (e) { /* nada */ } }
+function abrirVentana(s) {
+  if (castActiva()) { cast.terminate(); cast = null; }
+  if (pac && !pac.closed) { if (s) colocar(pac, s); pac.focus(); return true; }
+  pac = window.open("paciente.html", "pf_paciente", caracteristicas(s));
+  return !!pac;
+}
+$("bProyectar").onclick = async () => {
+  if (!("getScreenDetails" in window)) {
+    if (!abrirVentana(null)) { alert("El navegador bloqueó la ventana. Permite ventanas emergentes para esta página."); return; }
+    $("infoPantalla").textContent = "Ventana del paciente abierta: arrástrala al monitor externo y pulsa en ella «Pantalla completa».";
+    return;
+  }
+  const primeraVez = !pantallas;
+  if (primeraVez) await detectarPantallas();
+  const s = pantallaPaciente();
+  if (!s) { revisarMonitores(); if (!pantallas || pantallas.screens.length < 2) abrirVentana(null); return; }
+  // Si el permiso tardó, el navegador ya no deja abrir ventanas con ese clic: se pide uno más.
+  if (!abrirVentana(s)) $("infoPantalla").textContent = primeraVez ? "Permiso listo. Pulsa otra vez «Proyectar en el monitor del paciente»." : "El navegador bloqueó la ventana: permite ventanas emergentes para esta página.";
+};
+$("bAbrir").onclick = () => { if (!abrirVentana(null)) alert("El navegador bloqueó la ventana. Permite ventanas emergentes para esta página."); };
+$("bCompleta").onclick = () => {
+  if (!pac || pac.closed) return;
+  // Delegar el clic exige un origen concreto (no funciona abriendo el archivo con doble clic: origen «null»).
+  try { if (location.origin === "null") throw new Error("sin origen"); pac.postMessage({ t: "completa" }, { targetOrigin: location.origin, delegate: "fullscreen" }); }
+  catch (e) { pac.postMessage({ t: "completa" }, "*"); }
+};
+// Si ya había permiso de otra vez, detecta los monitores al abrir sin preguntar.
+if (navigator.permissions && "getScreenDetails" in window) {
+  navigator.permissions.query({ name: "window-management" }).then((p) => { if (p.state === "granted") detectarPantallas(); else revisarMonitores(); }).catch(revisarMonitores);
+} else revisarMonitores();
+
+// ---------- transmisión (Chromecast u otra pantalla inalámbrica) ----------
+// Presentation API: el navegador muestra la lista de pantallas y abre allí paciente.html. Funciona
+// solo servida por http(s) (no con doble clic sobre el archivo). Agrega latencia variable: medir con fotodiodo.
+let pedidoCast = null;
+if ("PresentationRequest" in window && /^https?:$/.test(location.protocol)) {
+  try {
+    pedidoCast = new PresentationRequest(["paciente.html?transmision=1"]);
+    navigator.presentation.defaultRequest = pedidoCast;
+  } catch (e) { pedidoCast = null; }
+}
+if (!pedidoCast) { $("bCast").disabled = true; $("bCast").title = /^https?:$/.test(location.protocol) ? "Este navegador no transmite" : "Para transmitir, abre la app con servir.py (ver LEEME)"; }
+function usarCast(c) {
+  cast = c; conectada = false;
+  if (pac && !pac.closed) pac.close(); pac = null;
+  c.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } recibir(m); };
+  c.onconnect = () => enviar({ t: "ping" });
+  c.onclose = c.onterminate = () => { if (cast === c) cast = null; conectada = false; pintarConexion(); };
+  $("infoPantalla").textContent = "Transmitiendo. La transmisión agrega un retraso variable a la imagen: mídelo con fotodiodo antes de usarla con pacientes.";
+}
+$("bCast").onclick = async () => {
+  if (!pedidoCast) return;
+  try { usarCast(await pedidoCast.start()); }
+  catch (e) { if (e.name !== "NotAllowedError" && e.name !== "AbortError") $("infoPantalla").textContent = "No se encontró dónde transmitir: revisa que el Chromecast esté en la misma red."; }
+};
+
+window.addEventListener("message", (ev) => {
+  const m = ev.data || {};
+  if (castActiva()) return;
+  if (!pac && ev.source && (m.t === "estado" || m.t === "lista")) pac = ev.source;
+  if (pac && ev.source !== pac) return;
+  recibir(m);
+});
+function recibir(m) {
+  if (m.t === "lista") { conectada = true; cargarEnPantalla(); }
+  else if (m.t === "estado") { ultimoPong = performance.now(); conectada = true; ultimoEstado = m; pintarEstado(m); }
+  else if (m.t === "cerrada") { conectada = false; pintarConexion(); }
+  else if (m.t === "inicio") { $("descargas").hidden = true; }
+  else if (m.t === "aviso") { $("avisoPac").textContent = m.texto; }
+  else if (m.t === "resultados") { guardarResultados(m.datos, m.abortado); }
+}
+setInterval(() => {
+  if ((pac && !pac.closed) || castActiva()) enviar({ t: "ping" });
+  if (pac && pac.closed) { pac = null; if (!castActiva()) conectada = false; }
+  if (conectada && performance.now() - ultimoPong > 2000) conectada = false;
+  pintarConexion();
+}, 1000);
+
+function pintarConexion() {
+  const c = $("conexion");
+  const completa = !!(ultimoEstado && ultimoEstado.completa);
+  if (conectada) { c.className = "ok"; c.innerHTML = `Pantalla del paciente: <b>${castActiva() ? "transmitiendo" : "abierta"}${completa && !castActiva() ? " en pantalla completa" : ""}</b>`; }
+  else { c.className = "no"; c.innerHTML = "Pantalla del paciente: <b>cerrada</b>"; $("estadoTxt").textContent = "Sin pantalla"; $("estadoSub").textContent = "Pulsa «Proyectar» para abrirla en el monitor del paciente."; }
+  $("filaCompleta").hidden = !conectada || completa || castActiva();
+  $("bArmar").disabled = !conectada || corriendo; $("bManual").disabled = !conectada || corriendo; $("bDetener").disabled = !conectada;
+  $("bNuevo").disabled = corriendo;
+}
+
+const NOMBRES = { sin_paradigma: "Cargando…", listo: "Lista", armado: "Esperando trigger", corriendo: "Corriendo", terminado: "Terminó" };
+function pintarEstado(m) {
+  const aj = leerAjustes();
+  corriendo = m.estado === "corriendo";
+  $("estadoTxt").textContent = m.estado === "armado" && aj.inicio === "manual" ? "Preparada (inicio manual)" : NOMBRES[m.estado] || m.estado;
+  let sub = "";
+  if (m.estado === "armado") sub = aj.inicio === "manual" ? "Pulsa la barra espaciadora (o «Iniciar ya») cuando el Philips empiece a adquirir." : `Arranca con la primera tecla «${aj.tecla_trigger}» del trigger, o a mano con la barra espaciadora.` + (aj.simular ? " Simulación activa." : "");
+  else if (m.estado === "corriendo") sub = `Bloque ${m.idx + 1} de ${m.n_bloques} · ${(m.condicion || "").replace(/_/g, " ")}`;
+  else if (m.estado === "listo") sub = m.completa ? "El paciente ve las instrucciones." : "Haz doble clic en la pantalla del paciente para ponerla en pantalla completa.";
+  else if (m.estado === "terminado") sub = "Descarga los archivos de la corrida.";
+  $("estadoSub").textContent = sub;
+  $("vTiempo").textContent = `${PF.mmss(m.t_seg)} / ${PF.mmss(m.total)}`;
+  const esperados = aj.tr > 0 ? Math.ceil(m.total / aj.tr - 1e-9) : 0;
+  $("vTrig").textContent = `${m.triggers} / ${esperados}`;
+  if (m.ultimo_intervalo != null) {
+    const d = m.ultimo_intervalo, malo = Math.abs(d - aj.tr) > 0.05 * aj.tr;
+    $("vIntervalo").innerHTML = `<span class="${malo ? "malo" : ""}">${d.toFixed(3)} s</span>`;
+  } else $("vIntervalo").textContent = "—";
+  $("vResp").textContent = m.respuestas + (m.ultima_respuesta ? ` (última: ${m.ultima_respuesta.tecla})` : "");
+  $("vCuadros").innerHTML = m.cuadros && m.cuadros.n ? `<span class="${m.cuadros.perdidos ? "malo" : ""}">${m.cuadros.perdidos}</span>` : "—";
+  $("vPantalla").textContent = m.pantalla + (m.completa ? "" : " · ventana");
+  const cur = $("cursor");
+  if (m.estado === "corriendo" || m.estado === "terminado") { cur.style.display = "block"; cur.style.left = (100 * Math.min(1, m.t_seg / m.total)) + "%"; }
+  else cur.style.display = "none";
+  document.querySelectorAll("#tabla tr").forEach((tr) => tr.classList.toggle("actual", m.estado === "corriendo" && +tr.dataset.i === m.idx));
+  if (m.estado === "corriendo") { marcarSegmentos(m.idx); vistaBloque(m.idx, m.tb, "Lo que ve el paciente ahora"); }
+  else if (m.instrucciones) vistaBloque();
+  pintarConexion();
+}
+
+// Igual que en paciente.html: mover en % de la pantalla, luego tamaño y volteos.
+const transformarRecuadro = (a) => { const e = (a.area || 100) / 100; return `translate(${a.dx || 0}%, ${a.dy || 0}%) scale(${(a.espejo_h ? -1 : 1) * e}, ${(a.espejo_v ? -1 : 1) * e})`; };
+// Vista previa: sin índice = instrucciones; con índice = ese bloque.
+function vistaBloque(i, tb = 0, etiqueta) {
+  const v = $("vista"), p = actual(), a = leerAjustes();
+  v.style.transform = "";
+  const marco = (html) => `<div class="marco${a.cuadricula ? " calib" : ""}" style="transform:${transformarRecuadro(a)}">${html}</div>`;
+  if (i == null || i < 0) { v.innerHTML = `<span class="etq">Instrucciones</span>` + marco(`<div class="ins">${esc(p.instrucciones || "")}</div>`); return; }
+  const b = PF.expandir(p)[i]; if (!b) return;
+  const c = PF.contenido(b.estimulo, Math.max(0, tb));
+  const cuerpo = c.tipo === "imagen" ? `<img src="${c.src || ""}" alt="">` : `<div class="g ${c.tipo}">${esc(c.grande)}</div>`;
+  v.innerHTML = `<span class="etq">${esc(etiqueta || `Bloque ${i + 1} · ${b.condicion.replace(/_/g, " ")}`)}${c.audio ? " · con audio" : ""}</span>` + marco(`${cuerpo}${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ""}`);
+}
+
+$("bArmar").onclick = () => { cargarEnPantalla(); enviar({ t: "armar" }); };
+$("bManual").onclick = (e) => { if (!ultimoEstado || ultimoEstado.estado === "terminado") cargarEnPantalla(); enviar({ t: "iniciar", origen: "boton", epoca: performance.timeOrigin + e.timeStamp }); };
+$("bDetener").onclick = () => { if (corriendo && !confirm("¿Detener la corrida? Se guardará lo registrado hasta ahora.")) return; enviar({ t: "detener" }); };
+
+// Teclas que llegan a la consola (caja de trigger o botones) se reenvían a la pantalla del paciente.
+window.addEventListener("keydown", (e) => {
+  if (e.repeat || !conectada) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  const escribiendo = tag === "input" || tag === "textarea" || tag === "select";
+  const preparada = ultimoEstado && ultimoEstado.estado === "armado";
+  if (e.key === " " && preparada) { e.preventDefault(); enviar({ t: "iniciar", origen: "espacio", epoca: performance.timeOrigin + e.timeStamp }); return; }
+  const a = leerAjustes(), k = e.key.toLowerCase();
+  const relevante = k === a.tecla_trigger.toLowerCase() || (k.length === 1 && a.teclas_respuesta.toLowerCase().includes(k));
+  if (!relevante) return;
+  if (escribiendo && !corriendo && !preparada) return;
+  e.preventDefault();
+  enviar({ t: "tecla", key: e.key, epoca: performance.timeOrigin + e.timeStamp });
+});
+
+// ---------- archivos de la corrida ----------
+function bidsNombre(r, suf) {
+  const s = (r.ajustes.sujeto || "sinid").replace(/[^A-Za-z0-9]/g, "") || "sinid";
+  const nombre = (r.paradigma.nombre || r.paradigma.id || "tarea").normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const task = r.paradigma.id && !r.paradigma.id.startsWith("propio_") ? r.paradigma.id.replace(/[^A-Za-z0-9]/g, "") : nombre.replace(/[^A-Za-z0-9]/g, "").slice(0, 30);
+  return `sub-${s}_task-${task || "tarea"}_run-${String(r.ajustes.run || 1).padStart(2, "0")}_${suf}`;
+}
+function tsv(filas, cols) { return cols.join("\t") + "\n" + filas.map((f) => cols.map((c) => f[c] ?? "n/a").join("\t")).join("\n") + "\n"; }
+
+function guardarResultados(r, abortado) {
+  localStorage.setItem(CLAVE_ULTIMA, JSON.stringify(r));
+  const ev = r.eventos.filter((e) => e.condicion !== "reposo").map((e) => ({ onset: e.onset.toFixed(3), duration: (e.duracion ?? 0).toFixed(3), trial_type: e.condicion, stim: e.estimulo }));
+  const archivos = [
+    [bidsNombre(r, "events.tsv"), tsv(ev, ["onset", "duration", "trial_type", "stim"]), "text/tab-separated-values"],
+    [bidsNombre(r, "bloques.tsv"), tsv(r.eventos.map((e) => ({ ...e, onset: e.onset.toFixed(4), duracion: (e.duracion ?? 0).toFixed(4) })), ["bloque", "onset", "programado", "duracion", "condicion", "estimulo", "audio_inicio"]), "text/tab-separated-values"],
+    [bidsNombre(r, "elementos.tsv"), tsv(r.items, ["onset", "bloque", "condicion", "estimulo"]), "text/tab-separated-values"],
+    [bidsNombre(r, "triggers.tsv"), tsv(r.triggers, ["t", "origen"]), "text/tab-separated-values"],
+    [bidsNombre(r, "respuestas.tsv"), tsv(r.respuestas, ["t", "tecla", "condicion", "bloque"]), "text/tab-separated-values"],
+    [bidsNombre(r, "corrida.json"), JSON.stringify({ ...r, abortado: !!abortado }, null, 2), "application/json"]
+  ].filter(([n]) => !(n.endsWith("elementos.tsv") && !r.items.length));
+  recordarCorrida(r, abortado, archivos[0][1]);
+  const d = $("descargas"); d.hidden = false;
+  d.innerHTML = `<h2>Archivos de la corrida${abortado ? " (detenida antes de terminar)" : ""}</h2>` +
+    `<p><a href="analisis.html" target="analisis" style="display:inline;font-weight:600">Analizar en el servidor</a> <span class="nota">(la corrida ya quedó en la lista)</span></p>` +
+    `<p class="nota">${r.triggers.length} triggers · intervalo medio ${r.intervalo_trigger_medio ?? "—"} s · ${r.respuestas.length} respuestas · cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos</p>`;
+  for (const [n, c, t] of archivos) {
+    const a = document.createElement("a"); a.textContent = n; a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; d.appendChild(a);
+  }
+}
+// La página de análisis lee esta lista: lo justo para armar el caso (sin imágenes ni bitácora completa).
+function recordarCorrida(r, abortado, eventsTsv) {
+  const pl = r.paradigma.plantilla || {};
+  const nombre = r.paradigma.nombre || "Corrida";
+  const dominio = pl.clinico?.dominio || (/leng|palabra|verbo|rima|oraci|ant[oó]nim/i.test(nombre) ? "lenguaje" : /reposo|resting/i.test(nombre) ? "reposo" : /visual|tablero/i.test(nombre) ? "visual" : "motor");
+  const lista = JSON.parse(localStorage.getItem("pf_corridas") || "[]");
+  lista.unshift({ fecha: Date.now(), nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, sujeto: r.ajustes.sujeto || "",
+    run: r.ajustes.run || 1, triggers: r.triggers.length, abortado: !!abortado, events_tsv: eventsTsv });
+  try { localStorage.setItem("pf_corridas", JSON.stringify(lista.slice(0, 12))); } catch (e) { /* almacenamiento lleno */ }
+}
+function descargar(n, c, t) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; a.click(); }
+
+
+// ---------- splash (una vez por sesión del navegador; clic o tecla lo salta) ----------
+(function () {
+  const s = document.getElementById("splash"); if (!s) return;
+  let visto = false; try { visto = sessionStorage.getItem("pf_splash") === "1"; sessionStorage.setItem("pf_splash", "1"); } catch (e) { /* sin almacenamiento */ }
+  const quitar = () => { s.remove(); removeEventListener("keydown", quitar, true); };
+  if (visto) return quitar();
+  s.addEventListener("animationend", (e) => { if (e.target === s) quitar(); });
+  s.addEventListener("click", quitar); addEventListener("keydown", quitar, true);
+})();
+
+// ---------- arranque ----------
+Tema.boton($("bTema"));
+Tema.alCambiar(() => pintarTodo());
+
+(async function () {
+  try { propios = await Almacen.todos(); }
+  catch (e) { almacenOk = false; $("guardado").innerHTML = '<span class="peligro">Este navegador no permite guardar: usa «Exportar»</span>'; }
+  if (!todos().some((p) => p.id === selId)) selId = (propios[0] || base()[0]).id;
+  cambiarPestana("editor"); montarEditor(); pintarTodo(); pintarConexion();
+})();
+</script>
+</body>
+</html>

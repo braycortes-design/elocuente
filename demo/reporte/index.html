@@ -1,0 +1,411 @@
+<meta charset="utf-8">
+<title>Elocuente · plan prequirúrgico</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64.0 64.0' role='img' aria-label='Elocuente'>  <title>Elocuente</title>  <path class='barra' d='M15 32 H40' stroke='%23e4e8ea' stroke-width='6.5' stroke-linecap='round'/>  <path class='fibra' d='M52.00 32.00 A20.0 20.0 0 1 0 46.86 45.38' fill='none' stroke='%234fb3b8' stroke-width='7' stroke-linecap='round'/>  <circle class='nodo' cx='52.00' cy='32.00' r='6.2' fill='%23f0a23c' stroke='%23101417' stroke-width='0'/><circle class='nodo' cx='46.86' cy='45.38' r='6.2' fill='%23f0a23c' stroke='%23101417' stroke-width='0'/></svg>">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Mesa de lectura: visor a la izquierda (lo que se mira), hallazgos a la derecha (lo que se firma).
+   Oscuro por defecto como la consola del cuarto de control; mismo acento verde azulado que la suite. */
+:root {
+  --fondo: #101417; --panel: #161b1f; --campo: #1c2227; --linea: #2b343a; --texto: #e4e8ea; --tenue: #8e989e;
+  --acento: #3a9ea3; --texto-acento: #071416; --alerta: #e88a5f; --ok: #72c06c; --medio: #d6b350;
+  --leng: #f0a23c; --mano: #6cc46a; --vis: #c9a0ff; --cst: #5aaaff; --af: #e05ac8; --lesion: #ff4d4d;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --texto: #1f2320; --tenue: #61655f;
+  --acento: #2f6f73; --texto-acento: #ffffff; --alerta: #a5542d; --ok: #3f7a3a; --medio: #8a6d14;
+  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #2a6fc0; --af: #a8338f; color-scheme: light; } }
+:root[data-theme="light"] {
+  --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --texto: #1f2320; --tenue: #61655f;
+  --acento: #2f6f73; --texto-acento: #ffffff; --alerta: #a5542d; --ok: #3f7a3a; --medio: #8a6d14;
+  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #2a6fc0; --af: #a8338f; color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--fondo); color: var(--texto); font: 14px/1.5 var(--sans); }
+.envoltura { max-width: 1440px; margin: 0 auto; padding-block: 18px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 14px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; text-wrap: balance; }
+.firma { font-size: 12px; color: var(--tenue); letter-spacing: .04em; margin: 10px 0 0; }
+h1 .h1sub { font-weight: 400; color: var(--tenue); margin-left: 6px; }
+:root { --marca-haz: #4fb3b8; --marca-barra: #e4e8ea; --marca-nodo: #f0a23c; --marca-anillo: var(--fondo, #101417); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --marca-haz: #2f6f73; --marca-barra: #1f2320; --marca-nodo: #c06f0e; } }
+:root[data-theme="light"] { --marca-haz: #2f6f73; --marca-barra: #1f2320; --marca-nodo: #c06f0e; }
+
+/* Marca de Elocuente (marca.js la inserta en los [data-marca]); los colores siguen al tema. */
+.marca { width: 1.35em; height: 1.35em; vertical-align: -0.3em; margin-right: .4em; flex: none; }
+.marca .m-barra { stroke: var(--marca-barra); } .marca .m-fibra { stroke: var(--marca-haz); }
+.marca .m-nodo { fill: var(--marca-nodo); stroke: var(--marca-anillo); }
+.marca.animada .m-fibra { stroke-dasharray: 120; stroke-dashoffset: 120; animation: marca-trazar 1.6s cubic-bezier(.5,0,.2,1) infinite; animation-delay: calc(var(--i) * .12s); }
+.marca.animada .m-nodo { transform-box: fill-box; transform-origin: center; animation: marca-latir 1.6s ease-out infinite; }
+@keyframes marca-trazar { 0% { stroke-dashoffset: 120; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -120; } }
+@keyframes marca-latir { 0%, 45% { transform: scale(.6); opacity: .5; } 60% { transform: scale(1.15); opacity: 1; } 80%, 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .marca.animada .m-fibra, .marca.animada .m-nodo { animation: none; stroke-dashoffset: 0; } }
+.cargando .marca { width: 28px; height: 28px; vertical-align: -9px; margin-right: 10px; }
+.cargando { --marca-haz: #4fb3b8; --marca-barra: #e4e8ea; --marca-nodo: #f0a23c; --marca-anillo: #000; }
+.sub { color: var(--tenue); font-size: 13px; }
+.aviso { display: inline-block; border: 1px solid var(--medio); color: var(--medio); border-radius: 4px; padding: 1px 7px; font-size: 12px; font-weight: 500; letter-spacing: .02em; }
+.mesa { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 980px) { .mesa { grid-template-columns: minmax(0, 1fr); } }
+
+.visor { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; overflow: hidden; }
+.lienzo { position: relative; width: 100%; aspect-ratio: 4 / 3; max-width: 100%; background: #000; }
+canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cargando { position: absolute; inset: 0; display: grid; place-items: center; color: #b8c2c7; font-size: 13px; }
+.controles { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 10px 12px; border-top: 1px solid var(--linea); align-items: center; }
+.grupo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rot { color: var(--tenue); font-size: 12px; margin-right: 2px; }
+button, .capa { font: inherit; font-size: 13px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+button:hover, .capa:hover { border-color: var(--tenue); }
+button[aria-pressed="true"] { background: var(--acento); color: var(--texto-acento); border-color: var(--acento); }
+.capa { display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+.capa input { margin: 0; accent-color: var(--acento); }
+.chip { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+input[type=range] { width: 130px; accent-color: var(--acento); }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.lectura { font-family: var(--mono); font-size: 12px; color: var(--tenue); padding: 0 12px 10px; min-height: 18px; font-variant-numeric: tabular-nums; }
+
+aside { display: grid; gap: 12px; min-width: 0; }
+section.bloque { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; letter-spacing: .02em; }
+.veredicto { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+p { margin: 0 0 6px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--tenue); font-size: 12px; padding: 3px 4px; border-bottom: 1px solid var(--linea); }
+td { padding: 4px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.estado { display: inline-block; font-size: 12px; font-weight: 500; border-radius: 4px; padding: 0 6px; }
+.estado.ok { color: var(--ok); border: 1px solid var(--ok); }
+.estado.no { color: var(--alerta); border: 1px solid var(--alerta); }
+.nota { color: var(--tenue); font-size: 12px; }
+.estado.medio { color: var(--medio); border: 1px solid var(--medio); }
+/* Bisturí virtual: el bloque que mira el neurocirujano primero. */
+#bBisturi { border-color: color-mix(in srgb, var(--acento) 55%, var(--linea)); }
+.etq-sim { font-size: 11px; font-weight: 500; color: var(--medio); border: 1px solid var(--medio); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+#bisTabla tbody tr { cursor: pointer; }
+#bisTabla tbody tr:hover td, #bisTabla tbody tr:focus-visible td { background: var(--campo); }
+#bisTabla tbody tr.alcanzada td:first-child { box-shadow: inset 3px 0 0 var(--alerta); }
+.margen { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.margen input { flex: 1; width: auto; }
+h3.sub3 { font-size: 12px; font-weight: 600; margin: 12px 0 6px; color: var(--texto); }
+h3.sub3 .nota { font-weight: 400; }
+ul.punta { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+#bisTabla td.n, #bisTabla th.n { white-space: nowrap; }
+ul.punta li { display: grid; grid-template-columns: minmax(0, 9.5em) 1fr 5.2em; align-items: center; gap: 8px; font-size: 12.5px; }
+ul.punta .nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ul.punta .barra { height: 6px; border-radius: 3px; background: var(--campo); overflow: hidden; }
+ul.punta .barra i { display: block; height: 100%; border-radius: 3px; transition: width .12s linear; }
+ul.punta .mm { white-space: nowrap; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+ul.punta li.alto .mm { color: var(--alerta); } ul.punta li.intermedio .mm { color: var(--medio); }
+svg.curva { width: 100%; height: auto; display: block; }
+.izq { min-width: 0; }
+.limites { margin-top: 16px; color: var(--tenue); font-size: 12.5px; max-width: 75ch; }
+.limites p { margin-bottom: 6px; }
+a { color: var(--acento); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="envoltura">
+  <header>
+    <div>
+      <h1><svg class="marca" viewBox="0 0 64 64" aria-hidden="true"><path class="m-barra" d="M18 32 H42" stroke="var(--marca-barra)" stroke-width="4" stroke-linecap="round"/><path class="m-fibra" style="--i:0" d="M52.00 32.00 A18.4 18.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:1" d="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:2" d="M52.00 32.00 A22.6 22.6 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><circle class="m-nodo" cx="52.00" cy="32.00" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="m-nodo" cx="46.86" cy="45.38" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/></svg>Elocuente <span class="h1sub">plan prequirúrgico</span></h1>
+      <div class="sub" id="caso">Caso de demostración con datos públicos</div>
+    </div>
+    <span class="aviso">No diagnóstico · demostración sin validación local</span>
+  </header>
+
+  <div class="mesa">
+    <div class="izq">
+    <div class="visor">
+      <div class="lienzo"><canvas id="gl"></canvas><div class="cargando" id="cargando"><span><svg class="marca animada" viewBox="0 0 64 64" aria-hidden="true"><path class="m-barra" d="M18 32 H42" stroke="var(--marca-barra)" stroke-width="4" stroke-linecap="round"/><path class="m-fibra" style="--i:0" d="M52.00 32.00 A18.4 18.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:1" d="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:2" d="M52.00 32.00 A22.6 22.6 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><circle class="m-nodo" cx="52.00" cy="32.00" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="m-nodo" cx="46.86" cy="45.38" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/></svg>Cargando volúmenes…</span></div></div>
+      <div class="controles">
+        <div class="grupo" id="capas"><span class="rot">Capas</span></div>
+      </div>
+      <div class="controles">
+        <div class="grupo"><span class="rot">Vista</span>
+          <button data-vista="mpr" aria-pressed="true">3 planos + 3D</button>
+          <button data-vista="ax" aria-pressed="false">Axial</button>
+          <button data-vista="cor" aria-pressed="false">Coronal</button>
+          <button data-vista="sag" aria-pressed="false">Sagital</button>
+          <button data-vista="3d" aria-pressed="false">3D</button>
+        </div>
+        <div class="grupo"><label class="rot" for="umbral">Umbral t</label>
+          <input type="range" id="umbral" min="2.0" max="8" step="0.05" value="3.35">
+          <span class="num" id="umbralTxt">3.35</span>
+        </div>
+        <div class="grupo"><button id="tema" type="button">Tema claro</button></div>
+      </div>
+      <div class="lectura" id="lectura">Clic en un corte para leer coordenadas y valores.</div>
+    </div>
+    <div class="limites" id="limites">
+    <p><strong>Método.</strong> fMRI: AFNI afni_proc en el espacio del T1 del sujeto, REML ARMA(1,1), suavizado 4 mm, umbral t al p &lt; 0.001 bilateral y clúster mínimo. Los mapas, picos y volúmenes se miden sólo dentro del parénquima (sustancia gris y blanca segmentadas del T1 con FSL FAST); fuera queda la señal de venas piales y LCR de los surcos. Lateralidad: ROIs de Harvard-Oxford llevadas al sujeto con FSL FNIRT; LI ponderado por umbral con bootstrap (Wilke y Lidzba 2007). Tractos: DIPY, deconvolución esférica restringida, siembra dentro del atlas JHU llevado al sujeto y filtro por territorio y extremos; registro rígido b0 a T1.</p>
+    <p id="limites_p"><strong>Límites.</strong> Datos públicos de un voluntario sano (OpenNeuro ds000114, CC0), adquiridos en 1.5 T fuera de este hospital. Sin corrección de corrientes de Foucault ni de distorsión en la difusión. El LI de una sola tarea no sustituye el Wada ni el mapeo cortical directo; la ausencia de fibras no prueba la ausencia del haz.</p>
+    <p class="firma">Elocuente · by RadCortex</p>
+  </div>
+    </div>
+
+    <aside>
+      <section class="bloque" id="bBisturi" hidden>
+        <h2>Bisturí virtual<span class="etq-sim" id="bisSim" hidden>lesión simulada</span></h2>
+        <p class="veredicto" id="bisVeredicto"></p>
+        <p class="nota" id="bisNota"></p>
+        <div id="bisLesion" hidden>
+          <table id="bisTabla"><thead><tr><th>Estructura</th><th class="n">Distancia</th><th>Riesgo</th><th class="n">Dentro mL</th></tr></thead><tbody></tbody></table>
+          <div class="margen"><label class="rot" for="margen">Margen de resección</label>
+            <input type="range" id="margen" min="0" max="20" step="1" value="5"><span class="num" id="margenTxt">5 mm</span></div>
+          <p class="nota" id="margenNota"></p>
+        </div>
+        <h3 class="sub3">Punta del bisturí <span class="nota">· la cruz del visor: clic en un corte para moverla</span></h3>
+        <ul class="punta" id="punta"></ul>
+      </section>
+      <section class="bloque" id="bLeng">
+        <h2 id="tLeng">Lenguaje</h2>
+        <p class="veredicto" id="liVeredicto">…</p>
+        <p class="nota" id="liNota"></p>
+        <svg class="curva" id="liCurva" viewBox="0 0 340 120" role="img" aria-label="LI según el umbral"></svg>
+        <table id="liTabla"><thead><tr><th>Región</th><th class="n">LI bootstrap</th><th class="n">LI conteo</th><th class="n">Vóx. izq / der</th></tr></thead><tbody></tbody></table>
+      </section>
+
+      <section class="bloque" id="bMotor">
+        <h2 id="tMotor">Motor</h2>
+        <table id="motor"><thead><tr><th>Tarea</th><th class="n">t máx</th><th>Lado</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
+      </section>
+
+      <section class="bloque" id="bTractos">
+        <h2>Tractos · CSD probabilística guiada por atlas</h2>
+        <table id="tractos"><thead><tr><th>Haz</th><th class="n">Fibras</th><th class="n">FA</th><th class="n">Largo mm</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
+        <p class="nota" id="distancias"></p>
+      </section>
+
+      <section class="bloque">
+        <h2>Control de calidad</h2>
+        <table id="qc"><thead><tr><th>Serie</th><th class="n">Mov. medio</th><th class="n">tSNR</th><th>Estado</th></tr></thead><tbody></tbody></table>
+        <p class="nota" id="qcPhilips"></p>
+      </section>
+
+      <section class="bloque" id="bDicom">
+        <h2>Exportado a PACS y neuronavegación</h2>
+        <table id="dicom"><thead><tr><th class="n">Serie</th><th>Contenido</th><th class="n">Cortes</th></tr></thead><tbody></tbody></table>
+      </section>
+    </aside>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@niivue/niivue@0.69.0/dist/niivue.umd.js"></script>
+<script>window.niivue || document.write('<script src="niivue.umd.js"><\/script>');</script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  let R;
+  try { R = await (await fetch("datos/resumen.json")).json(); }
+  catch (e) { $("cargando").textContent = "No se pudo leer datos/resumen.json."; return; }
+  $("caso").textContent = R.caso;
+  let BI = null;
+  if (R.bisturi) try { BI = await (await fetch("datos/" + R.bisturi.archivo)).json(); } catch (e) { BI = null; }
+
+  // ---------- Hallazgos ----------
+  // Cada sección aparece sólo si el caso trae ese dato (sin lenguaje, sin difusión, etc.).
+  if (R.limites) $("limites_p").innerHTML = "<strong>Límites.</strong> " + R.limites.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]);
+  $("bLeng").hidden = !R.lateralidad; $("bMotor").hidden = !R.motor.length;
+  $("bTractos").hidden = !R.tractos.length; $("bDicom").hidden = !R.dicom.length;
+  if (R.titulo_lenguaje) $("tLeng").textContent = R.titulo_lenguaje;
+  if (R.titulo_motor) $("tMotor").textContent = R.titulo_motor;
+  const g = R.lateralidad?.global, fr = R.lateralidad?.rois.frontal, tp = R.lateralidad?.rois.temporoparietal;
+  if (R.lateralidad) {
+  const ladoTxt = { izquierdo: "Dominancia izquierda", derecho: "Dominancia derecha", bilateral: "Representación bilateral" };
+  $("liVeredicto").textContent = `${ladoTxt[g.lado] || "Sin activación suficiente"} · LI ${fmt(g.li_bootstrap)}`;
+  $("liNota").textContent = "+1 izquierdo, −1 derecho; entre −0.2 y 0.2 se informa como bilateral.";
+  const tb = $("liTabla").tBodies[0];
+  for (const [n, v] of [["Frontal (Broca)", fr], ["Temporoparietal (Wernicke)", tp], ["Ambas", g]])
+    tb.insertAdjacentHTML("beforeend", `<tr><td>${n}</td><td class="n">${fmt(v.li_bootstrap)}</td><td class="n">${fmt(v.li_conteo)}</td><td class="n">${v.vox_izq} / ${v.vox_der}</td></tr>`);
+  curvaLI();
+  }
+
+  const tm = $("motor").tBodies[0];
+  for (const p of R.motor) tm.insertAdjacentHTML("beforeend", `<tr><td>${p.nombre}</td><td class="n">${p.t.toFixed(1)}</td><td>${p.hemisferio}</td><td class="n">${(p.vol_mm3 / 1000).toFixed(1)}</td></tr>`);
+  const tt = $("tractos").tBodies[0];
+  for (const t of R.tractos) tt.insertAdjacentHTML("beforeend", `<tr><td><span class="chip" style="background:var(${t.var})"></span> ${t.nombre}</td><td class="n">${t.fibras}</td><td class="n">${t.fa_media ?? "–"}</td><td class="n">${t.largo_medio_mm ?? "–"}</td><td class="n">${t.vol_ml}</td></tr>`);
+  $("distancias").textContent = R.distancias.map((d) => `${d.de} al ${d.a}: ${d.mm} mm (contacto ${d.contacto_ml} mL)`).join(" · ");
+  const tq = $("qc").tBodies[0];
+  for (const q of R.qc) tq.insertAdjacentHTML("beforeend", `<tr><td>${q.serie}</td><td class="n">${q.mov}</td><td class="n">${q.tsnr}</td><td><span class="estado ${q.ok ? "ok" : "no"}">${q.ok ? "Apta" : "Bloqueada"}</span></td></tr>`);
+  $("qcPhilips").textContent = R.qc_nota;
+  const td = $("dicom").tBodies[0];
+  for (const d of R.dicom) td.insertAdjacentHTML("beforeend", `<tr><td class="n">${d.serie}</td><td>${d.desc}</td><td class="n">${d.cortes}</td></tr>`);
+
+  function fmt(x) { return x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2); }
+  function curvaLI() {
+    if (!R.lateralidad) return;
+    const s = $("liCurva"), W = 340, H = 120, m = { l: 34, r: 8, t: 8, b: 22 };
+    const series = [["Frontal", fr.curva, "--leng"], ["Temporoparietal", tp.curva, "--acento"]];
+    const umax = Math.max(...series.flatMap(([, c]) => c.umbrales || [1]), 1);
+    const X = (u) => m.l + (u / umax) * (W - m.l - m.r), Y = (v) => m.t + (1 - (v + 1) / 2) * (H - m.t - m.b);
+    let h = "";
+    for (const v of [-1, 0, 1]) h += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linea)" stroke-width="1"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="var(--tenue)" font-family="var(--mono)">${v > 0 ? "+1" : v < 0 ? "−1" : "0"}</text>`;
+    h += `<rect x="${m.l}" y="${Y(0.2)}" width="${W - m.l - m.r}" height="${Y(-0.2) - Y(0.2)}" fill="var(--linea)" opacity=".45"/>`;
+    for (const u of [0, Math.round(umax / 2 * 10) / 10, Math.round(umax * 10) / 10]) h += `<text x="${X(u)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--tenue)" font-family="var(--mono)">t ${u}</text>`;
+    for (const [n, c, col] of series) {
+      if (!c.umbrales) continue;
+      const pts = c.umbrales.map((u, i) => `${X(u).toFixed(1)},${Y(c.por_umbral[i]).toFixed(1)}`).join(" ");
+      h += `<polyline points="${pts}" fill="none" stroke="var(${col})" stroke-width="2"/>`;
+      const i = c.umbrales.length - 1;
+      h += `<circle cx="${X(c.umbrales[i])}" cy="${Y(c.por_umbral[i])}" r="3" fill="var(${col})"/>`;
+    }
+    series.forEach(([n, , col], k) => { h += `<line x1="${m.l + 8}" x2="${m.l + 22}" y1="${m.t + 30 + k * 14}" y2="${m.t + 30 + k * 14}" stroke="var(${col})" stroke-width="2"/><text x="${m.l + 27}" y="${m.t + 34 + k * 14}" font-size="10" fill="var(--texto)">${n}</text>`; });
+    s.innerHTML = h;
+  }
+
+  // ---------- Bisturí virtual ----------
+  // Distancias de la lesión (exactas, calculadas en el servidor) y de la punta del bisturí, que es la cruz del
+  // visor, a la superficie de cada estructura (nubes de puntos a 2 mm: error de ~1 mm).
+  const RIESGO = BI?.riesgo_mm || [5, 10];
+  const nivel = (d) => (d < RIESGO[0] ? "alto" : d < RIESGO[1] ? "intermedio" : "bajo");
+  const claseEstado = { alto: "no", intermedio: "medio", bajo: "ok" };
+  const textoRiesgo = { alto: "Alto", intermedio: "Intermedio", bajo: "Bajo" };
+  function puntos(b64) {
+    if (!b64) return new Float32Array(0);
+    const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const e = new Int16Array(u.buffer), f = new Float32Array(e.length);
+    for (let i = 0; i < e.length; i++) f[i] = e[i] / 10;
+    return f;
+  }
+  function minDist(P, x, y, z) {
+    let m = Infinity;
+    for (let i = 0; i < P.length; i += 3) { const dx = P[i] - x, dy = P[i + 1] - y, dz = P[i + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < m) m = d; }
+    return Math.sqrt(m);
+  }
+  const blancos = [];
+  if (BI) {
+    $("bBisturi").hidden = false;
+    // vol: índice del volumen en el visor, para saber si la punta está DENTRO (mapa sobre el umbral o lesión).
+    for (const e of BI.estructuras)
+      blancos.push({ nombre: e.nombre, var: e.var, P: puntos(e.puntos), vol: e.tipo === "corteza" ? R.mapas.findIndex((m) => m.archivo === `t_${e.id.slice(5)}.nii.gz`) + 1 : 0 });
+    if (BI.lesion) blancos.unshift({ nombre: "Lesión", var: "--lesion", P: puntos(BI.lesion.puntos), lesion: true, vol: R.mapas.length + 1 });
+    const L = BI.lesion;
+    if (L) {
+      $("bisLesion").hidden = false; $("bisSim").hidden = !L.simulada;
+      const altos = BI.estructuras.filter((e) => e.riesgo === "alto");
+      $("bisVeredicto").textContent = altos.length
+        ? `${altos.length} ${altos.length === 1 ? "estructura" : "estructuras"} a menos de ${RIESGO[0]} mm de la lesión`
+        : `Más de ${RIESGO[0]} mm de margen con todo lo elocuente`;
+      $("bisNota").textContent = `Lesión de ${L.vol_ml} mL${L.simulada ? " (esfera simulada para la demostración)" : ""}. Riesgo alto < ${RIESGO[0]} mm, intermedio ${RIESGO[0]}–${RIESGO[1]} mm, bajo > ${RIESGO[1]} mm. Clic en una fila para ir al punto más cercano.`;
+      const tb = $("bisTabla").tBodies[0];
+      BI.estructuras.forEach((e, k) => {
+        const dentro = e.contacto_ml > 0 ? (e.contacto_ml < 0.01 ? "< 0.01" : e.contacto_ml.toFixed(2)) : "–";
+        tb.insertAdjacentHTML("beforeend", `<tr tabindex="0" data-k="${k}" title="Ir al punto más cercano"><td><span class="chip" style="background:var(${e.var})"></span> ${e.nombre}</td><td class="n">${e.dist_mm === 0 ? "toca" : e.dist_mm.toFixed(1) + " mm"}</td><td><span class="estado ${claseEstado[e.riesgo]}">${textoRiesgo[e.riesgo]}</span></td><td class="n">${dentro}</td></tr>`);
+      });
+      tb.addEventListener("click", (ev) => { const tr = ev.target.closest("tr"); if (tr) ir(BI.estructuras[+tr.dataset.k].cerca_mm); });
+      tb.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { const tr = ev.target.closest("tr"); if (tr) ir(BI.estructuras[+tr.dataset.k].cerca_mm); } });
+      const pintarMargen = () => {
+        const mm = +$("margen").value; $("margenTxt").textContent = mm + " mm";
+        const dentro = BI.estructuras.filter((e) => e.dist_mm <= mm);
+        [...tb.rows].forEach((tr) => tr.classList.toggle("alcanzada", BI.estructuras[+tr.dataset.k].dist_mm <= mm));
+        $("margenNota").textContent = dentro.length
+          ? `Con ${mm} mm alrededor de la lesión se alcanza: ${dentro.map((e) => e.nombre).join(", ")}.`
+          : `Con ${mm} mm alrededor de la lesión no se alcanza ninguna estructura elocuente.`;
+      };
+      $("margen").addEventListener("input", pintarMargen); pintarMargen();
+    } else {
+      $("bisVeredicto").textContent = "Mueve la cruz para medir";
+      $("bisNota").textContent = "Sin lesión marcada en este caso: la cruz del visor hace de punta del bisturí y mide en vivo la distancia a cada estructura elocuente.";
+    }
+    $("punta").innerHTML = blancos.map((b, i) => `<li id="p${i}"><span class="nom"><span class="chip" style="background:var(${b.var})"></span> ${b.nombre}</span><span class="barra"><i></i></span><span class="mm">–</span></li>`).join("");
+  }
+  function medirPunta(mm, valores) {
+    const umbral = +$("umbral").value;
+    blancos.forEach((b, i) => {
+      const li = $("p" + i); if (!li || !b.P.length) return;
+      const v = b.vol && valores?.[b.vol]?.value;
+      const dentro = v != null && (b.lesion ? v >= 0.5 : v >= umbral);
+      const d = dentro ? 0 : minDist(b.P, mm[0], mm[1], mm[2]), n = b.lesion ? "" : nivel(d);
+      li.className = n;
+      li.querySelector(".mm").textContent = dentro ? "dentro" : d.toFixed(1) + " mm";
+      const barra = li.querySelector("i");
+      barra.style.width = Math.max(3, 100 - Math.min(d, 30) / 30 * 100) + "%";
+      barra.style.background = b.lesion ? "var(--lesion)" : `var(${n === "alto" ? "--alerta" : n === "intermedio" ? "--medio" : "--ok"})`;
+    });
+  }
+  function ir(mm) {
+    if (!mm) return;
+    nv.scene.crosshairPos = nv.mm2frac(mm); nv.drawScene();
+    nv.createOnLocationChange();   // relee valores en la nueva posición: así la punta sabe si quedó dentro
+  }
+  // ---------- Visor ----------
+  // Los volúmenes y fibras viajan en base64 (.b64.txt) y se convierten a blob; NiiVue reconoce el formato por el nombre.
+  async function blob(nombre) {
+    const t = await (await fetch("datos/" + nombre + ".b64.txt")).text();
+    const bin = atob(t), b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([b]));
+  }
+  const nv = new niivue.Niivue({ backColor: [0, 0, 0, 1], show3Dcrosshair: true, isColorbar: false, dragAndDropEnabled: false,
+    multiplanarForceRender: true, isRadiologicalConvention: true, meshXRay: 0.3, meshThicknessOn2D: 4, crosshairColor: [0.23, 0.62, 0.64, 1],
+    onLocationChange: (d) => { $("lectura").textContent = d.string; if (d.mm) medirPunta(d.mm, d.values); } });
+  await nv.attachToCanvas($("gl"));
+  nv.setRadiologicalConvention(true);
+  // Escalas que empiezan en color claro: con «green» de NiiVue el umbral se pinta negro y parece fondo.
+  nv.addColormap("mano", { R: [0, 70, 190], G: [0, 170, 255], B: [0, 60, 120], A: [0, 255, 255], I: [0, 1, 255] });
+  nv.addColormap("vis", { R: [0, 150, 230], G: [0, 100, 200], B: [0, 230, 255], A: [0, 255, 255], I: [0, 1, 255] });
+  nv.addColormap("leng", { R: [0, 235, 255], G: [0, 110, 235], B: [0, 20, 90], A: [0, 255, 255], I: [0, 1, 255] });
+  nv.addColormap("lesion", { R: [0, 255, 255], G: [0, 60, 60], B: [0, 60, 60], A: [0, 150, 150], I: [0, 1, 255] });
+  const vols = [{ url: await blob(R.anat), name: R.anat, colormap: "gray", opacity: 1, cal_min: 8, cal_max: 235 }];
+  for (const m of R.mapas) vols.push({ url: await blob(m.archivo), name: m.archivo, colormap: m.colormap, cal_min: R.umbral, cal_max: m.tope, opacity: m.visible ? 0.85 : 0 });
+  if (BI?.lesion) vols.push({ url: await blob(BI.lesion.archivo), name: BI.lesion.archivo, colormap: "lesion", cal_min: 0.5, cal_max: 1, opacity: 0.6 });
+  try { await nv.loadVolumes(vols); }
+  catch (e) { $("cargando").textContent = "No se pudieron cargar los volúmenes."; return; }
+  const fibras = [];
+  for (const t of R.tractos) fibras.push({ url: await blob(t.archivo), name: t.archivo, rgba255: t.rgba });
+  await nv.loadMeshes(fibras);
+  nv.meshes.forEach((m) => { nv.setMeshProperty(m.id, "fiberRadius", 0); nv.setMeshProperty(m.id, "fiberColor", "Fixed"); });
+  $("cargando").hidden = true;
+  if (R.inicio_mm) { nv.scene.crosshairPos = nv.mm2frac(R.inicio_mm); nv.createOnLocationChange(); }
+  nv.setRenderAzimuthElevation(240, 18);
+  nv.drawScene();
+
+  // Capas
+  const capas = $("capas");
+  R.mapas.forEach((m, i) => agregarCapa(m.nombre, m.var, m.visible, (on) => nv.setOpacity(i + 1, on ? 0.85 : 0)));
+  if (BI?.lesion) agregarCapa(BI.lesion.simulada ? "Lesión (simulada)" : "Lesión", "--lesion", true, (on) => nv.setOpacity(R.mapas.length + 1, on ? 0.6 : 0));
+  R.tractos.forEach((t, i) => agregarCapa(t.nombre, t.var, true, (on) => { nv.setMeshProperty(nv.meshes[i].id, "opacity", on ? 1 : 0); nv.drawScene(); }));
+  function agregarCapa(nombre, variable, on, f) {
+    const id = "capa" + capas.children.length;
+    capas.insertAdjacentHTML("beforeend", `<label class="capa" for="${id}"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="chip" style="background:var(${variable})"></span>${nombre}</label>`);
+    $(id).addEventListener("change", (e) => f(e.target.checked));
+  }
+
+  // Vistas
+  const tipos = { mpr: nv.sliceTypeMultiplanar, ax: nv.sliceTypeAxial, cor: nv.sliceTypeCoronal, sag: nv.sliceTypeSagittal, "3d": nv.sliceTypeRender };
+  document.querySelectorAll("[data-vista]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-vista]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    nv.setSliceType(tipos[b.dataset.vista]);
+  }));
+
+  // Umbral
+  $("umbral").value = R.umbral; $("umbralTxt").textContent = R.umbral.toFixed(2);
+  $("umbral").addEventListener("input", (e) => {
+    const u = +e.target.value; $("umbralTxt").textContent = u.toFixed(2);
+    for (let i = 1; i <= R.mapas.length; i++) nv.volumes[i].cal_min = u;   // la lesión (después de los mapas) no cambia
+    nv.updateGLVolume();
+  });
+
+  // Tema
+  const raiz = document.documentElement;
+  const temaUrl = new URLSearchParams(location.search).get("tema");   // la consola lo pasa al incrustar el reporte
+  if (temaUrl) raiz.dataset.theme = temaUrl === "claro" ? "light" : "dark";
+  const oscuro = () => raiz.dataset.theme ? raiz.dataset.theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
+  const pintarTema = () => { $("tema").textContent = oscuro() ? "Tema claro" : "Tema oscuro"; curvaLI(); };
+  $("tema").addEventListener("click", () => { raiz.dataset.theme = oscuro() ? "light" : "dark"; pintarTema(); });
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", pintarTema);
+  pintarTema();
+})();
+</script>

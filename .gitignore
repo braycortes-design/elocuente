@@ -1,0 +1,23 @@
+# Respaldos y cachés
+*.bak*
+__pycache__/
+*.pyc
+.impeccable/
+.DS_Store
+
+# Datos y salidas: nunca al repo (pueden traer datos de pacientes)
+casos/
+*.nii
+*.nii.gz
+*.dcm
+*.tck
+demo/reporte/datos/
+pruebas/salida*/
+
+# Material privado o de entrega
+dossier/
+entregas/
+*.zip
+
+# Configuración local (clave del servidor de análisis)
+config.json
