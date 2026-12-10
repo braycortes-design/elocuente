@@ -10,7 +10,7 @@
 :root {
   --fondo: #101417; --panel: #161b1f; --campo: #1c2227; --linea: #2b343a; --texto: #e4e8ea; --tenue: #8e989e;
   --acento: #3a9ea3; --texto-acento: #071416; --alerta: #e88a5f; --ok: #72c06c; --medio: #d6b350;
-  --leng: #f0a23c; --mano: #6cc46a; --vis: #c9a0ff; --cst: #5aaaff; --af: #e05ac8; --lesion: #ff4d4d;
+  --leng: #f0a23c; --mano: #6cc46a; --vis: #c9a0ff; --cst: #5aaaff; --af: #e05ac8; --lesion: #ff4d4d; --reposo: #3fd2c2;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: dark;
@@ -18,11 +18,11 @@
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
   --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --texto: #1f2320; --tenue: #61655f;
   --acento: #2f6f73; --texto-acento: #ffffff; --alerta: #a5542d; --ok: #3f7a3a; --medio: #8a6d14;
-  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #2a6fc0; --af: #a8338f; color-scheme: light; } }
+  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #2a6fc0; --af: #a8338f; --reposo: #13877c; color-scheme: light; } }
 :root[data-theme="light"] {
   --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --texto: #1f2320; --tenue: #61655f;
   --acento: #2f6f73; --texto-acento: #ffffff; --alerta: #a5542d; --ok: #3f7a3a; --medio: #8a6d14;
-  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #2a6fc0; --af: #a8338f; color-scheme: light; }
+  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #2a6fc0; --af: #a8338f; --reposo: #13877c; color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -179,6 +179,13 @@ a { color: var(--acento); }
         <table id="motor"><thead><tr><th>Tarea</th><th class="n">t máx</th><th>Lado</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
       </section>
 
+      <section class="bloque" id="bReposo" hidden>
+        <h2>Reposo · conectividad de semilla</h2>
+        <p class="veredicto" id="repVeredicto">…</p>
+        <table id="repTabla"><thead><tr><th>Red</th><th class="n">Vol. mL</th><th class="n">r mínima</th></tr></thead><tbody></tbody></table>
+        <p class="nota" id="repNota"></p>
+      </section>
+
       <section class="bloque" id="bTractos">
         <h2>Tractos · CSD probabilística guiada por atlas</h2>
         <table id="tractos"><thead><tr><th>Haz</th><th class="n">Fibras</th><th class="n">FA</th><th class="n">Largo mm</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
@@ -239,6 +246,18 @@ a { color: var(--acento); }
   const tq = $("qc").tBodies[0];
   for (const q of R.qc) tq.insertAdjacentHTML("beforeend", `<tr><td>${q.serie}</td><td class="n">${q.mov}</td><td class="n">${q.tsnr}</td><td><span class="estado ${q.ok ? "ok" : "no"}">${q.ok ? "Apta" : "Bloqueada"}</span></td></tr>`);
   $("qcPhilips").textContent = R.qc_nota;
+  const RP = (R.reposo || [])[0];
+  if (RP) {
+    $("bReposo").hidden = false;
+    const L = RP.lateralidad;
+    $("repVeredicto").textContent = L.global == null ? "Red del lenguaje insuficiente para un LI" :
+      `LI en reposo ${L.global >= 0 ? "+" : ""}${L.global.toFixed(2)} · ${L.lado}`;
+    for (const r of RP.redes) $("repTabla").tBodies[0].insertAdjacentHTML("beforeend",
+      `<tr><td><span class="chip" style="background:var(--reposo)"></span> ${r.nombre}</td><td class="n">${r.vol_ml.toFixed(1)}</td><td class="n">${r.r_umbral.toFixed(2)}</td></tr>`);
+    $("repNota").textContent = `${RP.serie}: ${RP.volumenes_usados} volúmenes útiles (${RP.censurados} censurados), ${RP.gl} grados de libertad efectivos (Bartlett). ` +
+      `Semillas simétricas en MNI llevadas al paciente; z > ${RP.z_umbral} (p < 0.001). Conectividad entre ambas manos r = ${RP.control.r_manos_homotopica.toFixed(2)}` +
+      (RP.control.ok ? "." : ", baja: revisar movimiento.") + " Complementa la tarea, no la sustituye.";
+  }
   const td = $("dicom").tBodies[0];
   for (const d of R.dicom) td.insertAdjacentHTML("beforeend", `<tr><td class="n">${d.serie}</td><td>${d.desc}</td><td class="n">${d.cortes}</td></tr>`);
 
@@ -289,7 +308,7 @@ a { color: var(--acento); }
     $("bBisturi").hidden = false;
     // vol: índice del volumen en el visor, para saber si la punta está DENTRO (mapa sobre el umbral o lesión).
     for (const e of BI.estructuras)
-      blancos.push({ nombre: e.nombre, var: e.var, P: puntos(e.puntos), vol: e.tipo === "corteza" ? R.mapas.findIndex((m) => m.archivo === `t_${e.id.slice(5)}.nii.gz`) + 1 : 0 });
+      blancos.push({ nombre: e.nombre, var: e.var, P: puntos(e.puntos), vol: e.tipo === "corteza" || e.tipo === "red" ? R.mapas.findIndex((m) => m.archivo === `t_${e.id.slice(5)}.nii.gz`) + 1 : 0 });
     if (BI.lesion) blancos.unshift({ nombre: "Lesión", var: "--lesion", P: puntos(BI.lesion.puntos), lesion: true, vol: R.mapas.length + 1 });
     const L = BI.lesion;
     if (L) {
@@ -357,6 +376,7 @@ a { color: var(--acento); }
   nv.addColormap("mano", { R: [0, 70, 190], G: [0, 170, 255], B: [0, 60, 120], A: [0, 255, 255], I: [0, 1, 255] });
   nv.addColormap("vis", { R: [0, 150, 230], G: [0, 100, 200], B: [0, 230, 255], A: [0, 255, 255], I: [0, 1, 255] });
   nv.addColormap("leng", { R: [0, 235, 255], G: [0, 110, 235], B: [0, 20, 90], A: [0, 255, 255], I: [0, 1, 255] });
+  nv.addColormap("reposo", { R: [0, 20, 190], G: [0, 160, 255], B: [0, 150, 235], A: [0, 255, 255], I: [0, 1, 255] });
   nv.addColormap("lesion", { R: [0, 255, 255], G: [0, 60, 60], B: [0, 60, 60], A: [0, 150, 150], I: [0, 1, 255] });
   const vols = [{ url: await blob(R.anat), name: R.anat, colormap: "gray", opacity: 1, cal_min: 8, cal_max: 235 }];
   for (const m of R.mapas) vols.push({ url: await blob(m.archivo), name: m.archivo, colormap: m.colormap, cal_min: R.umbral, cal_max: m.tope, opacity: m.visible ? 0.85 : 0 });

@@ -68,6 +68,7 @@ def main():
     xs = nib.affines.apply_affine(anat_i.affine, np.indices(anat_i.shape[:3]).reshape(3, -1).T)[:, 0].reshape(anat_i.shape[:3])
 
     mapas, filas, picos, vistos = [], [], {}, set()
+    hay_tarea = any(mp.get("fuente") != "reposo" for mp in ent["mapas"])
     for mp in ent["mapas"]:
         pi = nib.load(mp["par"])
         d = np.asanyarray(pi.dataobj).astype(np.float32)
@@ -75,15 +76,18 @@ def main():
         archivo = f"t_{mp['lab']}.nii.gz"
         nib.save(nib.Nifti1Image(t, pi.affine), os.path.join(D, archivo))
         sup = t[t > umbral]
-        cmap, var = COLOR.get(mp["dominio"], COLOR["motor"])
-        visible = mp["dominio"] not in vistos
-        vistos.add(mp["dominio"])
+        reposo = mp.get("fuente") == "reposo"
+        cmap, var = ("reposo", "--reposo") if reposo else COLOR.get(mp["dominio"], COLOR["motor"])
+        # Encendido al abrir: el primer mapa de cada dominio; el reposo sólo si no hay ninguna tarea.
+        clave_v = ("reposo", mp["dominio"]) if reposo else mp["dominio"]
+        visible = clave_v not in vistos and (not reposo or not hay_tarea)
+        vistos.add(clave_v)
         mapas.append({"nombre": mp["nombre"], "archivo": archivo, "colormap": cmap, "var": var, "visible": visible,
-                      "dominio": mp["dominio"], "tope": round(float(np.percentile(sup, 99)) if sup.size else umbral + 2, 2)})
+                      "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"), "tope": round(float(np.percentile(sup, 99)) if sup.size else umbral + 2, 2)})
         tt = np.where(par, a_rejilla(t, pi.affine, anat_i), 0)
         i = np.unravel_index(np.argmax(tt), tt.shape)
         picos[mp["lab"]] = (i, tt > umbral, bool(xs[i] < 0))
-        if mp["dominio"] != "lenguaje":
+        if mp["dominio"] != "lenguaje" and not reposo:
             filas.append({"nombre": mp["nombre"], "t": round(float(tt[i]), 2), "hemisferio": "izquierdo" if xs[i] < 0 else "derecho",
                           "vol_mm3": round(float((tt > umbral).sum()) * vol_vox), "dominio": mp["dominio"]})
 
@@ -102,6 +106,8 @@ def main():
     distancias = []
     for mp in ent["mapas"]:
         i, act, izq = picos[mp["lab"]]
+        if mp.get("fuente") == "reposo":
+            continue   # el pico de un mapa de semilla es la propia semilla: su distancia al haz no dice nada
         if mp["dominio"] == "lenguaje":
             tr = "AF_der" if (lat or {}).get("global", {}).get("lado") == "derecho" else "AF_izq"
         elif mp["dominio"] == "motor":
@@ -144,13 +150,14 @@ def main():
         bisturi = {"archivo": "bisturi.json", "lesion": bool(bi.get("lesion")),
                    "centro_mm": (bi.get("lesion") or {}).get("centro_mm")}
 
-    leng = next((mp for mp in ent["mapas"] if mp["dominio"] == "lenguaje"), None)
-    primero = leng or ent["mapas"][0]
-    otras = list(dict.fromkeys(mp["serie"] for mp in ent["mapas"] if mp["dominio"] != "lenguaje"))
+    tarea = [mp for mp in ent["mapas"] if mp.get("fuente") != "reposo"]
+    leng = next((mp for mp in tarea if mp["dominio"] == "lenguaje"), None)
+    primero = leng or (tarea or ent["mapas"])[0]
+    otras = list(dict.fromkeys(mp["serie"] for mp in tarea if mp["dominio"] != "lenguaje"))
     R = {"caso": a.caso, "anat": "anat.nii.gz", "umbral": round(umbral, 2), "mapas": mapas, "motor": filas,
          "titulo_lenguaje": leng["serie"] if leng else None, "titulo_motor": " · ".join(otras) if otras else None,
          "tractos": tractos, "distancias": distancias, "lateralidad": lat, "qc": qc, "qc_nota": " ".join(notas),
-         "dicom": dicom, "limites": a.limites, "bisturi": bisturi,
+         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "reposo": ent.get("reposo") or [],
          "inicio_mm": (bisturi or {}).get("centro_mm") or
                       [round(float(c), 1) for c in nib.affines.apply_affine(anat_i.affine, picos[primero["lab"]][0])]}
     json.dump(R, open(os.path.join(D, "resumen.json"), "w"), indent=1, ensure_ascii=False)

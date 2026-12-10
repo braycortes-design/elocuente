@@ -65,8 +65,8 @@ def simular_lesion(estructuras, par, ref, zooms):
     """Lesión de demostración: esfera de 9 mm de radio en un hemisferio, con el borde a 4–10 mm de la mano y a
     0.5–5 mm del CST de ese lado; entre esas posiciones, la que queda más lejos de todo lo demás."""
     r = 9.0
-    mano = next((e for e in estructuras if e["tipo"] == "corteza" and e["dominio"] == "motor"), None) \
-        or next(e for e in estructuras if e["tipo"] == "corteza")
+    mano = next((e for t in ("corteza", "red") for e in estructuras if e["tipo"] == t and e["dominio"] == "motor"), None) \
+        or next(e for e in estructuras if e["tipo"] in ("corteza", "red"))   # sin tarea motora, la red motora de reposo
     l, _ = label(mano["mascara"])
     nucleo = l == np.argmax(np.bincount(l.ravel())[1:]) + 1      # el clúster principal de la mano
     izq = np.median(nib.affines.apply_affine(ref.affine, np.argwhere(nucleo))[:, 0]) < 0
@@ -108,10 +108,12 @@ def main():
     for mp in ent["mapas"]:
         pi = nib.load(mp["par"])
         t = a_rejilla(np.asanyarray(pi.dataobj).astype(np.float32), pi.affine, ref)
-        m = (t > a.umbral) & par
+        m = (t > float(mp.get("umbral", a.umbral))) & par
         if m.any():
-            estructuras.append({"id": f"fmri_{mp['lab']}", "nombre": mp["nombre"], "tipo": "corteza", "dominio": mp["dominio"],
-                                "var": COLOR.get(mp["dominio"], COLOR["motor"])[1], "mascara": m})
+            reposo = mp.get("fuente") == "reposo"
+            estructuras.append({"id": f"fmri_{mp['lab']}", "nombre": mp["nombre"], "tipo": "red" if reposo else "corteza",
+                                "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"),
+                                "var": "--reposo" if reposo else COLOR.get(mp["dominio"], COLOR["motor"])[1], "mascara": m})
     if a.tractos:
         met = json.load(open(os.path.join(a.tractos, "metricas.json")))["tractos"]
         for clave, (nombre, var, _) in TRACTOS.items():

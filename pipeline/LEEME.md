@@ -1,17 +1,17 @@
 # Elocuente · servidor de análisis
 
-La consola de paradigmas ya no se queda en «descargar archivos»: al terminar una corrida aparece **Analizar en el servidor**. La página `app/analisis.html` sube las series al servidor de análisis, muestra cada etapa conforme avanza y abre el reporte ahí mismo.
+La consola de paradigmas ya no se queda en «descargar archivos»: al terminar una corrida aparece **Analizar en el servidor**. La página `app/analisis.html` sube las series al servidor, muestra cada etapa conforme avanza y abre el reporte ahí mismo.
 
 ## Arrancar
 
 ```bash
-python3 ~/proyectos/paradigmas_fmri/pipeline/servidor_analisis.py
+python3 pipeline/servidor_analisis.py
 ```
 
 - Escucha en el puerto **8790**. La primera vez crea `~/.config/suite_fmri/config.json` con una **clave** al azar y la imprime. Esa clave va en la página de análisis, una sola vez por navegador.
-- Desde la laptop del cuarto de control: dirección `http://servidor:8790` (o la IP de Tailscale). La consola sigue abriéndose en la laptop con `servir.py`, porque la proyección al monitor del paciente necesita `localhost`.
-- En la propia servidor también sirve la consola: `http://localhost:8790/app/index.html`.
-- **Desde la Mac o la laptop, todo completo (recomendado):** `https://<máquina>.<tailnet>.ts.net:8791/app/index.html`. Es HTTPS sólo dentro de Tailscale (`tailscale serve --bg --https=8791 http://127.0.0.1:8790`; se quita con `tailscale serve --https=8791 off`). Al ser HTTPS, la consola puede elegir monitores y poner al paciente en pantalla completa sin copiar `app/` a la laptop, y la página de análisis usa esa misma dirección sola. La clave se pone una vez por navegador. Si la máquina cambia de nombre en Tailscale, rehacer los `serve` con `un nuevo `tailscale serve``.
+- Desde la laptop del cuarto de control: dirección `http://<servidor>:8790` (nombre o IP del servidor en la red privada). La consola sigue abriéndose en la laptop con `servir.py`, porque la proyección al monitor del paciente necesita `localhost`.
+- En el propio servidor también sirve la consola: `http://localhost:8790/app/index.html`.
+- **Desde cualquier computadora de la red, todo completo (recomendado):** `https://<máquina>.<tailnet>.ts.net:8791/app/index.html`. Es HTTPS sólo dentro de Tailscale (`tailscale serve --bg --https=8791 http://127.0.0.1:8790`; se quita con `tailscale serve --https=8791 off`). Al ser HTTPS, la consola puede elegir monitores y poner al paciente en pantalla completa sin copiar `app/` a la laptop, y la página de análisis usa esa misma dirección sola. La clave se pone una vez por navegador. Si la máquina cambia de nombre en Tailscale, hay que volver a correr el `tailscale serve`.
 - Sólo para la red de Tailscale; no exponer a internet.
 
 ## Qué hace con un caso

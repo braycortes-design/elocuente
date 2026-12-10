@@ -165,7 +165,7 @@ window.Copiloto = (function () {
     ];
     const totalMin = sesion.reduce((a, s) => a + s.min, 0);
 
-    // ---- Plan de procesamiento (manifiesto paral servidor de análisis)
+    // ---- Plan de procesamiento (manifiesto para el servidor de análisis)
     const procesamiento = {
       version: 1, equipo: eq.nombre, campo_T: Number(eq.campo),
       fmri: fmri.filter((f) => !f.omitida).map((f) => ({

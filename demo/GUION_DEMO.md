@@ -1,6 +1,6 @@
 # Elocuente · demo de 5 minutos para el jurado
 
-Material abierto antes de empezar: el servidor de análisis corriendo en el servidor de análisis (`pipeline/servidor_analisis.py`), la consola y el copiloto (`app/` vía `servir.py`), la página «Análisis» ya conectada con su clave, la caja de sincronía conectada por USB y una carpeta con las series DICOM 9100 y 9101 cargadas en Horos u OsiriX. Respaldo si falla la red: el enlace del artifact del reporte.
+Material abierto antes de empezar: el servidor de análisis corriendo (`pipeline/servidor_analisis.py`), la consola y el copiloto (`app/` vía `servir.py`), la página «Análisis» ya conectada con su clave, la caja de sincronía conectada por USB y una carpeta con las series DICOM 9100 y 9101 cargadas en Horos u OsiriX. Respaldo si falla la red: el enlace del artifact del reporte.
 
 ## 0:00–0:40 · El problema
 - Las Philips del hospital (Ambition X 1.5 T e Ingenia 3 T) solo traen IViewBOLD y FiberTrak con tensor.

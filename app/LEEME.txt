@@ -67,8 +67,8 @@ Abre copiloto.html (o el enlace «Copiloto prequirúrgico» de la consola).
    el paciente. «Descargar plan de procesamiento» da el JSON para el pipeline del servidor de análisis.
 
 VALIDACIÓN CON UN BOLD REAL DEL INGENIA 3T
-El cálculo de potencia del copiloto se calibró con el FE_EPI_32chSHC del Ingenia 3T (R5.7.1) que está en
-el servidor de análisis (reposo de 250 dinámicas, TR 2.11 s, 3.5 mm): tSNR 125 en corteza tras
+El cálculo de potencia del copiloto se calibró con un FE_EPI_32chSHC anonimizado del Ingenia 3T (R5.7.1)
+(reposo de 250 dinámicas, TR 2.11 s, 3.5 mm): tSNR 125 en corteza tras
 suavizado de 6 mm. Al inyectar la señal de los paradigmas en ese ruido real, el copiloto quedó ~15 %
 por debajo de la t observada (conservador) y los falsos positivos sin señal fueron 0.3 %.
 A 1.5 T el tSNR aún es supuesto: falta un reposo de 5 min del Ambition X para medirlo.

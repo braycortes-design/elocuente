@@ -44,14 +44,14 @@ CACHE = os.environ.get("SUITE_CACHE", f"{H}/casos/suite_cache")
 FMRI = os.path.join(os.path.dirname(AQUI), "tareas", "fmri_tareas.py")
 if not os.path.exists(FMRI):
     FMRI = f"{H}/proyectos/fmri_tareas/pipeline/fmri_tareas.py"
-PYA = f"{H}/miniconda/envs/hippunfold24/bin/python"   # AFNI + nilearn
-PYD = f"{H}/venvs/dipy/bin/python"                    # DIPY, nibabel, scipy
-PYH = f"{H}/venvs/hdlab/bin/python"                   # pydicom
-AFNI = f"{H}/abin"
-FSL = f"{H}/fsl"
+PYA = os.environ.get("SUITE_PYA", f"{H}/miniconda/envs/hippunfold24/bin/python")   # AFNI + nilearn
+PYD = os.environ.get("SUITE_PYD", f"{H}/venvs/dipy/bin/python")                    # DIPY, nibabel, scipy
+PYH = os.environ.get("SUITE_PYH", f"{H}/venvs/hdlab/bin/python")                   # pydicom
+AFNI = os.environ.get("SUITE_AFNI", f"{H}/abin")
+FSL = os.environ.get("SUITE_FSL", f"{H}/fsl")
 REPORTE = os.path.join(os.path.dirname(AQUI), "demo", "reporte")
 HILOS = int(os.environ.get("SUITE_HILOS", "16"))
-DEMO_BIDS = f"{H}/rad_cortex/reels/fuentes_bold/data/ds000114"
+DEMO_BIDS = os.environ.get("SUITE_DEMO_BIDS", f"{H}/datos/ds000114")   # OpenNeuro ds000114 (CC0)
 DEMO_PREVIO = f"{H}/casos/demo_ds000114/blur4"
 
 
@@ -183,6 +183,20 @@ def a_nifti(entrada, salida, tipo, log):
 
 
 # ---------------------------------------------------------------- caso
+REG_MNI = ["mni2t1_warp.nii.gz", "t12mni.mat", "t12mni_warp.nii.gz"]
+
+
+def registro_mni(anat, CA, log):
+    """T1 -> MNI152 (BET + FLIRT + FNIRT) y su inversa, en la caché del T1; la comparten lateralidad y reposo."""
+    if all(os.path.exists(os.path.join(CA, r)) for r in REG_MNI):
+        return
+    mni = f"{FSL}/data/standard/MNI152_T1_1mm_brain.nii.gz"
+    correr(f"bet '{anat}' '{CA}/t1_brain_mni' -R -f 0.35 && "
+           f"flirt -in '{CA}/t1_brain_mni' -ref {mni} -omat '{CA}/t12mni.mat' -dof 12 && "
+           f"fnirt --in='{anat}' --aff='{CA}/t12mni.mat' --config=T1_2_MNI152_2mm --cout='{CA}/t12mni_warp' && "
+           f"invwarp -w '{CA}/t12mni_warp' -o '{CA}/mni2t1_warp' -r '{anat}'", log, env_fsl())
+
+
 def plan(m):
     etapas = [{"id": "convertir", "nombre": "Recibir y convertir a NIfTI"},
               {"id": "calidad", "nombre": "Control de calidad del BOLD"}]
@@ -284,13 +298,15 @@ def procesar(caso):
         B = os.path.join(caso, "bids"); os.makedirs(f"{B}/sub-caso/anat", exist_ok=True); os.makedirs(f"{B}/sub-caso/func", exist_ok=True)
         json.dump({"Name": "caso", "BIDSVersion": "1.8.0"}, open(f"{B}/dataset_description.json", "w"))
         enlazar(t1, f"{B}/sub-caso/anat/sub-caso_T1w.nii.gz")
-        anat, mapas, resumenes = None, [], []
+        anat, mapas, resumenes, reposos = None, [], [], []
         for i, c in enumerate(m["corridas"]):
             eid = f"fmri{i}"
             if c["dominio"] == "reposo":
-                E.poner(eid, estado="bloqueada" if c["bloqueada"] else "omitida",
-                        detalle="Serie sin fluctuaciones fisiológicas: no se procesa." if c["bloqueada"]
-                        else "Reposo: sólo control de calidad en esta versión.")
+                if c["bloqueada"]:
+                    E.poner(eid, estado="bloqueada", detalle="Serie sin fluctuaciones fisiológicas: no se procesa.")
+                else:   # después de las tareas: necesita el T1 de AFNI y su registro al MNI
+                    reposos.append((i, c))
+                    E.poner(eid, detalle="En espera: se procesa después de las tareas.")
                 continue
             if not c.get("events_nii"):
                 E.poner(eid, estado="omitida", detalle="Falta el events.tsv de la corrida.")
@@ -326,8 +342,45 @@ def procesar(caso):
             E.poner(eid, estado="listo", detalle=E.etapa(eid)["detalle"] if E.etapa(eid)["reutilizado"] else
                     f"tSNR {r['tsnr']:.0f} · movimiento medio {r['movimiento_medio_mm']:.2f} mm · "
                     f"{r['volumenes_censurados']} {'volumen censurado' if r['volumenes_censurados'] == 1 else 'volúmenes censurados'}")
+        rep_info = []
+        for i, c in reposos:
+            eid = f"fmri{i}"
+            log = etapa(eid)
+            mj = os.path.join(caso, "logs", f"meta_bold{i}.json")
+            json.dump(c["meta"], open(mj, "w"))
+            dest = os.path.join(CACHE, "reposo", huella(c["bold_nii"], t1, blur, c["meta"], "reposo-v2"))
+            if os.path.exists(os.path.join(dest, "errts.nii.gz")):
+                E.poner(eid, reutilizado=True, detalle="Misma serie ya preprocesada.")
+            else:
+                E.poner(eid, detalle="afni_proc: movimiento, registro al T1, sustancia blanca, LCR y pasa altas 0.01 Hz",
+                        log=os.path.join(dest, "pipeline.log"))
+                correr([PYA, os.path.join(AQUI, "p7_reposo.py"), "preproc", "--bold", c["bold_nii"], "--t1", t1, "--salida", dest,
+                        "--meta", mj, "--blur", f"{blur:g}", "--hilos", str(HILOS)], log)
+            anat = anat or os.path.join(dest, "anat.nii.gz")
+            E.poner(eid, detalle="Semillas MNI llevadas al paciente (FNIRT inverso); conectividad motor y lenguaje")
+            CA = os.path.join(CACHE, "anat", huella_volumen(anat)); os.makedirs(CA, exist_ok=True)
+            registro_mni(anat, CA, log)
+            MR = os.path.join(caso, "mapas", f"reposo{i}")
+            correr([PYD, "-W", "ignore", os.path.join(AQUI, "p7_reposo.py"), "mapas", "--dir", dest,
+                    "--mni2t1", os.path.join(CA, "mni2t1_warp.nii.gz"), "--anat", anat, "--salida", MR], log, env_fsl())
+            rj = json.load(open(os.path.join(MR, "reposo.json")))
+            r = json.load(open(os.path.join(dest, "resumen.json")))
+            resumenes.append({"serie": c["nombre"], "resumen": r})
+            suf = "" if len(reposos) == 1 else str(i)
+            for red, d in rj["redes"].items():
+                mapas.append({"cond": red, "lab": f"reposo{suf}_{red}", "nombre": d["nombre"], "dominio": red, "fuente": "reposo",
+                              "ruta": d["ruta"], "umbral": rj["z_umbral"], "serie": c["nombre"]})
+            rep_info.append({"serie": c["nombre"], **{k: rj[k] for k in ("gl", "volumenes_usados", "lateralidad", "control", "z_umbral")},
+                             "redes": [{"nombre": d["nombre"], "vol_ml": d["vol_ml"], "r_umbral": d["r_umbral"]} for d in rj["redes"].values()],
+                             "tsnr": r["tsnr"], "mov": r["movimiento_medio_mm"], "censurados": r["volumenes_censurados"]})
+            li = rj["lateralidad"]["global"]
+            E.poner(eid, estado="listo" if rj["control"]["ok"] else "aviso",
+                    detalle=(f"{rj['volumenes_usados']} volúmenes útiles · {rj['gl']} gl · LI reposo "
+                             + (f"{li:+.2f} ({rj['lateralidad']['lado']})" if li is not None else "sin red suficiente")
+                             + f" · manos r {rj['control']['r_manos_homotopica']:.2f}"
+                             + ("" if rj["control"]["ok"] else " (baja: revisar movimiento)")))
         if not mapas:
-            raise RuntimeError("ninguna corrida de tarea produjo mapas")
+            raise RuntimeError("ninguna corrida produjo mapas")
         umbral = mapas[0]["umbral"]
         shutil.copy(anat, os.path.join(caso, "anat.nii.gz")); anat = os.path.join(caso, "anat.nii.gz")
 
@@ -350,7 +403,7 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         for mp in mapas:
             mp["par"] = mp["ruta"].replace(".nii.gz", "_par.nii.gz")
             out = subprocess.run([PYD, os.path.join(AQUI, "enmascarar.py"), "--tmap", mp["ruta"], "--mascara", par,
-                                  "--salida", mp["par"], "--umbral", f"{umbral}"], capture_output=True, text=True)
+                                  "--salida", mp["par"], "--umbral", f"{mp['umbral']}"], capture_output=True, text=True)
             open(log, "a").write(out.stdout + out.stderr)
             if out.returncode:
                 raise RuntimeError("falló el recorte al parénquima")
@@ -359,14 +412,17 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
                 + f"{len(mapas)} mapas recortados a sustancia gris y blanca")
 
         # 5) lateralidad -----------------------------------------------------------
-        leng = next((mp for mp in mapas if mp["dominio"] == "lenguaje"), None)
+        leng = next((mp for mp in mapas if mp["dominio"] == "lenguaje" and mp.get("fuente") != "reposo"), None)
         lat = None
-        if not leng:
+        if not leng and rep_info and rep_info[0]["lateralidad"]["global"] is not None:
+            g = rep_info[0]["lateralidad"]
+            E.poner("lateralidad", estado="aviso", detalle=f"Sin tarea de lenguaje. LI en reposo {g['global']:+.2f} ({g['lado']}), orientativo")
+        elif not leng:
             E.poner("lateralidad", estado="omitida", detalle="No hay corrida de lenguaje.")
         else:
             log = etapa("lateralidad")
             LD = os.path.join(caso, "lateralidad"); os.makedirs(LD, exist_ok=True)
-            reg = ["mni2t1_warp.nii.gz", "t12mni.mat", "t12mni_warp.nii.gz"]
+            reg = REG_MNI
             if all(os.path.exists(os.path.join(CA, r)) for r in reg):
                 for r in reg:
                     enlazar(os.path.join(CA, r), os.path.join(LD, r))
@@ -437,7 +493,7 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         args = [PYH, os.path.join(AQUI, "p4_dicom.py"), "--t1", anat, "--salida", D,
                 "--paciente", m.get("paciente") or f"ANON^{m.get('etiqueta', 'CASO')}", "--id", m.get("etiqueta", "CASO")]
         for mp in mapas:
-            args += ["--mapa", f"{mp['nombre']}={mp['par']}:{umbral}"]
+            args += ["--mapa", f"{mp['nombre']}={mp['par']}:{mp['umbral']}"]
         if trac:
             met = json.load(open(os.path.join(trac, "metricas.json")))["tractos"]
             for k, v in met.items():
@@ -460,9 +516,9 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         for q in m.get("qc_extra", []):
             qc_extra.append({"serie": q["serie"], **json.load(open(ruta_caso(caso, q["qc"])))})
         for c in m["corridas"]:
-            if c["dominio"] == "reposo":
+            if c["dominio"] == "reposo" and c.get("bloqueada"):
                 qc_extra.append({"serie": c["nombre"], **c["qc"]})
-        json.dump({"mapas": mapas, "resumenes": resumenes, "qc_extra": qc_extra}, open(os.path.join(caso, "para_reporte.json"), "w"),
+        json.dump({"mapas": mapas, "resumenes": resumenes, "qc_extra": qc_extra, "reposo": rep_info}, open(os.path.join(caso, "para_reporte.json"), "w"),
                   indent=1, ensure_ascii=False)
         args = [PYD, os.path.join(AQUI, "p5_reporte.py"), "--anat", anat, "--entradas", os.path.join(caso, "para_reporte.json"),
                 "--parenquima", par, "--dicom", D, "--salida", R, "--umbral", f"{umbral}",
@@ -475,7 +531,7 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
             args += ["--limites", m["limites"]]
         args += ["--bisturi", BI]
         correr(args, log)
-        E.poner("reporte", estado="listo", detalle="Visor 3D, bisturí virtual, lateralidad y control de calidad")
+        E.poner("reporte", estado="listo", detalle="Visor 3D, bisturí virtual, lateralidad" + (", reposo" if rep_info else "") + " y control de calidad")
         E.d.update(estado="listo", fin=time.time(), reporte="reporte/index.html")
         E.guardar()
     except Exception as ex:  # noqa: BLE001
@@ -505,7 +561,8 @@ def manifiesto_demo():
              "tr": 2.5, "nombres": {"Finger": "Dedos", "Foot": "Pie", "Lips": "Labios"}}],
         "dwi": {"dwi": f"{B}/{s}/dwi/sub-07_ses-test_dwi.nii.gz", "bval": f"{B}/dwi.bval", "bvec": f"{B}/dwi.bvec"},
         "lesion": "simulada",
-        "qc_extra": [{"serie": "Reposo Ingenia 3T (otro caso, anonimizado)", "qc": f"{H}/casos/caso001/suite/qc/qc_caso001.json"}],
+        # QC de un reposo propio del Ingenia 3T (opcional): un json de qc_bold.py en la caché
+        "qc_extra": [{"serie": "Reposo Ingenia 3T (otro caso, anonimizado)", "qc": q} for q in [f"{CACHE}/qc_reposo_ingenia.json"] if os.path.exists(q)],
         "limites": "Datos públicos de un voluntario sano (OpenNeuro ds000114, CC0), adquiridos en 1.5 T fuera de este hospital. "
                    "Sin corrección de corrientes de Foucault ni de distorsión en la difusión. El LI de una sola tarea no sustituye "
                    "el Wada ni el mapeo cortical directo; la ausencia de fibras no prueba la ausencia del haz. "

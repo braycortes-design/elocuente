@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Elocuente: servidor de análisis de la suite prequirúrgica (corre en el servidor de análisis).
+"""Elocuente: servidor de análisis de la suite prequirúrgica (corre en el servidor de análisis de la red privada).
 
 La consola de paradigmas sube aquí las series del caso y pide el análisis; este servidor arma el caso,
 lo pone en cola, lanza suite.py y responde el avance etapa por etapa. Al terminar sirve el reporte

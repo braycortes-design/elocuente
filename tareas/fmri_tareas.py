@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Pipeline de fMRI de tareas paral servidor de análisis (ARM, todo nativo).
+"""Pipeline de fMRI de tareas (Linux ARM64 o x86-64, todo nativo).
 
 Para un sujeto/sesión de un dataset BIDS:
   1. afni_proc.py en el espacio del propio paciente (sobre su T1), modelo REML (ARMA 1,1)
