@@ -2,95 +2,117 @@
 
 <h1 align="center">Elocuente</h1>
 
-<p align="center">
-Planeación prequirúrgica abierta con fMRI y tractografía para los resonadores Philips Ambition X 1.5 T e Ingenia 3 T:<br>
-del protocolo al reporte y a las series DICOM, sin que los datos salgan del hospital.
-</p>
+<p align="center"><b>Español</b> | <a href="README.en.md">English</a></p>
 
-<p align="center"><img src="docs/img/giro.webp" width="100%" alt="Cerebro real en vidrio oscuro con el tracto corticoespinal, el fascículo arqueado y el mapa de lenguaje, girando"></p>
+Elocuente es una suite abierta para planear cirugía con fMRI y tractografía en los resonadores Philips Ambition X
+de 1.5 T e Ingenia de 3 T. Arma el protocolo, proyecta los paradigmas sincronizados con el resonador, procesa los
+estudios en un servidor dentro de la red del hospital y regresa un reporte web y series DICOM. Los datos no salen
+del hospital.
 
-> [!IMPORTANT]
-> **Demostración, no diagnóstico.** Ninguna salida está validada para uso clínico. Cada imagen DICOM lleva la
-> leyenda «NO DIAGNÓSTICO - DEMOSTRACIÓN».
+Para esto existe software comercial. Elocuente hace el mismo trabajo con AFNI, FSL y DIPY, que son las
+herramientas de investigación de siempre, y el reporte dice qué umbral, qué atlas y qué modelo usó en cada mapa.
 
-Todas las imágenes de esta página salen de **datos públicos de OpenNeuro** (ds000114 y ds000030, licencia CC0)
-procesados con la propia suite y renderizados en Blender: corteza, mapas y fibras reales, ninguna de un paciente.
-Se regeneran con [`docs/render/renderizar.sh`](docs/render/renderizar.sh).
+<p align="center"><img src="docs/img/giro.webp" width="100%" alt="Cerebro de un voluntario público en vidrio oscuro, con el tracto corticoespinal, el fascículo arqueado y el mapa de lenguaje, girando"></p>
 
----
+> [!WARNING]
+> Todavía no está validada para uso clínico. Cada imagen DICOM que genera lleva la leyenda
+> "NO DIAGNÓSTICO - DEMOSTRACIÓN".
 
-## Índice
+Las imágenes de esta página son de dos voluntarios públicos de OpenNeuro (ds000114 y ds000030, licencia CC0)
+procesados con la misma suite. Ninguna es de un paciente.
 
-1. [Empezar](#empezar): de cero a un primer reporte, en siete pasos
-2. [Un estudio, de principio a fin](#un-estudio-de-principio-a-fin): antes, durante y después del resonador
-3. [Cómo está conectado](#cómo-está-conectado)
-4. [El pipeline](#el-pipeline): las nueve etapas
-5. Métodos
-   - [Cómo se hace el mapa](#cómo-se-hace-el-mapa) (fMRI de tareas)
-   - [Reposo](#reposo)
-   - [Lateralidad del lenguaje](#lateralidad-del-lenguaje)
-   - [Tractografía](#tractografía)
-   - [Bisturí virtual](#bisturí-virtual)
-   - [Control de calidad](#control-de-calidad)
-6. [Caja de trigger](#caja-de-trigger): sincronía con el resonador
-7. [Lo que se entrega](#lo-que-se-entrega): reporte y series DICOM
-8. Referencia técnica
-   - [Dependencias](#dependencias) · [Estructura del repositorio](#estructura-del-repositorio) · [Formato de `caso.json`](#formato-de-casojson)
-   - [API del servidor](#api-del-servidor) · [Salidas en disco](#salidas-en-disco) · [Límites conocidos](#límites-conocidos) · [Referencias](#referencias)
+## Contenido
 
----
+1. [Lo que todavía no hace](#lo-que-todavía-no-hace)
+2. [Cómo se usa](#cómo-se-usa)
+3. [Instalación](#instalación)
+4. [Qué hace cada etapa](#qué-hace-cada-etapa)
+5. [fMRI de tareas](#fmri-de-tareas)
+6. [Reposo](#reposo)
+7. [Lateralidad del lenguaje](#lateralidad-del-lenguaje)
+8. [Tractografía](#tractografía)
+9. [Bisturí virtual](#bisturí-virtual)
+10. [Control de calidad](#control-de-calidad)
+11. [Caja de trigger](#caja-de-trigger)
+12. [Referencias](#referencias)
 
-## Empezar
+Las variables de entorno, la API, el formato de `caso.json` y los archivos de salida están en
+[docs/REFERENCIA.md](docs/REFERENCIA.md).
 
-Elocuente tiene tres piezas: una **consola** que corre en la laptop del cuarto de control, un **servidor de
-análisis** Linux dentro de la red del hospital y una **caja de trigger** que conecta el resonador con la laptop.
-Una sola computadora puede hacer de consola y servidor si así se prefiere.
+## Lo que todavía no hace
 
-**1. Lo que se necesita**
+Falta validarla en el hospital: escanear sujetos en el Ambition X y en el Ingenia con la caja de trigger y comparar
+los mapas contra FSL FEAT, contra IViewBOLD de Philips y, cuando se pueda, contra el mapeo cortical directo.
+Tampoco hemos probado el envío al PACS ni la importación en el navegador quirúrgico.
 
-- Servidor de análisis: Linux (Ubuntu 22.04 o 24.04, ARM64 o x86-64), con memoria holgada: FNIRT y la
-  tractografía usan varios GB. No necesita GPU ni internet una vez instalado.
-- Laptop del cuarto de control: Chrome o Edge (eligen solos el monitor del paciente) y un monitor extendido
-  o proyector hacia el bore.
-- Para la sincronía: la caja de trigger del paso 6, hecha con piezas comunes (Raspberry Pi Pico, optoacoplador H11L1, conector BNC).
+La difusión no tiene corrección de corrientes de Foucault ni de distorsión por susceptibilidad, y la vía
+corticobulbar (cara y boca) no se reconstruye. Los mapas de reposo usan semillas fijas en MNI, así que una lesión
+que deforme mucho la anatomía las puede mover; `reposo.json` guarda dónde cayó cada una para revisarlo. El LI de una
+sola tarea no sustituye al Wada ni al mapeo cortical directo, y que no salgan fibras no prueba que el haz no esté.
 
-**2. Instalar las herramientas de neuroimagen en el servidor**
+## Cómo se usa
 
-[AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) y
-[FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/install/) con sus instaladores oficiales; además:
+<img src="docs/img/conexion.svg" width="100%" alt="El resonador manda un pulso TTL a la caja de trigger, que lo pasa como tecla USB a la consola; la consola proyecta en la pantalla del bore. El DICOM del estudio y events.tsv llegan al servidor de análisis, que entrega el reporte web y las series al PACS">
+
+Antes del estudio capturamos el caso en el copiloto: la lesión, la lateralidad manual y el equipo. El copiloto
+propone paradigmas según los algoritmos de la ASFNR, estima la potencia de cada uno con un GLM simulado sobre
+ruido medido en el Ingenia 3 T e imprime la hoja para el técnico.
+
+<img src="docs/img/app_copiloto.png" width="100%" alt="Copiloto prequirúrgico con el caso, las regiones en riesgo, el orden de la sesión y la potencia estimada de cada paradigma">
+
+En el cuarto de control, la consola corre en una laptop sin internet y proyecta los paradigmas en un monitor
+extendido que da al bore; el recuadro se ajusta a esa pantalla. La caja de trigger convierte cada pulso del
+resonador en una tecla, y la consola guarda en `events.tsv` los tiempos reales de cada bloque.
+
+<img src="docs/img/app_consola.png" width="100%" alt="Consola de paradigmas con la biblioteca clínica, la línea de tiempo de bloques y el panel de la corrida con los triggers">
+
+Al terminar, el botón "Analizar en el servidor" abre la página de análisis, donde subimos el BOLD de cada corrida,
+el T1 3D, la difusión y, si la hay, la máscara de la lesión. El servidor puede ser cualquier Linux de la red del
+hospital; pide una clave en cada llamada y no debe quedar expuesto a internet. Cuando acaba, abre el reporte y deja
+las series DICOM listas para bajarlas en un zip o mandarlas al PACS.
+
+<img src="docs/img/app_analisis.png" width="100%" alt="Página de análisis con las corridas de la consola a la izquierda y las etapas del pipeline avanzando a la derecha">
+
+El reporte tiene un visor NiiVue en tres planos y 3D con los mapas, los tractos y la lesión, además del bisturí
+virtual, la curva de lateralidad, la tabla motora, el reposo, el control de calidad y el método con sus límites. La
+serie 9100 es una Secondary Capture a color para cualquier PACS. La 9101 es una MR monocromática de 12 bit con la
+activación y los tractos grabados a intensidad máxima, para Brainlab o StealthStation. Las dos comparten el
+`FrameOfReferenceUID` del T1.
+
+<img src="docs/img/app_reporte.png" width="100%" alt="Reporte web del voluntario de ds000114 con el visor en tres planos y 3D, la curva de lateralidad, la tabla motora y los tractos">
+
+## Instalación
+
+Se necesita un servidor Linux (lo hemos corrido en Ubuntu 22.04 y 24.04, en ARM64 y x86-64), sin GPU, y una laptop
+con Chrome o Edge para la consola. Una misma computadora puede hacer las dos cosas.
+
+Primero se instalan [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) y
+[FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/install/) con sus instaladores oficiales, y luego:
 
 ```bash
 sudo apt install dcm2niix tcsh dcmtk
 ```
 
-**3. Clonar el repositorio y crear los entornos de Python**
+Después se clona el repositorio y se crean tres entornos de Python:
 
 ```bash
 git clone <url-del-repositorio> elocuente && cd elocuente
 python3 -m venv ~/venvs/dipy  && ~/venvs/dipy/bin/pip install dipy nibabel numpy scipy
 python3 -m venv ~/venvs/hdlab && ~/venvs/hdlab/bin/pip install pydicom pillow nibabel numpy scipy
 python3 -m venv ~/venvs/afni  && ~/venvs/afni/bin/pip install nilearn nibabel numpy scipy matplotlib
-```
-
-Si las rutas no coinciden con las de [Dependencias](#dependencias), se indican con variables de entorno:
-
-```bash
 export SUITE_PYA=~/venvs/afni/bin/python SUITE_AFNI=~/abin SUITE_FSL=~/fsl
 ```
 
-**4. Arrancar el servidor de análisis**
+Si AFNI o FSL quedaron en otra carpeta, se cambian esas variables; la lista completa está en
+[docs/REFERENCIA.md](docs/REFERENCIA.md#dependencias). El servidor arranca con:
 
 ```bash
 python3 pipeline/servidor_analisis.py
 ```
 
-Escucha en el puerto 8790. La primera vez crea `~/.config/suite_fmri/config.json` (permisos 600) con una
-**clave** que se escribe una sola vez por navegador en la página de análisis. El servidor no debe quedar
-expuesto a internet: sólo dentro de la red del hospital o de una red privada (por ejemplo, Tailscale).
-
-**5. Probar la cadena completa sin paciente**
-
-Con el voluntario público ds000114 de OpenNeuro (CC0):
+Escucha en el puerto 8790. La primera vez crea `~/.config/suite_fmri/config.json`, con permisos 600 y la clave que
+se escribe una vez en cada navegador. Para probar todo sin paciente, bajamos el voluntario ds000114 de OpenNeuro y
+corremos el caso de demostración, que también tiene un botón en la página de análisis:
 
 ```bash
 aws s3 sync --no-sign-request s3://openneuro.org/ds000114 ~/datos/ds000114 \
@@ -98,419 +120,189 @@ aws s3 sync --no-sign-request s3://openneuro.org/ds000114 ~/datos/ds000114 \
 bash pipeline/suite_demo.sh
 ```
 
-O el botón «Caso de demostración» de la página de análisis. Al terminar se abre el reporte.
+La consola queda en `http://<servidor>:8790/app/index.html`. Para sincronizar con el resonador falta armar la
+[caja de trigger](#caja-de-trigger).
 
-**6. Armar la caja de trigger y configurar el resonador**
+## Qué hace cada etapa
 
-Piezas, esquema y firmware en [`caja_trigger/`](caja_trigger/LEEME.md); en el Philips, página din/angio,
-«dispositivo ext. sincr.» = Sí. La consola marca cada pulso que llega y su desviación en milisegundos.
-Detalle en [Caja de trigger](#caja-de-trigger).
+<img src="docs/img/etapas.png" width="100%" alt="Ocho cortes del mismo voluntario, uno por etapa: T1, tSNR, GLM, recorte al parénquima, ROIs de lenguaje, tractos, bisturí virtual y un cuadro de la serie DICOM 9100">
 
-**7. Primer estudio**
+<sub>Salidas del caso de demostración (ds000114, sujeto 07) en convención radiológica. En el panel 4, lo gris es lo
+que quitó el recorte. El panel 8 es un cuadro de la serie DICOM 9100 sin retocar.</sub>
 
-Abrir `http://<servidor>:8790/app/index.html` en la laptop y seguir [Un estudio, de principio a fin](#un-estudio-de-principio-a-fin):
-el copiloto arma el plan, la consola proyecta los paradigmas y la página de análisis entrega el reporte.
-
-## Un estudio, de principio a fin
-
-**Antes.** En el **copiloto** se captura el caso: lesión, lateralidad manual, equipo. Propone paradigmas según
-la ASFNR y estima la **potencia** de cada uno con un GLM simulado sobre ruido medido en el Ingenia 3 T.
-Imprime la hoja del técnico.
-
-<img src="docs/img/app_copiloto.png" width="100%" alt="Copiloto prequirúrgico: caso, regiones en riesgo, orden de la sesión y potencia estimada de cada paradigma">
-
-**Durante.** La **consola** proyecta los paradigmas al paciente en un monitor extendido, con el recuadro
-ajustado a la pantalla del bore (tamaño, posición, volteo). La **caja de trigger** convierte cada pulso del
-resonador en una tecla, y la consola guarda los tiempos reales de cada bloque en `events.tsv`.
-
-<img src="docs/img/app_consola.png" width="100%" alt="Consola de paradigmas: biblioteca clínica, línea de tiempo de bloques y panel de la corrida con triggers">
-
-**Después.** «Analizar en el servidor» abre la página de análisis: se suben el BOLD de cada corrida, el T1 3D,
-la difusión y, si existe, la máscara de la lesión. Las etapas se encienden una tras otra y al final se abre
-el reporte.
-
-<img src="docs/img/app_analisis.png" width="100%" alt="Página de análisis: corridas de la consola a la izquierda, etapas del pipeline avanzando a la derecha">
-
-## Cómo está conectado
-
-```mermaid
-%%{init: {'theme':'base','themeVariables':{'background':'#0a0f12','primaryColor':'#11191d','primaryTextColor':'#dfe6e9','primaryBorderColor':'#2fa3ae','lineColor':'#4c8f96','secondaryColor':'#161f24','tertiaryColor':'#0d1418','clusterBkg':'#0d1418','clusterBorder':'#24323a','edgeLabelBackground':'#0a0f12','fontSize':'15px'}}}%%
-flowchart LR
-  subgraph cuarto["Cuarto de control"]
-    direction TB
-    MR["Philips Ambition X 1.5 T<br>o Ingenia 3 T"] -- "pulso TTL en cada TR" --> CAJA["Caja de trigger<br>H11L1 + Raspberry Pi Pico"]
-    CAJA -- "tecla USB" --> CON["Consola<br>laptop sin internet"]
-    CON -- "monitor extendido" --> PAC["Pantalla del bore"]
-  end
-  subgraph red["Red del hospital"]
-    direction TB
-    SRV["Servidor de análisis<br>Linux, puerto 8790"]
-  end
-  MR -- "DICOM del estudio" --> SRV
-  CON -- "events.tsv y corridas" --> SRV
-  SRV -- "reporte web" --> REP["Neurorradiología"]
-  SRV -- "series 9100 y 9101" --> PACS["PACS y navegador quirúrgico"]
-```
-
-- La **consola** corre en la laptop del cuarto de control, sin internet. En Chrome y Edge elige el monitor
-  del paciente con la Window Management API; en Safari y Firefox hay modo manual.
-- El **servidor de análisis** (`pipeline/servidor_analisis.py`, puerto 8790) corre en cualquier Linux de la red
-  del hospital. Sólo debe ser accesible dentro de esa red o de una red privada, y pide la cabecera `X-Clave` en
-  toda la API.
-- Los resultados vuelven como un **reporte web** y como **series DICOM** que se descargan en zip o se
-  envían al PACS con `storescu`.
-
-## El pipeline
-
-```mermaid
-%%{init: {'theme':'base','themeVariables':{'background':'#0a0f12','primaryColor':'#11191d','primaryTextColor':'#dfe6e9','primaryBorderColor':'#2fa3ae','lineColor':'#4c8f96','secondaryColor':'#161f24','tertiaryColor':'#0d1418','clusterBkg':'#0d1418','clusterBorder':'#24323a','edgeLabelBackground':'#0a0f12','fontSize':'15px'}}}%%
-flowchart TD
-  A["Recibir y convertir<br>dcm2niix"] --> B["Control de calidad del BOLD<br>qc_bold.py"]
-  B -- "tarea" --> C["GLM por corrida<br>afni_proc + 3dREMLfit"]
-  B -- "reposo apto" --> R["Conectividad de semilla<br>p7_reposo.py"]
-  B -. "reposo sin señal fisiológica" .-> X["Bloqueada"]
-  C --> D["Parénquima<br>FSL bet + fast"]
-  R --> D
-  D --> E["Lateralidad<br>T1 a MNI, ROIs de Harvard-Oxford"]
-  A -- "difusión" --> F["Tractografía CSD<br>DIPY"]
-  E --> G["Bisturí virtual<br>p6_bisturi.py"]
-  F --> G
-  G --> H["Series DICOM<br>color y 12 bit"]
-  H --> I["Reporte<br>NiiVue 3D"]
-```
-
-`pipeline/suite.py CASO` lee `CASO/caso.json` y escribe `CASO/estado.json` después de cada cambio; la
-página de análisis lo consulta cada segundo. Una etapa que no aplica se omite y dice por qué (sin lenguaje
-no hay lateralidad; sin difusión no hay tractos).
+`pipeline/suite.py CASO` lee `CASO/caso.json` y escribe `CASO/estado.json` cada vez que algo cambia; la página de
+análisis lo consulta cada segundo. Si una etapa no aplica, se salta y explica por qué: sin tarea de lenguaje no hay
+lateralidad, y sin difusión no hay tractos.
 
 | # | Etapa | Herramienta | Qué hace |
 |:-:|---|---|---|
-| 1 | Recibir y convertir | `dcm2niix -ba y` | DICOM, zip o NIfTI → NIfTI anonimizado con su JSON. Avisa si el TR del DICOM no coincide con el de la consola. |
-| 2 | Control de calidad | `qc_bold.py` | Sobre el BOLD crudo. Un **reposo** sin fluctuaciones fisiológicas se **bloquea**. |
+| 1 | Conversión | `dcm2niix -ba y` | Pasa DICOM, zip o NIfTI a NIfTI anonimizado con su JSON. Avisa si el TR del DICOM no coincide con el de la consola. |
+| 2 | Control de calidad | `qc_bold.py` | Mide el BOLD crudo. Bloquea un reposo sin fluctuaciones fisiológicas. |
 | 3 | fMRI por corrida | `tareas/fmri_tareas.py` | GLM de cada tarea en el espacio del T1 del paciente. |
 | 3′ | Reposo | `p7_reposo.py` | Preprocesamiento propio y mapas motor y de lenguaje por conectividad de semilla. |
-| 4 | Parénquima | FSL `bet` + `fast` | Sustancia gris + blanca; todo mapa se recorta ahí. |
-| 5 | Lateralidad | FLIRT + FNIRT, `p2_lateralidad.py` | LI del lenguaje en ROIs de Harvard-Oxford llevadas al paciente. |
-| 6 | Tractos | DIPY, `p3_tractos.py` | CST y fascículo arqueado, ambos lados, con CSD probabilística. |
-| 7 | Bisturí virtual | `p6_bisturi.py` | Distancias lesión ↔ cada activación, red y haz. |
-| 8 | DICOM | `p4_dicom.py` | Serie color para PACS y serie de 12 bit para neuronavegación. |
-| 9 | Reporte | `p5_reporte.py` | Visor NiiVue 3D, bisturí, lateralidad, reposo, tractos, calidad y método. |
+| 4 | Parénquima | FSL `bet` y `fast` | Máscara de sustancia gris y blanca; todos los mapas se recortan a ella. |
+| 5 | Lateralidad | FLIRT, FNIRT y `p2_lateralidad.py` | LI del lenguaje en ROIs de Harvard-Oxford llevadas al paciente. |
+| 6 | Tractos | DIPY y `p3_tractos.py` | CST y fascículo arqueado de los dos lados, con CSD probabilística. |
+| 7 | Bisturí virtual | `p6_bisturi.py` | Distancia de la lesión a cada activación, red y haz. |
+| 8 | DICOM | `p4_dicom.py` | Serie a color para PACS y serie de 12 bit para neuronavegación. |
+| 9 | Reporte | `p5_reporte.py` | Visor, bisturí, lateralidad, reposo, tractos, calidad y método. |
 
-Lo caro (GLM, preprocesamiento del reposo, segmentación, registro al MNI y tractografía) se guarda en
-`SUITE_CACHE` con una huella de la entrada. Si la misma serie vuelve a llegar se reutiliza y la etapa lo dice.
+El GLM, el preprocesamiento del reposo, la segmentación, el registro al MNI y la tractografía son los pasos más
+lentos, así que se guardan en `SUITE_CACHE` con un hash de la entrada. Si la misma serie vuelve a llegar, la etapa
+reutiliza el resultado y lo indica.
 
----
+## fMRI de tareas
 
-## Cómo se hace el mapa
+<img src="docs/img/bold_senal.webp" width="100%" alt="Corte del EPI reproduciéndose volumen a volumen con una cruz en el vóxel del pico; a la derecha su señal se dibuja sobre el modelo de bloques">
 
-<img src="docs/img/bold_senal.webp" width="100%" alt="Corte del EPI real reproduciéndose volumen a volumen con una cruz en el vóxel del pico; a la derecha su señal se dibuja sobre el modelo de bloques">
+<sub>Generación encubierta de verbos en el voluntario de ds000114 (TR 2.5 s). La cruz marca el vóxel que mejor
+sigue a la tarea. Su señal, promediada en 27 vóxeles y sin deriva lenta, se dibuja sobre los bloques convolucionados
+con la respuesta hemodinámica; r = 0.90.</sub>
 
-<sub>Datos reales de un voluntario (ds000114, generación encubierta de verbos, TR 2.5 s). A la izquierda, un corte
-del EPI volumen a volumen; la cruz marca el vóxel que más sigue a la tarea. A la derecha, su señal (27 vóxeles
-alrededor, sin deriva lenta) se dibuja sobre el modelo: los bloques de tarea convolucionados con la respuesta
-hemodinámica. Correlación r = 0.90.</sub>
+Cada corrida pasa por `afni_proc.py` con los bloques `tshift align volreg blur mask scale regress`. Corregimos el
+tiempo de corte con el `SliceTiming` del DICOM cuando viene. El EPI se registra al T1 con costo `lpc+ZZ`,
+`-giant_move` y `-check_flip`; este último detecta si el EPI quedó volteado de izquierda a derecha respecto al T1.
+La corrección de movimiento toma como referencia el volumen con menos atípicos y se concatena con el registro, de
+modo que hay una sola interpolación, a 2 mm. Luego suavizamos a 4 mm FWHM, enmascaramos con la intersección de EPI
+y T1 y escalamos a porcentaje de cambio de señal.
 
-Para cada corrida de tarea, `afni_proc.py` con bloques `tshift align volreg blur mask scale regress`:
+Cada condición se modela como un bloque (`BLOCK(duración,1)`, o `dmBLOCK` si las duraciones varían) convolucionado
+con la respuesta hemodinámica, junto con 6 parámetros de movimiento por corrida y la deriva lenta. Estimamos con
+REML y ruido ARMA(1,1) en `3dREMLfit` y censuramos los volúmenes con más de 0.3 mm de movimiento o más de 5 % de
+vóxeles atípicos. Si la corrida tiene un control activo, como palabras contra símbolos, el contraste es la tarea
+menos el control. Si no lo tiene, cada condición se compara con el reposo; así sale el mapa motor habitual, con la
+somatotopía de dedos, pie y labios.
 
-- **Tiempo de corte** con el `SliceTiming` del DICOM, si viene.
-- **Registro EPI → T1** con costo `lpc+ZZ`, `-giant_move` y `-check_flip`, que detecta un volteo
-  izquierda-derecha entre EPI y T1.
-- **Movimiento** al volumen con menos atípicos, concatenado con el registro en **una sola interpolación**
-  a 2 mm; calcula el tSNR.
-- **Suavizado** gaussiano de 4 mm FWHM, **máscara** EPI∩T1 y **escala** a % de cambio de señal.
-
-- **Modelo.** Cada condición es un bloque (`BLOCK(duración,1)`, o `dmBLOCK` si las duraciones varían)
-  convolucionado con la respuesta hemodinámica. Lleva además 6 parámetros de movimiento por corrida y
-  deriva lenta. Se estima con **REML y ruido ARMA(1,1)** (`3dREMLfit`). Se **censuran** los volúmenes con
-  movimiento > 0.3 mm o > 5 % de voxeles atípicos.
-- **Contraste.** Tarea − control activo (p. ej. palabras − símbolos) si la corrida lo tiene. Si no, cada
-  condición contra el reposo: es el mapa motor clínico habitual y da la somatotopía dedos / pie / labios.
-- **Umbral.** t crítico para **p < 0.001 bilateral** con los grados de libertad del modelo y **clúster ≥ 160 mm³**.
-- **Recorte.** El mapa se multiplica por la máscara de sustancia gris + blanca de FAST. Lo que queda fuera
-  (venas piales, LCR de los surcos) se quita, y el reporte dice cuánto fue.
-- **Qué se reporta.** El pico, el volumen sobre el umbral, el LI y la distancia del pico al haz que le
-  corresponde: lenguaje → arqueado del hemisferio dominante; mano y pie → CST del lado del pico. La cara
-  va por la vía corticobulbar, que no se reconstruye.
+El umbral es el t crítico para p < 0.001 bilateral con los grados de libertad del modelo, con un clúster mínimo de
+160 mm³. Después multiplicamos el mapa por la máscara de sustancia gris y blanca de FAST para quitar venas piales y
+LCR de los surcos, y el reporte dice cuánto se quitó. De cada mapa reportamos el pico, el volumen sobre el umbral,
+el LI y la distancia del pico al haz que le corresponde: el arqueado del hemisferio dominante para lenguaje y el CST
+del lado del pico para mano y pie. La cara va por la vía corticobulbar, que no se reconstruye.
 
 <img src="docs/img/bold_pasos.png" width="100%" alt="Cuatro paneles del mismo corte: EPI alineado al T1, mapa de tSNR, t de verbos sin umbral y mapa final con umbral">
 
-<sub>Del EPI al mapa, en el mismo corte del T1: (1) el EPI ya alineado, con el movimiento y el registro en un solo
-remuestreo; (2) el tSNR, qué tan estable es la señal en el tiempo; (3) la t del contraste sin umbral; (4) lo que
-sobrevive a p < 0.001 bilateral y clúster ≥ 160 mm³, recortado a sustancia gris y blanca. Convención radiológica:
-la derecha del paciente (D) a la izquierda.</sub>
-
 <p>
 <img src="docs/img/superficie.jpg" width="49.5%" alt="Corteza izquierda con los mapas de verbos, dedos, pie y labios">
-<img src="docs/img/somatotopia.jpg" width="49.5%" alt="Vista superior: pie medial, mano y labios lateral sobre el giro precentral">
+<img src="docs/img/somatotopia.jpg" width="49.5%" alt="Vista superior con el pie medial y la mano y los labios laterales sobre el giro precentral">
 </p>
 
-<sub>Los cuatro mapas del mismo voluntario sobre su propia corteza: verbos en ámbar; dedos, pie y labios en tonos
-fríos. Arriba se ve la somatotopía del giro precentral, del pie (medial) a los labios (lateral). El color se
-desvanece cerca del umbral (umbral transparente, Allen 2012) en vez de cortar en seco.</sub>
+<sub>Los cuatro mapas del voluntario sobre su propia corteza, con verbos en ámbar y dedos, pie y labios en tonos
+fríos, del pie (medial) a los labios (lateral) en el giro precentral. El color se desvanece cerca del umbral en
+lugar de cortarse (umbral transparente, Allen 2012).</sub>
 
 ## Reposo
 
 <img src="docs/img/reposo.jpg" width="100%" alt="Redes motora y de lenguaje en reposo sobre corteza de vidrio, con las seis semillas en ámbar">
 
-<sub>Reposo de otro voluntario público (ds000030, 152 volúmenes, TR 2 s) pasado por toda la suite: 129 volúmenes
-útiles, 105 grados de libertad, conectividad entre manos r = 0.75. Turquesa: red motora; ámbar: red de lenguaje;
-puntos: las seis semillas llevadas al T1.</sub>
+<sub>Reposo de otro voluntario público (ds000030, 152 volúmenes, TR 2 s). Quedaron 129 volúmenes útiles y 105
+grados de libertad, y la conectividad entre las dos manos fue r = 0.75. La red motora va en turquesa, la de
+lenguaje en ámbar, y los puntos son las seis semillas.</sub>
 
-Una corrida marcada como `reposo` pasa primero por el control de calidad. Si es apta:
+Una corrida marcada como reposo pasa primero por el control de calidad. Si es apta, `p7_reposo.py preproc` la
+preprocesa con AFNI en el espacio del paciente (`despike tshift align volreg blur mask scale regress`). Regresamos
+12 parámetros de movimiento con sus derivadas, la señal de la sustancia blanca erosionada y tres componentes
+principales del LCR erosionado, censuramos a 0.2 mm o 5 % de atípicos y aplicamos un pasa altas de 0.01 Hz en el
+mismo paso (`3dTproject`). No usamos pasa bajas porque en una corrida clínica de 150 a 250 volúmenes el pasabanda de
+0.01 a 0.1 Hz deja muy pocos grados de libertad.
 
-1. **Preprocesamiento** (`p7_reposo.py preproc`, AFNI) en el espacio del paciente. Bloques
-   `despike tshift align volreg blur mask scale regress`. Regresores: 12 parámetros de movimiento (con
-   derivadas), señal de sustancia blanca erosionada (`WMe`) y 3 componentes principales del LCR erosionado
-   (`CSFe`). Censura a 0.2 mm o 5 % de atípicos. **Pasa altas de 0.01 Hz** en el mismo paso (`3dTproject`).
-   Sin pasa bajas a propósito: en una corrida clínica de 150–250 volúmenes, el pasabanda 0.01–0.1 Hz deja
-   muy pocos grados de libertad.
-2. **Semillas** (`p7_reposo.py mapas`). Esferas de 6 mm definidas en MNI y llevadas al T1 con la inversa
-   de FNIRT. Motor: perilla de la mano, ambos lados. Lenguaje: IFG y STG posterior, ambos lados y con el
-   mismo peso, para que la red no parta sesgada hacia un hemisferio.
-3. **Mapa.** La serie de cada red es la media de sus semillas. Se calcula r de Pearson voxel a voxel sobre
-   los volúmenes no censurados y **z = atanh(r)·√(gl − 3)**. Los **gl** son el menor entre los que deja la
-   regresión y el **número efectivo de muestras de Bartlett**, N / (1 + 2·Σ ρ<sub>semilla</sub>(k)·ρ<sub>voxel</sub>(k)):
-   dos series lentas se parecen por azar más que dos series blancas, y esto lo descuenta. Se umbraliza como
-   la tarea (z > 3.29, p < 0.001).
-4. **LI en reposo.** Bootstrap ponderado por umbral, **excluyendo 10 mm alrededor de cada semilla** (si no,
-   la autocorrelación local de la semilla infla su lado).
-5. **Control.** La conectividad entre ambas manos debe superar r = 0.4. Si no, la etapa avisa.
+Las semillas son esferas de 6 mm definidas en MNI y llevadas al T1 con la inversa de FNIRT. Para motor usamos el
+"knob" de la mano de los dos lados. Para lenguaje, el giro frontal inferior y el temporal superior posterior de los
+dos lados, con el mismo peso, para que la red no arranque cargada hacia un hemisferio. La serie de cada red es el
+promedio de sus semillas, y el mapa es la r de Pearson vóxel a vóxel sobre los volúmenes no censurados, convertida a
+z = atanh(r)·√(gl − 3). Como dos series lentas se parecen por azar más que dos series blancas, los grados de libertad
+son el menor entre los que deja la regresión y el número efectivo de muestras de Bartlett,
+N / (1 + 2 Σ ρ<sub>semilla</sub>(k) ρ<sub>vóxel</sub>(k)). El umbral es el mismo de la tarea (z > 3.29, p < 0.001).
 
-Los mapas de reposo entran como capas propias (color turquesa) en el visor, en el bisturí virtual y en las
-series DICOM. El pico de un mapa de semilla es la propia semilla, así que **no** se usa para medir distancia
-pico → haz. Si no hay tarea de lenguaje, la etapa de lateralidad informa el LI en reposo como orientativo.
-**El reposo complementa la tarea, no la sustituye.**
+El LI en reposo se calcula con bootstrap ponderado por umbral, dejando fuera 10 mm alrededor de cada semilla para
+que su autocorrelación local no infle su lado. Si la conectividad entre las dos manos no pasa de r = 0.4, la etapa
+lo avisa. Los mapas de reposo entran como capas propias en el visor, el bisturí y las series DICOM, pero no se usan
+para medir la distancia del pico al haz, porque el pico de un mapa de semilla es la semilla misma. Cuando no hay
+tarea de lenguaje, la lateralidad informa el LI en reposo como orientación. El reposo complementa a la tarea; no la
+reemplaza.
 
 ## Lateralidad del lenguaje
 
-- T1 → MNI152 con FSL (BET, FLIRT de 12 grados, FNIRT) y su inversa. Se calcula una vez por T1 y lo
-  comparten la lateralidad y el reposo.
-- ROIs de Harvard-Oxford (probabilidad máxima, umbral 25 %) partidas en izquierda y derecha por la x de MNI y
-  llevadas al paciente. **Frontal:** IFG pars opercularis y triangularis. **Temporoparietal:** STG y MTG
-  posteriores, supramarginal y angular.
-- **LI = (I − D) / (I + D).** Por **bootstrap ponderado por umbral** (Wilke y Lidzba 2007) y, para comparar,
-  por conteo de voxeles al umbral del reporte. +1 izquierdo, −1 derecho, |LI| < 0.2 bilateral. El reporte
-  dibuja la curva LI–umbral: una dominancia sólida no depende del corte.
+Registramos el T1 al MNI152 con FSL (BET, FLIRT de 12 grados y FNIRT) y guardamos la inversa. Se calcula una vez
+por T1 y la comparten la lateralidad y el reposo. Las ROIs salen de Harvard-Oxford (probabilidad máxima, umbral de
+25 %), se parten en izquierda y derecha por la x de MNI y se llevan al paciente. La frontal incluye la pars
+opercularis y la pars triangularis; la temporoparietal, el temporal superior y el medio posteriores, el
+supramarginal y el angular.
+
+El LI es (I − D) / (I + D). Lo calculamos con bootstrap ponderado por umbral (Wilke y Lidzba 2007) y, para
+comparar, contando vóxeles al umbral del reporte. Arriba de 0.2 es izquierdo, abajo de −0.2 es derecho y en medio
+es bilateral. El reporte dibuja la curva del LI contra el umbral para ver si la dominancia se sostiene al mover el
+corte.
 
 ## Tractografía
 
-<img src="docs/img/tractos.jpg" width="100%" alt="Tracto corticoespinal y fascículo arqueado de ambos lados, coloreados por dirección">
+<img src="docs/img/tractos.jpg" width="100%" alt="Tracto corticoespinal y fascículo arqueado de los dos lados, coloreados por dirección">
 
-<sub>CST y arqueado de ambos lados en el voluntario de ds000114, con la convención de color por dirección
-de las fibras: rojo izquierda-derecha, verde anteroposterior, azul craneocaudal.</sub>
+<sub>CST y arqueado de los dos lados en el voluntario de ds000114, coloreados por dirección.</sub>
 
-1. Máscara (`median_otsu`) y tensor: la FA sirve para registrar y como criterio de parada.
-2. FA → FMRIB58 con FNIRT e inversa: el atlas JHU de tractos cae en el espacio de la difusión.
-3. **CSD** (Tournier 2007) con respuesta automática; en datos multicapa se elige la capa (`--shell`).
-4. Seguimiento **probabilístico** sembrado dentro de cada tracto del atlas (probabilidad > 25 %).
-5. **Filtro anatómico.** La fibra debe quedarse en el territorio y tocar los dos extremos: CST de tronco a
-   corteza; arqueado de frontal a temporal.
-6. Registro rígido b0 → T1 por información mutua. Las fibras se entregan en mm del T1 (`.tck`), con un mapa
-   de densidad por haz.
+Con `median_otsu` sacamos la máscara y ajustamos el tensor; la FA sirve para registrar y como criterio de parada. La
+FA se registra a FMRIB58 con FNIRT, y con la inversa el atlas JHU de tractos cae en el espacio de la difusión. El
+modelo es CSD (Tournier 2007) con respuesta automática; en datos multicapa se elige la capa con `--shell`. El
+seguimiento es probabilístico, sembrado dentro de cada tracto del atlas donde la probabilidad pasa de 25 %. Sólo se
+quedan las fibras que no salen de su territorio y tocan los dos extremos: el CST va de tronco a corteza y el
+arqueado de frontal a temporal. Al final, un registro rígido de b0 a T1 por información mutua deja las fibras en
+milímetros del T1 (`.tck`), con un mapa de densidad por haz.
 
 ## Bisturí virtual
 
 <img src="docs/img/bisturi.jpg" width="100%" alt="Lesión simulada roja vista por una ventana en la corteza, con márgenes de 5 y 10 mm, el mapa de la mano y el CST izquierdo">
 
-<sub>Lesión <b>simulada</b> de 2.1 mL en el voluntario de ds000114, vista por una ventana abierta en la corteza.
-Los anillos marcan 5 mm (rojo) y 10 mm (ámbar) desde su borde. Distancias medidas borde a borde: 2.4 mm al mapa
-de dedos (riesgo alto) y 7.8 mm al CST izquierdo (intermedio).</sub>
+<sub>Lesión simulada de 2.1 mL en el voluntario de ds000114, vista por una ventana en la corteza, con márgenes de
+5 mm (rojo) y 10 mm (ámbar). Está a 2.4 mm del mapa de dedos (riesgo alto) y a 7.8 mm del CST izquierdo
+(intermedio), medidos de borde a borde.</sub>
 
-- **Estructuras elocuentes:** cada mapa de tarea y de reposo sobre su umbral dentro del parénquima, y cada
-  haz reconstruido (todo voxel con al menos una fibra, un criterio conservador).
-- **Lesión:** una máscara NIfTI dibujada sobre el T1 de ese mismo estudio (ITK-SNAP, 3D Slicer) que se
-  sube en el campo «Lesión». Se lleva a la rejilla del T1 por coordenadas de mundo.
-- Para cada estructura: **distancia mínima borde a borde** (transformada de distancia euclidiana en mm,
-  respetando el tamaño de voxel), volumen dentro de la lesión y el par de puntos más cercanos.
-- **Riesgo:** alto < 5 mm · intermedio 5–10 mm · bajo > 10 mm.
-- **En vivo:** las superficies viajan al visor submuestreadas a 2 mm (int16 en base64). La cruz del visor
-  es la punta del bisturí y mide la distancia a cada estructura, con un error de alrededor de 1 mm. Un clic
-  en una fila de la tabla salta al punto más cercano, y el margen de resección (0–20 mm) dice qué se alcanza.
-- **En DICOM:** el contorno de la lesión va en rojo sólo en la serie de color.
+La lesión es una máscara NIfTI dibujada sobre el T1 del mismo estudio, con ITK-SNAP o 3D Slicer, que se sube en el
+campo "Lesión" y se lleva a la rejilla del T1 por coordenadas de mundo. Contra ella medimos cada mapa de tarea y de
+reposo sobre el umbral dentro del parénquima y cada haz reconstruido; del haz cuenta todo vóxel con al menos una
+fibra, que es el criterio conservador. Para cada estructura calculamos la distancia mínima de borde a borde con una
+transformada de distancia euclidiana en milímetros que respeta el tamaño del vóxel, además del volumen que cae
+dentro de la lesión y el par de puntos más cercanos. A menos de 5 mm el riesgo es alto, de 5 a 10 mm es intermedio y
+a más de 10 mm es bajo.
+
+Las superficies llegan al visor submuestreadas a 2 mm, y la cruz del visor hace de punta del bisturí: mide la
+distancia a cada estructura con un error de alrededor de 1 mm. Un clic en una fila de la tabla salta al punto más
+cercano, y el margen de resección, de 0 a 20 mm, muestra qué se alcanzaría. En las series DICOM, el contorno de la
+lesión va en rojo, sólo en la de color.
 
 ## Control de calidad
 
-Antes de procesar, `qc_bold.py` mide sobre el NIfTI crudo: tSNR, autocorrelación a 1 TR, correlación
-entre voxeles vecinos y fracción de potencia entre 0.01 y 0.1 Hz. Un **reposo** con autocorrelación o
-vecinos < 0.10 se bloquea: con él, un mapa de semilla dibujaría ruido con forma de cerebro. En una tarea
-ese filtro no decide, porque un GLM de bloques funciona aun con ruido blanco; ahí mandan la potencia del
-diseño (copiloto) y el control de calidad de AFNI (movimiento, censura, Dice EPI-T1).
-
----
+Antes de procesar, `qc_bold.py` mide sobre el NIfTI crudo el tSNR, la autocorrelación a un TR, la correlación entre
+vóxeles vecinos y la fracción de potencia entre 0.01 y 0.1 Hz. Un reposo con autocorrelación o correlación entre
+vecinos menor de 0.10 se bloquea, porque con él un mapa de semilla dibujaría ruido con forma de cerebro. En una
+tarea este filtro no decide, porque un GLM de bloques da resultado aun con ruido blanco. Ahí cuentan la potencia del
+diseño, que calcula el copiloto, y el control de calidad de AFNI: movimiento, censura y Dice entre EPI y T1.
 
 ## Caja de trigger
 
-<img src="docs/img/caja_pulso.webp" width="100%" alt="Animación: un pulso de luz llega por el cable coaxial, entra por el BNC, cruza el optoacoplador H11L1, llega a la Raspberry Pi Pico, enciende el LED del frente y sale por el cable USB">
+<img src="docs/img/caja_pulso.webp" width="100%" alt="Animación de un pulso de luz que entra por el cable coaxial y el BNC, cruza el optoacoplador H11L1, llega a la Raspberry Pi Pico, enciende el LED del frente y sale por el USB">
 
-<sub>Un TR, en bucle (2.5 s): el pulso TTL del resonador entra por el BNC, cruza el H11L1 (el resonador y la
-computadora nunca se tocan eléctricamente), la Pico lo lee, enciende el LED del frente y lo manda a la consola
-por USB como una tecla.</sub>
+<sub>Un TR en bucle (2.5 s). El pulso TTL del resonador entra por el BNC, cruza el H11L1, la Pico lo lee, enciende el
+LED y lo manda por USB como una tecla.</sub>
 
-<img src="docs/img/caja.jpg" width="100%" alt="Caja de trigger abierta en vista explotada: conector BNC, placa con el optoacoplador H11L1, Raspberry Pi Pico y cable USB">
+En el Philips, en la página din/angio, hay que poner "dispositivo ext. sincr." en Sí, "inicio en din." en 1 e
+"intervalo (din.)" en 1 (IFU Ingenia Ambition R12.1, p. 950). El pulso TTL del resonador (4 V, 5 µs) entra por un
+optoacoplador H11L1 a una Raspberry Pi Pico, que lo pasa a la consola como tecla USB o por puerto serie. El
+optoacoplador deja al resonador eléctricamente aislado de la computadora. La consola marca cada pulso que llega y su
+desviación en milisegundos. El esquema, la lista de piezas y el firmware están en
+[`caja_trigger/`](caja_trigger/LEEME.md), con un generador de pulsos para ensayar sin resonador.
 
-<sub>Modelo ilustrativo de la caja (vista explotada): BNC aislado a la izquierda, placa perforada con el H11L1,
-resistencias y diodo de protección, Raspberry Pi Pico a la derecha, LED y botón de prueba en el frente.</sub>
-
-En el Philips, página din/angio: «dispositivo ext. sincr.» = Sí, «inicio en din.» = 1,
-«intervalo (din.)» = 1 (IFU Ingenia Ambition R12.1, p. 950). El pulso TTL (4 V, 5 µs) entra por un
-optoacoplador H11L1 a una Raspberry Pi Pico, que lo entrega a la consola como tecla USB o por puerto serie.
-El optoacoplador separa eléctricamente el resonador de la computadora. La consola muestra cada pulso y su
-desviación en milisegundos. Esquema de conexiones, piezas y firmware en [`caja_trigger/`](caja_trigger/LEEME.md),
-con un generador de pulsos para ensayar sin resonador.
-
-## Lo que se entrega
-
-<img src="docs/img/app_reporte.png" width="100%" alt="Reporte web: visor NiiVue en tres planos y 3D, lateralidad del lenguaje, motor y tractos">
-
-<sub>Reporte del voluntario de ds000114: visor de tres planos y 3D, curva de lateralidad, tabla motora y tractos.</sub>
-
-- **Reporte** (`reporte/index.html`): visor NiiVue con 3 planos y 3D, capas, umbral en vivo, tractos y
-  lesión; bisturí virtual; lateralidad con su curva; motor; reposo; distancia pico → haz; control de
-  calidad; series exportadas; método y límites.
-- **Serie 9100, color:** Secondary Capture RGB (T1 en gris, mapas en escala caliente, tractos en color,
-  contorno de la lesión) para verla en cualquier PACS.
-- **Serie 9101, navegación:** MR monocromo de 12 bit con activación y tractos grabados a intensidad máxima,
-  para Brainlab o StealthStation.
-- Las dos con el `FrameOfReferenceUID` del T1.
-
----
-
-## Dependencias
-
-Rutas que usa `pipeline/suite.py`; cada una se cambia con su variable de entorno.
-
-| Variable | Por defecto | Para qué |
-|---|---|---|
-| `SUITE_AFNI` | `~/abin` | `afni_proc.py`, `3dREMLfit`, `3dTproject`, `3dAFNItoNIFTI` |
-| `SUITE_FSL` | `~/fsl` | `bet`, `fast`, `flirt`, `fnirt`, `applywarp` |
-| `SUITE_PYA` | `~/miniconda/envs/hippunfold24/bin/python` | Python con nilearn y AFNI en el PATH (tarea y preprocesamiento del reposo) |
-| `SUITE_PYD` | `~/venvs/dipy/bin/python` | DIPY, nibabel, scipy (parénquima, lateralidad, mapas de reposo, tractos, bisturí, reporte) |
-| `SUITE_PYH` | `~/venvs/hdlab/bin/python` | pydicom y Pillow (series DICOM) |
-| `SUITE_CACHE` | `~/casos/suite_cache` | Caché de lo caro (GLM, segmentación, registro, tractos) |
-| `SUITE_HILOS` | `16` | Hilos para AFNI, FSL y DIPY |
-| `SUITE_DEMO_BIDS` | `~/datos/ds000114` | Datos públicos del caso de demostración |
-
-Además: `dcm2niix` y `tcsh` en el PATH, y `storescu` de dcmtk si se envía al PACS. Para el PACS se agrega
-`"pacs": {"host": "…", "puerto": 104, "aet": "SUITEFMRI", "aec": "PACS"}` al `config.json`.
-
-<details>
-<summary><b>HTTPS dentro de una red privada</b> (para que la consola elija monitores desde otra computadora)</summary>
-
-El navegador sólo deja elegir monitores en un contexto seguro (`https://` o `localhost`). Con Tailscale:
-
-```bash
-tailscale serve --bg --https=8791 http://127.0.0.1:8790
-```
-
-y la consola queda en `https://<máquina>.<red>.ts.net:8791/app/`. Sin HTTPS, la consola se sirve en la propia
-laptop con `python app/servir.py` (`http://localhost:8765`).
-</details>
-
-## Estructura del repositorio
-
-| Carpeta | Qué hay |
-|---|---|
-| [`app/`](app/) | Interfaz web: consola (`index.html`), ventana del paciente, copiloto, página de análisis, `servir.py`, manual (`LEEME.txt`). |
-| [`pipeline/`](pipeline/) | Servidor de análisis, `suite.py` y sus etapas: `qc_bold`, `enmascarar`, `p2_lateralidad`, `p3_tractos`, `p4_dicom`, `p5_reporte`, `p6_bisturi`, `p7_reposo`. |
-| [`tareas/`](tareas/) | GLM de tareas con AFNI, figuras, visor y reporte de nilearn. |
-| [`caja_trigger/`](caja_trigger/) | Esquema, lista de piezas y firmware de la caja de sincronía. |
-| [`marca/`](marca/) | Logo (generado con `generar_marca.py`) y animaciones. |
-| [`demo/`](demo/) | Plantilla del reporte y guion de la demostración. |
-| [`docs/`](docs/) | Imágenes del README (`img/`) y cómo se hacen (`render/`): mallas desde datos públicos, escenas de Blender, figura de la señal. `docs/render/renderizar.sh` las regenera. |
-| [`pruebas/`](pruebas/) | Pruebas de interfaz con Playwright. |
-
-No se versionan datos: NIfTI, DICOM, tractos, casos, la configuración con la clave ni el material de entrega.
-
-## Formato de `caso.json`
-
-<details>
-<summary>Lo arma el servidor a partir de lo que sube la página de análisis</summary>
-
-```json
-{
-  "id": "…", "etiqueta": "VOL01", "blur": 4,
-  "t1": "entradas/t1",
-  "corridas": [
-    {"nombre": "Lenguaje · palabras", "dominio": "lenguaje|motor|visual|reposo", "paradigma": "verbos",
-     "bold": "entradas/bold0", "events": "entradas/bold0_events.tsv",
-     "sidecar": "opcional .json BIDS", "tr": 2.0, "nombres": {"Task": "Verbos"}},
-    {"nombre": "Reposo", "dominio": "reposo", "bold": "entradas/bold1", "tr": 2.0}
-  ],
-  "dwi": "entradas/dwi"  |  {"dwi": "…nii.gz", "bval": "…", "bvec": "…"}  |  null,
-  "lesion": "entradas/lesion"  |  "simulada",
-  "paciente": "ANON^VOL01", "descripcion": "texto", "limites": "texto"
-}
-```
-
-Las rutas son relativas al caso o absolutas; cada entrada puede ser una carpeta DICOM, un zip o un NIfTI.
-Una corrida de reposo no lleva `events`.
-</details>
-
-## API del servidor
-
-<details>
-<summary>Todo bajo <code>/api</code> pide la cabecera <code>X-Clave</code></summary>
-
-| Método y ruta | Qué hace |
-|---|---|
-| `GET /app/…` | La interfaz (`app/`); `/` redirige a la consola. |
-| `GET /nombre` | Nombre MagicDNS de la máquina (público; lo usa el hub para la liga HTTPS). |
-| `GET /api/salud` | Estado del servidor, demo disponible, PACS configurado, cola. |
-| `POST /api/demo` | Crea y encola el caso de demostración. |
-| `POST /api/casos` | Crea un caso con sus corridas (JSON) y devuelve el `id`. |
-| `PUT /api/casos/<id>/archivos/<rol>/<archivo>` | Sube un archivo; rol `t1`, `dwi`, `lesion` o `bold<n>`. |
-| `POST /api/casos/<id>/analizar` | Revisa que esté todo y encola el análisis. |
-| `GET /api/casos/<id>/estado` | `estado.json` con cada etapa. |
-| `GET /api/casos/<id>/dicom.zip` | Las series DICOM en zip. |
-| `POST /api/casos/<id>/pacs` | Envía las series al PACS configurado. |
-| `GET /casos/<id>/reporte/…` | El reporte del caso. |
-</details>
-
-## Salidas en disco
-
-<details>
-<summary>Qué deja cada caso</summary>
-
-```
-~/casos/suite/<id>/
-  caso.json  estado.json  suite.log  logs/<etapa>.log
-  entradas/  nifti/  bids/      lo que se subió y sus conversiones
-  anat.nii.gz                   T1 en el marco de AFNI (referencia de todo lo demás)
-  mapas/t_<cond>.nii.gz         mapas t de tarea y su versión recortada (_par)
-  mapas/reposo<n>/              r_motor, r_lenguaje (z) y reposo.json
-  lateralidad/lateralidad.json
-  tractos/ → caché              <haz>.tck, densidad_<haz>.nii.gz, metricas.json
-  bisturi/                      bisturi.json, lesion.nii.gz
-  dicom/9100_color/  dicom/9101_navegacion/
-  reporte/index.html + datos/
-```
-</details>
-
-## Límites conocidos
-
-- Falta la validación local: escanear sujetos en el Ambition X y el Ingenia con la caja de trigger y
-  comparar contra la referencia (FSL FEAT, IViewBOLD de Philips, mapeo cortical directo).
-- Difusión sin corrección de corrientes de Foucault ni de distorsión por susceptibilidad.
-- El LI de una sola tarea no sustituye el Wada ni el mapeo cortical directo. La ausencia de fibras no
-  prueba la ausencia del haz.
-- La vía corticobulbar (cara, boca) no se reconstruye.
-- Los mapas de reposo dependen de semillas fijas en MNI: una lesión que deforme mucho la anatomía puede
-  desplazarlas. Revisar dónde cayeron (`reposo.json` guarda su posición en el paciente).
-- Envío a PACS e importación en el navegador quirúrgico, sin probar en el hospital.
+<img src="docs/img/caja.jpg" width="100%" alt="Modelo de la caja de trigger abierta en vista explotada: BNC aislado, placa perforada con el H11L1, resistencias y diodo de protección, Raspberry Pi Pico, LED y botón de prueba">
 
 ## Referencias
 
+- Allen EA, Erhardt EB, Calhoun VD. Data visualization in the neurosciences: overcoming the curse of dimensionality. *Neuron* 2012.
+- Biswal B, et al. Functional connectivity in the motor cortex of resting human brain using echo-planar MRI. *Magn Reson Med* 1995.
+- Black DF, et al. ASFNR-recommended fMRI paradigm algorithms for presurgical language assessment. *AJNR* 2017.
 - Cox RW. AFNI: software for analysis and visualization of functional magnetic resonance neuroimages. *Comput Biomed Res* 1996.
-- Jenkinson M, et al. FSL. *NeuroImage* 2012.
 - Garyfallidis E, et al. DIPY, a library for the analysis of diffusion MRI data. *Front Neuroinform* 2014.
+- Jenkinson M, et al. FSL. *NeuroImage* 2012.
+- Jo HJ, et al. Mapping sources of correlation in resting state FMRI, with artifact detection and removal. *NeuroImage* 2010.
 - Tournier JD, et al. Robust determination of the fibre orientation distribution in diffusion MRI. *NeuroImage* 2007.
 - Wilke M, Lidzba K. LI-tool: a new toolbox to assess lateralization in functional MR-data. *J Neurosci Methods* 2007.
-- Black DF, et al. ASFNR-recommended fMRI paradigm algorithms for presurgical language assessment. *AJNR* 2017.
-- Biswal B, et al. Functional connectivity in the motor cortex of resting human brain using echo-planar MRI. *Magn Reson Med* 1995.
-- Jo HJ, et al. Mapping sources of correlation in resting state FMRI, with artifact detection and removal. *NeuroImage* 2010.
-- Rorden C, et al. NiiVue: visor web de neuroimagen (github.com/niivue/niivue).
+- NiiVue, visor web de neuroimagen: github.com/niivue/niivue
 
----
-
-<p align="center"><img src="marca/marca_oscuro.svg" width="44" alt="Logo de Elocuente"></p>
-<p align="center"><b>Elocuente</b> by RadCortex<br><sub>Repositorio privado · licencia por definir</sub></p>
+<p align="center"><img src="marca/marca_oscuro.svg" width="40" alt="Logo de Elocuente"><br><sub>Elocuente, de RadCortex. Repositorio privado; la licencia está por definir.</sub></p>

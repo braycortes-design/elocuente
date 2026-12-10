@@ -2,7 +2,8 @@
 # Regenera las imágenes del README: mallas desde datos públicos y renders de Blender (Cycles, GPU si hay CUDA).
 #   docs/render/renderizar.sh TRABAJO   (TRABAJO: carpeta temporal para mallas y PNG)
 # Las imágenes finales se escriben en docs/img/ (JPG 4K), giro.webp y caja_pulso.webp (animaciones).
-# AFNI: carpeta afni/ del caso de demostración ds000114 (la deja pipeline/suite_demo.sh), para la figura de la señal.
+# AFNI: carpeta afni/ del caso de demostración ds000114 (la deja pipeline/suite_demo.sh), para las figuras del BOLD.
+# CASO: el mismo caso procesado por la suite, para la figura de las etapas.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"; RAIZ="$(dirname "$(dirname "$AQUI")")"; T="${1:?carpeta de trabajo}"
 PY="${PY:-$HOME/miniconda/envs/hippunfold24/bin/python}"; BL="${BLENDER:-blender}"
@@ -10,8 +11,13 @@ D="$RAIZ/demo/reporte/datos"                       # OpenNeuro ds000114 sub-07 (
 R="${REPOSO:-$HOME/casos/suite/prueba_reposo}"     # OpenNeuro ds000030 sub-10159 (CC0): reposo, procesado con la suite
 ANAT_R="${ANAT_REPOSO:?T1 sin cráneo del caso de reposo (t1_brain.nii.gz de la caché)}"
 AFNI="${AFNI_DEMO:-$HOME/casos/demo_ds000114/sub-07_ses-test/afni}"
+CASO="${CASO_DEMO:-$HOME/casos/suite/demo_bisturi}"   # caso de demostración ya procesado (con lesión simulada)
+PYH="${PYH:-$HOME/venvs/hdlab/bin/python}"            # matplotlib, nibabel, scipy y pydicom
 mkdir -p "$T/render" "$RAIZ/docs/img"
 "$PY" "$AQUI/bold.py" pasos "$AFNI" "$D" "$RAIZ/docs/img/bold_pasos.png"
+python3 "$AQUI/conexion.py" "$RAIZ/docs/img/conexion.svg" "$RAIZ/docs/img/conexion_en.svg"
+"$PYH" "$AQUI/etapas.py" "$CASO" "$AFNI" "$RAIZ/docs/img/etapas.png" es
+"$PYH" "$AQUI/etapas.py" "$CASO" "$AFNI" "$RAIZ/docs/img/etapas_en.png" en
 rm -rf "$T/bold" && "$PY" "$AQUI/bold.py" senal "$AFNI" "$T/bold"
 ffmpeg -loglevel error -y -framerate 15 -i "$T/bold/b_%04d.png" -vf "scale=1100:-1:flags=lanczos" \
   -c:v libwebp_anim -lossless 0 -q:v 75 -loop 0 -an "$RAIZ/docs/img/bold_senal.webp"
