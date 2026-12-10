@@ -25,16 +25,17 @@ with the suite itself. None of them is a patient.
 
 1. [What it does not do yet](#what-it-does-not-do-yet)
 2. [How it is used](#how-it-is-used)
-3. [Installation](#installation)
-4. [What each stage does](#what-each-stage-does)
-5. [Task fMRI](#task-fmri)
-6. [Resting state](#resting-state)
-7. [Language lateralization](#language-lateralization)
-8. [Tractography](#tractography)
-9. [Virtual scalpel](#virtual-scalpel)
-10. [Quality control](#quality-control)
-11. [Trigger box](#trigger-box)
-12. [References](#references)
+3. [System requirements](#system-requirements)
+4. [Installation](#installation)
+5. [What each stage does](#what-each-stage-does)
+6. [Task fMRI](#task-fmri)
+7. [Resting state](#resting-state)
+8. [Language lateralization](#language-lateralization)
+9. [Tractography](#tractography)
+10. [Virtual scalpel](#virtual-scalpel)
+11. [Quality control](#quality-control)
+12. [Trigger box](#trigger-box)
+13. [References](#references)
 
 Environment variables, the API, the `caso.json` format and the output files are documented, in Spanish, in
 [docs/REFERENCIA.md](docs/REFERENCIA.md).
@@ -80,10 +81,41 @@ tracts burned in at maximum intensity, for Brainlab or StealthStation. Both shar
 
 <img src="docs/img/app_reporte.png" width="100%" alt="Web report of the ds000114 volunteer with the three-plane and 3D viewer, the lateralization curve, the motor table and the tracts">
 
+## System requirements
+
+We measured these with the full demonstration case (two tasks, T1 and diffusion from ds000114), first with an empty
+cache and then with a full one, on a 20-core ARM64 Linux server with `SUITE_HILOS=16`.
+
+| | Minimum | Measured |
+|---|---|---|
+| System | 64-bit Linux (Ubuntu 22.04 or 24.04), ARM64 or x86-64 | Ubuntu, ARM64, Python 3.12 |
+| Processor | 4 cores | the analysis used 1.7 cores on average; FNIRT and tractography are the peaks |
+| Memory | 8 GB | 4.1 GB in the largest process |
+| Disk for the software | 13 GB | FSL 11 GB, AFNI 284 MB and the three Python environments 1.1 GB |
+| Disk per study | 2 GB | 200 MB in the case folder and 1.6 GB in the cache |
+| GPU | not needed | |
+
+Stage times for the same case:
+
+| Stage | Empty cache | Full cache |
+|---|--:|--:|
+| Conversion and quality control | 1 s | 2 s |
+| fMRI, verb generation (173 volumes) | 14 min 38 s | 0 s |
+| fMRI, motor (184 volumes) | 14 min 20 s | 1 s |
+| Parenchyma | 1 min 17 s | 10 s |
+| Lateralization (MNI registration) | 2 min 49 s | 8 s |
+| Tracts | 3 min 9 s | 0 s |
+| Scalpel, DICOM and report | 15 s | 16 s |
+| Total | 36 min 28 s | 38 s |
+
+The demonstration case comes in as NIfTI, so conversion does not include the `dcm2niix` step. A 152-volume
+resting-state run (ds000030) took 17 min to preprocess. The console only needs Chrome or Edge and a video output for
+the bore monitor. The minimums come from these measurements; we have not yet tried them on a 4-core, 8 GB
+machine.
+
 ## Installation
 
-You need a Linux server (we have run it on Ubuntu 22.04 and 24.04, ARM64 and x86-64), no GPU, and a laptop with
-Chrome or Edge for the console. One computer can do both.
+One computer can act as both server and console.
 
 First install [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) and
 [FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/install/) with their official installers, then:

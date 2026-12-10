@@ -25,16 +25,17 @@ procesados con la misma suite. Ninguna es de un paciente.
 
 1. [Lo que todavía no hace](#lo-que-todavía-no-hace)
 2. [Cómo se usa](#cómo-se-usa)
-3. [Instalación](#instalación)
-4. [Qué hace cada etapa](#qué-hace-cada-etapa)
-5. [fMRI de tareas](#fmri-de-tareas)
-6. [Reposo](#reposo)
-7. [Lateralidad del lenguaje](#lateralidad-del-lenguaje)
-8. [Tractografía](#tractografía)
-9. [Bisturí virtual](#bisturí-virtual)
-10. [Control de calidad](#control-de-calidad)
-11. [Caja de trigger](#caja-de-trigger)
-12. [Referencias](#referencias)
+3. [Requisitos del sistema](#requisitos-del-sistema)
+4. [Instalación](#instalación)
+5. [Qué hace cada etapa](#qué-hace-cada-etapa)
+6. [fMRI de tareas](#fmri-de-tareas)
+7. [Reposo](#reposo)
+8. [Lateralidad del lenguaje](#lateralidad-del-lenguaje)
+9. [Tractografía](#tractografía)
+10. [Bisturí virtual](#bisturí-virtual)
+11. [Control de calidad](#control-de-calidad)
+12. [Caja de trigger](#caja-de-trigger)
+13. [Referencias](#referencias)
 
 Las variables de entorno, la API, el formato de `caso.json` y los archivos de salida están en
 [docs/REFERENCIA.md](docs/REFERENCIA.md).
@@ -81,10 +82,41 @@ activación y los tractos grabados a intensidad máxima, para Brainlab o Stealth
 
 <img src="docs/img/app_reporte.png" width="100%" alt="Reporte web del voluntario de ds000114 con el visor en tres planos y 3D, la curva de lateralidad, la tabla motora y los tractos">
 
+## Requisitos del sistema
+
+Lo medimos con el caso de demostración completo (dos tareas, T1 y difusión de ds000114), primero con la caché
+vacía y luego con la caché llena, en un servidor Linux ARM64 de 20 núcleos con `SUITE_HILOS=16`.
+
+| | Mínimo | Lo medido |
+|---|---|---|
+| Sistema | Linux de 64 bits (Ubuntu 22.04 o 24.04), ARM64 o x86-64 | Ubuntu, ARM64, Python 3.12 |
+| Procesador | 4 núcleos | el análisis usó en promedio 1.7 núcleos; los picos son de FNIRT y de la tractografía |
+| Memoria | 8 GB | 4.1 GB en el proceso más grande |
+| Disco para el software | 13 GB | FSL 11 GB, AFNI 284 MB y los tres entornos de Python 1.1 GB |
+| Disco por estudio | 2 GB | 200 MB en la carpeta del caso y 1.6 GB en la caché |
+| GPU | no hace falta | |
+
+Tiempos por etapa del mismo caso:
+
+| Etapa | Sin caché | Con caché |
+|---|--:|--:|
+| Conversión y control de calidad | 1 s | 2 s |
+| fMRI, generación de verbos (173 volúmenes) | 14 min 38 s | 0 s |
+| fMRI, motor (184 volúmenes) | 14 min 20 s | 1 s |
+| Parénquima | 1 min 17 s | 10 s |
+| Lateralidad (registro al MNI) | 2 min 49 s | 8 s |
+| Tractos | 3 min 9 s | 0 s |
+| Bisturí, DICOM y reporte | 15 s | 16 s |
+| Total | 36 min 28 s | 38 s |
+
+El caso de demostración entra como NIfTI, así que la conversión no cuenta el paso por `dcm2niix`. Una corrida de
+reposo de 152 volúmenes (ds000030) tardó 17 min en preprocesarse. La consola sólo necesita Chrome o Edge y una
+salida de video para el monitor del bore. Los mínimos salen de estas mediciones; todavía no los probamos en una
+máquina de 4 núcleos y 8 GB.
+
 ## Instalación
 
-Se necesita un servidor Linux (lo hemos corrido en Ubuntu 22.04 y 24.04, en ARM64 y x86-64), sin GPU, y una laptop
-con Chrome o Edge para la consola. Una misma computadora puede hacer las dos cosas.
+Una misma computadora puede hacer de servidor y de consola.
 
 Primero se instalan [AFNI](https://afni.nimh.nih.gov/pub/dist/doc/htmldoc/background_install/main_toc.html) y
 [FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/install/) con sus instaladores oficiales, y luego:
