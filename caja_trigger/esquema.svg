@@ -22,7 +22,7 @@
   <!-- vivo: BNC → R1 → pin1 -->
   <line x1="97" y1="230" x2="160" y2="230" stroke="#1f2320" stroke-width="2"/>
   <rect x="160" y="218" width="70" height="24" fill="#fff" stroke="#1f2320" stroke-width="2"/>
-  <text x="195" y="235" text-anchor="middle" font-size="13">R1 1 kΩ</text>
+  <text x="195" y="235" text-anchor="middle" font-size="13">R1 470 Ω</text>
   <line x1="230" y1="230" x2="400" y2="230" stroke="#1f2320" stroke-width="2"/>
   <text x="250" y="222" fill="#6b6e68" font-size="12">vivo (señal)</text>
 

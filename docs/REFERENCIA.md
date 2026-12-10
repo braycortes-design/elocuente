@@ -44,6 +44,7 @@ La consola queda en `https://<máquina>.<red>.ts.net:8791/app/`. Sin HTTPS, se s
 | [`pipeline/`](../pipeline/) | Servidor de análisis, `suite.py` y sus etapas: `qc_bold`, `enmascarar`, `p2_lateralidad`, `p3_tractos`, `p4_dicom`, `p5_reporte`, `p6_bisturi`, `p7_reposo`. |
 | [`tareas/`](../tareas/) | GLM de tareas con AFNI, figuras, visor y reporte de nilearn. |
 | [`caja_trigger/`](../caja_trigger/) | Esquema, lista de piezas y firmware de la caja de sincronía. |
+| [`validacion/`](../validacion/) | Comparación con FSL: `feat_vs_afni.py` (tareas contra FEAT) y `melodic_vs_semillas.py` (reposo contra MELODIC). |
 | [`marca/`](../marca/) | Logo (`generar_marca.py`) y animaciones. |
 | [`demo/`](../demo/) | Plantilla del reporte y guion de la demostración. |
 | [`docs/`](.) | Imágenes del README (`img/`) y los scripts que las generan (`render/`). `render/renderizar.sh` las rehace todas. |
@@ -66,6 +67,7 @@ El servidor lo arma con lo que sube la página de análisis.
     {"nombre": "Reposo", "dominio": "reposo", "bold": "entradas/bold1", "tr": 2.0}
   ],
   "dwi": "entradas/dwi"  |  {"dwi": "…nii.gz", "bval": "…", "bvec": "…"}  |  null,
+  "b0_inverso": "entradas/b0_pa",          opcional: b0 con la fase invertida, para topup
   "lesion": "entradas/lesion"  |  "simulada",
   "paciente": "ANON^VOL01", "descripcion": "texto", "limites": "texto"
 }
@@ -102,7 +104,7 @@ Todo lo que está bajo `/api` pide la cabecera `X-Clave`.
   mapas/t_<cond>.nii.gz         mapas t de tarea y su versión recortada (_par)
   mapas/reposo<n>/              r_motor, r_lenguaje (z) y reposo.json
   lateralidad/lateralidad.json
-  tractos/                      <haz>.tck, densidad_<haz>.nii.gz, metricas.json (enlace a la caché)
+  tractos/                      <haz>.tck, densidad_<haz>.nii.gz, eddy.nii.gz y sus reportes, metricas.json (enlace a la caché)
   bisturi/                      bisturi.json, lesion.nii.gz
   dicom/9100_color/  dicom/9101_navegacion/
   reporte/index.html + datos/

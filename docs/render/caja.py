@@ -132,7 +132,7 @@ def resistencia(nombre, loc_mm, bandas):
     for k, c in enumerate(bandas):
         cilindro("banda", 1.26, 0.6, (loc_mm[0] - 1.8 + k * 1.2, loc_mm[1], loc_mm[2]), mat(f"b{nombre}{k}", c, 0, 0.5), rx)
     for s in (-1, 1): cilindro("alambre", 0.25, 3.0, (loc_mm[0] + s * 4.6, loc_mm[1], loc_mm[2]), NIQUEL, rx, v=12)
-resistencia("R1", (-36, 9, PZ + 2.2), ["#5a3a1a", "#111111", "#c43a2a", "#c9a24b"])    # 1 kΩ
+resistencia("R1", (-36, 9, PZ + 2.2), ["#d9c43a", "#7a3fbf", "#5a3a1a", "#c9a24b"])   # 470 Ω
 resistencia("R2", (-10, 10, PZ + 2.2), ["#d9c43a", "#7a3fbf", "#c43a2a", "#c9a24b"])   # 4.7 kΩ
 d1 = cilindro("D1", 0.9, 3.8, (-36, -9, PZ + 2.0), mat("vidrio_d", "#d8642a", 0, 0.05, coat=1.0), rx, bisel_mm=0.4)
 cilindro("catodo", 0.95, 0.6, (-34.6, -9, PZ + 2.0), NEGRO, rx)

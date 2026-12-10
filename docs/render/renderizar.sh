@@ -38,9 +38,8 @@ for t in portada tractos superficie somatotopia bisturi reposo caja; do
   ffmpeg -loglevel error -y -i "$T/render/$t.png" -q:v 2 "$RAIZ/docs/img/$t.jpg"
 done
 rm -rf "$T/render/giro"
-"$BL" -b --factory-startup --python-exit-code 1 -P "$AQUI/escena.py" -- "$T/mallas" "$T/render" giro120 1280 720 48
-ffmpeg -loglevel error -y -framerate 30 -i "$T/render/giro/c_%04d.png" -vf "scale=960:-1:flags=lanczos" \
-  -c:v libwebp_anim -lossless 0 -q:v 62 -compression_level 6 -loop 0 -an "$RAIZ/docs/img/giro.webp"
+"$BL" -b --factory-startup --python-exit-code 1 -P "$AQUI/escena.py" -- "$T/mallas" "$T/render" giro288 1280 720 48
+"$PYH" "$AQUI/giro_webp.py" "$T/render/giro" "$RAIZ/docs/img/giro.webp"
 rm -rf "$T/render/pulso" && mkdir -p "$T/render/pulso"
 "$BL" -b --factory-startup --python-exit-code 1 -P "$AQUI/caja.py" -- "$T/render/pulso" 1280 720 64 video
 ffmpeg -loglevel error -y -framerate 30 -i "$T/render/pulso/f_%04d.png" -vf "scale=1100:-1:flags=lanczos" \

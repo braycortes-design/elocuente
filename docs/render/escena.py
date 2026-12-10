@@ -283,7 +283,9 @@ if TOMA.startswith("giro"):   # vuelta completa de la portada para la animación
     eje.rotation_euler = (0, 0, math.radians(360 * cuadros / (cuadros + 1))); eje.keyframe_insert("rotation_euler", index=2, frame=cuadros)
     for fc in (eje.animation_data.action.layers[0].strips[0].channelbags[0].fcurves if hasattr(eje.animation_data.action, "layers") else eje.animation_data.action.fcurves):
         for k in fc.keyframe_points: k.interpolation = "LINEAR"
+    sc.render.film_transparent = True          # fondo transparente; el vidrio conserva el tono del mundo
     sc.render.filepath = f"{OUT}/giro/c_"; sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
     bpy.ops.render.render(animation=True); print("@@JSON@@", json.dumps({"ok": True, "cuadros": cuadros})); raise SystemExit
 
 bpy.context.view_layer.update()

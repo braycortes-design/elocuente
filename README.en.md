@@ -11,7 +11,7 @@ on a server inside the hospital network, where the data stays, and returns a web
 It does the work of commercial planning software with AFNI, FSL and DIPY, and the report for each map records the
 threshold, atlas and model used. The interface and the code are in Spanish.
 
-<p align="center"><img src="docs/img/giro.webp" width="100%" alt="Brain of a public volunteer rendered as dark glass, with the corticospinal tract, the arcuate fasciculus and the language map, rotating"></p>
+<p align="center"><img src="docs/img/giro.webp" width="680" alt="Brain of a public volunteer rendered as dark glass, with the corticospinal tract, the arcuate fasciculus and the language map, rotating"></p>
 
 > [!WARNING]
 > It is not validated for clinical use yet. Every DICOM image it writes carries the caption
@@ -33,8 +33,9 @@ with the suite itself.
 9. [Tractography](#tractography)
 10. [Virtual scalpel](#virtual-scalpel)
 11. [Quality control](#quality-control)
-12. [Trigger box](#trigger-box)
-13. [References](#references)
+12. [Comparison with FSL](#comparison-with-fsl)
+13. [Trigger box](#trigger-box)
+14. [References](#references)
 
 Environment variables, the API, the `caso.json` format and the output files are documented, in Spanish, in
 [docs/REFERENCIA.md](docs/REFERENCIA.md).
@@ -42,11 +43,15 @@ Environment variables, the API, the `caso.json` format and the output files are 
 ## What it does not do yet
 
 It still has to be validated at the hospital: scan subjects on the Ambition X and the Ingenia with the trigger box
-and compare the maps with FSL FEAT and Philips IViewBOLD and, where possible, with direct cortical stimulation. Sending to PACS and importing into surgical navigation have not been tested either.
+and compare the maps with Philips IViewBOLD and, where possible, with direct cortical stimulation. Against FSL it has
+already been compared on the public volunteers ([Comparison with FSL](#comparison-with-fsl)). Sending to PACS and
+importing into surgical navigation have not been tested either.
 
-Diffusion has no eddy-current or susceptibility distortion correction, and the corticobulbar pathway (face and
-mouth) is not reconstructed. Resting-state maps use fixed MNI seeds, so a lesion that distorts the anatomy a lot can
-move them; `reposo.json` records where each seed landed so it can be checked. The LI from a single task does not
+Susceptibility distortion in the diffusion data is corrected only when the protocol includes a b0 with reversed
+phase encoding, and the demo case has none. The corticobulbar pathway (face and mouth) is not reconstructed.
+Resting-state maps use fixed MNI seeds, so a lesion that distorts the anatomy a lot can move them; `reposo.json`
+records where each seed landed so it can be checked, and in the test volunteer the inferior frontal seeds ended up 7
+and 8 mm from the language network that ICA found. The LI from a single task does not
 replace the Wada test or direct cortical stimulation, and finding no fibers does not prove the bundle is absent.
 
 ## How it is used
@@ -81,35 +86,38 @@ tracts burned in at maximum intensity, for Brainlab or StealthStation. Both shar
 
 ## System requirements
 
-We measured these with the full demonstration case (two tasks, T1 and diffusion from ds000114), first with an empty
-cache and then with a full one, on a 20-core ARM64 Linux server with `SUITE_HILOS=16`.
+We measured these with the full demonstration case (two tasks, T1 and diffusion from ds000114) in two setups. The
+measurement machine is an ARM64 Linux server with 20 cores (10 Cortex-X925 at 3.9 GHz and 10 Cortex-A725 at 2.8 GHz),
+128 GB of RAM, an NVMe disk and an NVIDIA GPU that only `eddy` uses; there we ran with `SUITE_HILOS=16`. For the
+minimum we pinned the analysis to 4 of the slow cores with `taskset`, with `SUITE_HILOS=4` and the GPU turned off.
 
 | | Minimum | Measured |
 |---|---|---|
 | System | 64-bit Linux (Ubuntu 22.04 or 24.04), ARM64 or x86-64 | Ubuntu, ARM64, Python 3.12 |
-| Processor | 4 cores | the analysis used 1.7 cores on average; FNIRT and tractography are the peaks |
-| Memory | 8 GB | 4.1 GB in the largest process |
+| Processor | 4 cores | with 4 cores the full case takes 2 h 26 min |
+| Memory | 8 GB | 4.1 GB in the largest process, the same with 4 or 16 threads |
 | Disk for the software | 13 GB | FSL 11 GB, AFNI 284 MB and the three Python environments 1.1 GB |
 | Disk per study | 2 GB | 200 MB in the case folder and 1.6 GB in the cache |
-| GPU | not needed | |
+| GPU | optional | with an NVIDIA GPU, the tracts stage drops from 1 h 36 min to 9 min |
 
 Stage times for the same case:
 
-| Stage | Empty cache | Full cache |
-|---|--:|--:|
-| Conversion and quality control | 1 s | 2 s |
-| fMRI, verb generation (173 volumes) | 14 min 38 s | 0 s |
-| fMRI, motor (184 volumes) | 14 min 20 s | 1 s |
-| Parenchyma | 1 min 17 s | 10 s |
-| Lateralization (MNI registration) | 2 min 49 s | 8 s |
-| Tracts | 3 min 9 s | 0 s |
-| Scalpel, DICOM and report | 15 s | 16 s |
-| Total | 36 min 28 s | 38 s |
+| Stage | 20 cores and GPU | 4 cores, no GPU | Full cache |
+|---|--:|--:|--:|
+| Conversion and quality control | 1 s | 1 s | 2 s |
+| fMRI, verb generation (173 volumes) | 14 min 38 s | 19 min 52 s | 0 s |
+| fMRI, motor (184 volumes) | 14 min 20 s | 22 min 31 s | 1 s |
+| Parenchyma | 1 min 17 s | 2 min 11 s | 10 s |
+| Lateralization (MNI registration) | 2 min 49 s | 4 min 40 s | 8 s |
+| Tracts, with `eddy` | 8 min 59 s | 1 h 35 min 52 s | 0 s |
+| Scalpel, DICOM and report | 15 s | 24 s | 16 s |
+| Total | 42 min 19 s | 2 h 25 min 31 s | 38 s |
 
-The demonstration case comes in as NIfTI, so conversion does not include the `dcm2niix` step. A 152-volume
-resting-state run (ds000030) took 17 min to preprocess. The console only needs Chrome or Edge and a video output for
-the bore monitor. The minimums come from these measurements; we have not yet tried them on a 4-core, 8 GB
-machine.
+On the minimum machine two thirds of the time goes to the tracts stage, almost all of it `eddy` on the CPU. Without a GPU it is worth sending the case
+as soon as the scan ends: the two tasks are ready in about 45 minutes and the tracts arrive later. The demonstration
+case comes in as NIfTI, so conversion does not include the `dcm2niix` step. A 152-volume resting-state run
+(ds000030) took 17 min to preprocess with 16 threads. The console only needs Chrome or Edge and a video output for the
+bore monitor.
 
 ## Installation
 
@@ -169,7 +177,7 @@ lateralization, and no diffusion means no tracts.
 | 3′ | Resting state | `p7_reposo.py` | Its own preprocessing, and motor and language maps by seed connectivity. |
 | 4 | Parenchyma | FSL `bet` and `fast` | Gray and white matter mask; every map is clipped to it. |
 | 5 | Lateralization | FLIRT, FNIRT and `p2_lateralidad.py` | Language LI in Harvard-Oxford ROIs brought into the patient. |
-| 6 | Tracts | DIPY and `p3_tractos.py` | CST and arcuate fasciculus on both sides, with probabilistic CSD. |
+| 6 | Tracts | FSL `eddy`, DIPY and `p3_tractos.py` | Corrects eddy currents and motion; CST and arcuate on both sides with probabilistic CSD. |
 | 7 | Virtual scalpel | `p6_bisturi.py` | Distance from the lesion to every activation, network and bundle. |
 | 8 | DICOM | `p4_dicom.py` | Color series for PACS and 12-bit series for neuronavigation. |
 | 9 | Report | `p5_reporte.py` | Viewer, scalpel, lateralization, resting state, tracts, quality and methods. |
@@ -262,7 +270,10 @@ bilateral. The report plots LI against threshold to show whether dominance holds
 
 <sub>CST and arcuate on both sides in the ds000114 volunteer, colored by direction.</sub>
 
-`median_otsu` gives the mask and we fit the tensor; FA is used for registration and as the stopping criterion. FA is
+First, FSL `eddy` corrects eddy currents and motion between volumes, replaces slices with signal dropout (`--repol`)
+and rotates the bvecs. With an NVIDIA GPU it runs `eddy_cuda`, which took 7 minutes on the demo case; without one it
+runs `eddy_cpu`. If the study includes a b0 with reversed phase encoding (`"b0_inverso"` in `caso.json`), `topup`
+estimates the susceptibility field and `eddy` applies it. `median_otsu` gives the mask and we fit the tensor; FA is used for registration and as the stopping criterion. FA is
 registered to FMRIB58 with FNIRT, and with the inverse the JHU tract atlas lands in diffusion space. The model is CSD
 (Tournier 2007) with automatic response; with multi-shell data the shell is chosen with `--shell`. Tracking is
 probabilistic, seeded inside each atlas tract where probability exceeds 25 %. Only fibers that stay in their
@@ -297,6 +308,40 @@ between neighboring voxels and the fraction of power between 0.01 and 0.1 Hz. A 
 autocorrelation or neighbor correlation under 0.10 is blocked, because a seed map from it would draw brain-shaped
 noise. For a task this filter does not decide, since a block GLM produces a result even on white noise. There, what
 counts is design power, which the copilot computes, and AFNI's quality control: motion, censoring and EPI-T1 Dice.
+
+## Comparison with FSL
+
+<img src="docs/img/validacion_en.png" width="100%" alt="Six axial slices showing agreement between Elocuente and FSL: verbs, fingers, foot and lips against FEAT, and the resting motor and language networks against MELODIC, with the seeds marked">
+
+<sub>Amber where both agree, teal what only Elocuente found and white what only FSL found. Panels 1 to 4: ds000114
+against FEAT, at p < 0.001 with a 160 mm³ minimum cluster. Panels 5 and 6: ds000030, the seed network at z > 3.29
+against the MELODIC component at z > 3.</sub>
+
+We ran FSL FEAT on the two tasks of the ds000114 volunteer with preprocessing as close as possible to the suite's:
+the same initial volume dropped, slice timing correction, MCFLIRT, 4 mm smoothing, the 6 motion parameters as
+regressors and BBR registration to the T1. The two packages still differ in the HRF, the temporal filter and the
+noise model, so we did not expect identical maps. Both were thresholded at two-sided p < 0.001 and compared on the
+same 2 mm grid.
+
+| Map | Dice | Spatial r | Peak distance | Volume Elocuente / FEAT |
+|---|--:|--:|--:|--:|
+| Verbs | 0.67 | 0.78 | 4.5 mm | 224 / 194 mL |
+| Fingers | 0.47 | 0.80 | 5.7 mm | 35 / 13 mL |
+| Foot | 0.50 | 0.71 | 2.8 mm | 17 / 10 mL |
+| Lips | 0.52 | 0.76 | 6.3 mm | 22 / 14 mL |
+
+Peaks are 6.3 mm apart or less, about three voxels, and both programs find left-lateralized language (bootstrap LI
+of 0.58 with Elocuente and 0.63 with FEAT). FEAT is more conservative on the motor tasks: its maps are a third to two
+thirds the size of ours, and 67 to 86 % of what FEAT marks Elocuente marks too. The difference is at cluster edges,
+which is what moves the distance to a lesion, so the report records the threshold used for every map.
+
+For resting state we used MELODIC, which splits the signal into independent components without seeds. The ds000030
+BOLD was preprocessed with FSL alone (MCFLIRT, BET, 4 mm and a 100 s high-pass), MELODIC chose 41 components, and for
+each network we took the most similar one. The motor network agrees well: r = 0.72, Dice 0.71, and both hand seeds
+fall inside the component. Language agrees less (r = 0.54, Dice 0.41); the closest component leans toward the
+temporal lobes and leaves the frontal seeds out. That is why the resting-state LI is reported only as a guide.
+
+Both comparisons can be rerun with `validacion/feat_vs_afni.py` and `validacion/melodic_vs_semillas.py`.
 
 ## Trigger box
 

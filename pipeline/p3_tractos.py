@@ -2,6 +2,9 @@
 """Paso 3 de la suite: tractografía dirigida por atlas (CST y fascículo arqueado, ambos lados).
 
 Cadena (todo abierto, corre en Linux ARM64 o x86-64):
+  0. FSL eddy: corrientes de Foucault, movimiento entre volúmenes y reemplazo de cortes con caída de
+     señal (--repol); los bvecs salen rotados. Si hay un b0 con la fase invertida (--b0_inverso), topup
+     estima el campo de susceptibilidad y eddy lo aplica.
   1. Máscara (median_otsu) y tensor: FA para registrar y para el criterio de parada.
   2. FA -> FMRIB58 (FSL flirt + fnirt) e inversa: el atlas JHU de tractos cae en el espacio de difusión.
   3. CSD (Tournier 2007) con respuesta automática y tractografía probabilística sembrada dentro de cada
@@ -14,6 +17,7 @@ Salida: .tck por tracto (mm del T1), mapa de densidad NIfTI por tracto en la rej
 
 Uso: python p3_tractos.py --dwi dwi.nii.gz --bval dwi.bval --bvec dwi.bvec --t1 t1.nii.gz --salida DIR
      [--shell 2000] (capa para la CSD en datos multicapa) [--hilos 16]
+     [--b0_inverso b0_PA.nii.gz] [--pe j] [--readout 0.05] [--sin_eddy]
 """
 import argparse
 import json
@@ -55,6 +59,59 @@ def sh(cmd):
     subprocess.run(cmd, shell=True, check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
+PE = {"i": "1 0 0", "i-": "-1 0 0", "j": "0 1 0", "j-": "0 -1 0", "k": "0 0 1", "k-": "0 0 -1"}
+
+
+def corregir_eddy(a, S):
+    """Corre topup (si hay b0 invertido) y eddy. Devuelve (dwi, bvec, métricas)."""
+    side = os.path.splitext(os.path.splitext(a.dwi)[0])[0] + ".json"
+    meta = json.load(open(side)) if os.path.exists(side) else {}
+    pe = a.pe or meta.get("PhaseEncodingDirection") or "j"
+    ro = a.readout or meta.get("TotalReadoutTime") or 0.05
+    supuesto = not (a.pe or meta.get("PhaseEncodingDirection"))
+    out = S("eddy")
+    m = {"fase": pe, "readout_s": ro, "fase_supuesta": supuesto, "topup": bool(a.b0_inverso)}
+    if not os.path.exists(out + ".nii.gz"):
+        bvals = np.loadtxt(a.bval).ravel()
+        i0 = int(np.flatnonzero(bvals < 50)[0])
+        sh(f"fslroi {a.dwi} {S('b0_ap')} {i0} 1")
+        lineas = [f"{PE[pe]} {ro}"]
+        top = ""
+        if a.b0_inverso:
+            inv = pe[:-1] if pe.endswith("-") else pe + "-"
+            sh(f"fslroi {a.b0_inverso} {S('b0_pa')} 0 1 && fslmerge -t {S('b0_par')} {S('b0_ap')} {S('b0_pa')}")
+            lineas.append(f"{PE[inv]} {ro}")
+            open(S("acqp.txt"), "w").write("\n".join(lineas) + "\n")
+            dims = nib.load(S("b0_ap.nii.gz")).shape[:3]
+            cnf = "b02b0.cnf" if all(d % 2 == 0 for d in dims) else "b02b0_1.cnf"
+            sh(f"topup --imain={S('b0_par')} --datain={S('acqp.txt')} --config={cnf} --out={S('topup')} --iout={S('b0_corr')}")
+            sh(f"fslmaths {S('b0_corr')} -Tmean {S('b0_ref')}")
+            top = f"--topup={S('topup')}"
+        else:
+            open(S("acqp.txt"), "w").write(lineas[0] + "\n")
+            sh(f"cp {S('b0_ap.nii.gz')} {S('b0_ref.nii.gz')}")
+        sh(f"bet {S('b0_ref')} {S('b0_bet')} -m -f 0.2")
+        open(S("index.txt"), "w").write(" ".join(["1"] * len(bvals)) + "\n")
+        args = (f"--imain={a.dwi} --mask={S('b0_bet_mask')} --acqp={S('acqp.txt')} --index={S('index.txt')} "
+                f"--bvecs={a.bvec} --bvals={a.bval} {top} --out={out} --repol --data_is_shelled")
+        motor = "cpu"
+        if os.path.exists(f"{FSL}/bin/eddy_cuda") and subprocess.run("nvidia-smi", shell=True, capture_output=True).returncode == 0:
+            try:   # con GPU NVIDIA tarda minutos; en CPU, cerca de una hora con 16 hilos
+                sh(f"eddy_cuda {args}"); motor = "cuda"
+            except subprocess.CalledProcessError:
+                pass
+        if motor == "cpu":
+            sh(f"eddy_cpu {args} --nthr={a.hilos}")
+        open(S("eddy_motor.txt"), "w").write(motor)
+    if os.path.exists(S("eddy_motor.txt")):
+        m["motor"] = open(S("eddy_motor.txt")).read().strip()
+    mov = np.loadtxt(out + ".eddy_movement_rms")
+    om = np.loadtxt(out + ".eddy_outlier_map", skiprows=1)
+    m.update(mov_medio_mm=round(float(mov[:, 1].mean()), 3), mov_max_mm=round(float(mov[:, 0].max()), 2),
+             cortes_reemplazados=int(om.sum()), fraccion_cortes=round(float(om.mean()), 4))
+    return out + ".nii.gz", out + ".eddy_rotated_bvecs", m
+
+
 def registrar_rigido(fijo, afin_fijo, movil, afin_movil):
     """Devuelve A tal que mundo_movil = A @ mundo_fijo."""
     reg = AffineRegistration(metric=MutualInformationMetric(32), level_iters=[1000, 200, 50],
@@ -79,9 +136,18 @@ def main():
     ap.add_argument("--densidad", type=int, default=3, help="semillas por eje y voxel (3 = 27 por voxel)")
     ap.add_argument("--dentro", type=float, default=0.75, help="fracción mínima de puntos dentro del territorio")
     ap.add_argument("--marco", help="T1 cartesiano de AFNI (anat_final): entrega fibras en su marco, igual que los mapas")
+    ap.add_argument("--b0_inverso", help="b0 con la codificación de fase invertida, para topup")
+    ap.add_argument("--pe", help="dirección de fase del DWI (i, i-, j, j-); por defecto la del JSON o j")
+    ap.add_argument("--readout", type=float, help="tiempo total de lectura en s; por defecto el del JSON o 0.05")
+    ap.add_argument("--sin_eddy", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.salida, exist_ok=True)
     S = lambda n: os.path.join(a.salida, n)  # noqa: E731
+
+    m_eddy = None
+    if not a.sin_eddy:
+        a.dwi, a.bvec, m_eddy = corregir_eddy(a, S)
+        print("eddy listo", json.dumps(m_eddy), flush=True)
 
     img = nib.load(a.dwi)
     data = np.asanyarray(img.dataobj).astype(np.float32)
@@ -139,7 +205,7 @@ def main():
     print("Registro b0 -> T1 listo", flush=True)
 
     inv_afin = np.linalg.inv(afin)
-    metricas = {"capa_csd": capa, "orden_sh": orden, "voxel_dwi_mm": [round(float(z), 2) for z in img.header.get_zooms()[:3]],
+    metricas = {"eddy": m_eddy, "capa_csd": capa, "orden_sh": orden, "voxel_dwi_mm": [round(float(z), 2) for z in img.header.get_zooms()[:3]],
                 "direcciones_csd": int((~b0s[sel]).sum()), "tractos": {}}
     rng = np.random.default_rng(42)
     for nombre, (idx, ext, largo_min) in TRACTOS.items():

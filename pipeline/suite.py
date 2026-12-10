@@ -18,6 +18,7 @@ caso.json:
                  "bold": "entradas/bold_0", "events": "entradas/bold_0_events.tsv",
                  "sidecar": opcional .json BIDS, "tr": 2.0, "nombres": {"Task": "Verbos"}}],
    "dwi": "entradas/dwi" | {"dwi": …, "bval": …, "bvec": …} | null,
+   "b0_inverso": "entradas/b0_pa",            opcional: b0 con la fase invertida, para topup
    "lesion": "entradas/lesion.nii.gz" | "simulada",  opcional: máscara de la lesión en el espacio del T1
    "qc_extra": [{"serie": "…", "qc": "ruta a un json de qc_bold"}],   opcional
    "paciente": "ANON^VOL01", "limites": "texto"}                         opcionales
@@ -272,6 +273,11 @@ def procesar(caso):
                 n, _, b, v = a_nifti(ruta_caso(caso, d), os.path.join(N, "dwi"), "dwi", log)
                 dwi = (n, b, v)
             partes.append("difusión")
+        b0inv = None
+        if m.get("b0_inverso"):
+            b0inv = ruta_caso(caso, m["b0_inverso"])
+            if not b0inv.endswith((".nii", ".nii.gz")):
+                b0inv = a_nifti(b0inv, os.path.join(N, "b0_inverso"), "b0_inverso", log)[0]
         E.poner("convertir", estado="aviso" if avisos else "listo",
                 detalle=" · ".join(partes) + (". " + "; ".join(avisos) if avisos else ""))
 
@@ -445,16 +451,16 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
             E.poner("tractos", estado="omitida", detalle="Sin difusión en este caso.")
         else:
             log = etapa("tractos")
-            clave = huella(dwi[0], dwi[1], dwi[2], t1, huella_volumen(anat))
+            clave = huella(dwi[0], dwi[1], dwi[2], t1, huella_volumen(anat), b0inv or "", "eddy-v1")
             trac = os.path.join(CACHE, "tractos", clave)
             if os.path.exists(os.path.join(trac, "metricas.json")):
                 E.poner("tractos", reutilizado=True)
             else:
-                E.poner("tractos", detalle="DIPY: tensor, CSD y seguimiento probabilístico del CST y el arqueado",
+                E.poner("tractos", detalle=("FSL topup y eddy" if b0inv else "FSL eddy") + ", luego DIPY: tensor, CSD y seguimiento probabilístico del CST y el arqueado",
                         log=os.path.join(trac, "log.txt"))
                 os.makedirs(trac, exist_ok=True)
                 correr([PYD, "-W", "ignore", os.path.join(AQUI, "p3_tractos.py"), "--dwi", dwi[0], "--bval", dwi[1],
-                        "--bvec", dwi[2], "--t1", t1, "--marco", anat, "--salida", trac, "--hilos", str(HILOS)], log)
+                        "--bvec", dwi[2], "--t1", t1, "--marco", anat, "--salida", trac, "--hilos", str(HILOS)] + (["--b0_inverso", b0inv] if b0inv else []), log)
             enlazar(trac, os.path.join(caso, "tractos"))
             met = json.load(open(os.path.join(trac, "metricas.json")))["tractos"]
             E.poner("tractos", estado="listo", detalle=(("Misma difusión ya procesada. " if E.etapa("tractos")["reutilizado"] else "")

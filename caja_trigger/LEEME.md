@@ -29,7 +29,7 @@ Esquema: [esquema.svg](esquema.svg) (también en PNG).
 | Pieza | Cantidad | Para qué |
 |---|---|---|
 | Raspberry Pi Pico (o Pico 2) | 1 | Cerebro de la caja; se conecta por USB como teclado |
-| Optoacoplador **H11L1** (DIP-6) | 1 | Aislamiento; tiene salida con disparador Schmitt, limpia y rápida (capta pulsos de 50 µs) |
+| Optoacoplador **H11L1** (DIP-6) | 1 | Aislamiento; tiene salida con disparador Schmitt, limpia y rápida (con R1 de 470 Ω capta el pulso de 5 µs) |
 | Resistencia 470 Ω (R1) | 1 | Limita la corriente al LED del optoacoplador (470 Ω por el pulso de 5 µs del Philips) |
 | Diodo 1N4148 (D1) | 1 | Protección si el voltaje llega al revés |
 | Resistencia 4.7 kΩ (R2) | 1 | Pull-up de la salida del optoacoplador |
@@ -79,7 +79,7 @@ Al conectarla, el LED destella tres veces. El firmware no se compiló todavía: 
 2. Une GP2 del generador al vivo del BNC de la caja, y GND del generador a la malla.
 3. Conecta la caja a tu computadora y abre la app de paradigmas con el TR en 2 s, inicio «con el primer trigger».
 4. Pulsa «Preparar»: el paradigma debe arrancar con el primer pulso. El contador de triggers debe subir uno cada 2 s y el intervalo marcar 2.000 s.
-5. En el Monitor serie del generador puedes cambiar el TR (`tr 2.5`), parar (`alto`) y volver a arrancar (`inicio`).
+5. El generador manda pulsos de 5 µs, como el Philips. En su Monitor serie puedes cambiar el TR (`tr 2.5`), el ancho del pulso (`ancho 2` para probar con margen), parar (`alto`) y volver a arrancar (`inicio`).
 6. El botón PRUEBA de la caja manda una «s» suelta, para revisar la cadena sin generador. No lo uses durante un estudio.
 
 El Monitor serie de la caja (115200) imprime cada pulso con su tiempo en microsegundos.
