@@ -16,10 +16,23 @@ caso.json:
    "t1": "entradas/t1",                       carpeta DICOM, zip o NIfTI (rutas relativas al caso o absolutas)
    "corridas": [{"nombre": "Lenguaje · palabras", "dominio": "lenguaje|motor|visual|reposo",
                  "bold": "entradas/bold_0", "events": "entradas/bold_0_events.tsv",
-                 "sidecar": opcional .json BIDS, "tr": 2.0, "nombres": {"Task": "Verbos"}}],
+                 "sidecar": opcional .json BIDS, "tr": 2.0, "nombres": {"Task": "Verbos"},
+                 "desempeno": {"entrenado": true, "hizo_tarea": "si|parcial|no", "fuente": "observación|botonera|entrevista",
+                               "aciertos": 0.85, "nota": "…"}}],          opcional, lo piden ACR, OHBM y el dictado ASFNR
+   "orden_cortes": "ascendente|descendente|impares_pares|pares_impares", "multibanda": 1,
+                                              opcionales: del ExamCard de Philips, que no guarda el SliceTiming en el DICOM
    "dwi": "entradas/dwi" | {"dwi": …, "bval": …, "bvec": …} | null,
    "b0_inverso": "entradas/b0_pa",            opcional: b0 con la fase invertida, para topup
-   "lesion": "entradas/lesion.nii.gz" | "simulada",  opcional: máscara de la lesión en el espacio del T1
+   "indicacion", "mano_dominante", "estimulos_comprobados": datos clínicos para la hoja de cumplimiento
+   "dispensas": {"R12": "motivo"},
+   "bold_inverso": "entradas/bold_inv",        opcional: 3–5 dinámicas con la fase invertida (también por corrida);
+                                              activa la corrección de distorsión de AFNI (bloque blip)
+   corridas[i].physlog: "entradas/SCANPHYSLOG.log"  opcional: registro fisiológico de Philips -> RETROICOR (retroicor.py)
+   "mppca": true,                             opcional: MP-PCA sobre el BOLD crudo antes de AFNI (mppca.py)
+   "robustez": false,                         opcional: apaga el mapa de robustez (variantes del análisis)           exigencias de las guías que no se cumplen a propósito (cumplimiento.py)
+   "lesion": "entradas/lesion.nii.gz" | "simulada" | "auto",  opcional: máscara de la lesión en el espacio del T1;
+                                              "auto" la estima del FLAIR como borrador (p8_lesion.py)
+   "flair": "entradas/flair",                 opcional: FLAIR 3D, necesario con "lesion": "auto"
    "qc_extra": [{"serie": "…", "qc": "ruta a un json de qc_bold"}],   opcional
    "paciente": "ANON^VOL01", "limites": "texto"}                         opcionales
 
@@ -34,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 import traceback
 import zipfile
 
@@ -45,6 +59,8 @@ CACHE = os.environ.get("SUITE_CACHE", f"{H}/casos/suite_cache")
 FMRI = os.path.join(os.path.dirname(AQUI), "tareas", "fmri_tareas.py")
 if not os.path.exists(FMRI):
     FMRI = f"{H}/proyectos/fmri_tareas/pipeline/fmri_tareas.py"
+sys.path.insert(0, os.path.dirname(FMRI))
+import diseno
 PYA = os.environ.get("SUITE_PYA", f"{H}/miniconda/envs/hippunfold24/bin/python")   # AFNI + nilearn
 PYD = os.environ.get("SUITE_PYD", f"{H}/venvs/dipy/bin/python")                    # DIPY, nibabel, scipy
 PYH = os.environ.get("SUITE_PYH", f"{H}/venvs/hdlab/bin/python")                   # pydicom
@@ -183,19 +199,103 @@ def a_nifti(entrada, salida, tipo, log):
     return n, js if os.path.exists(js) else None, None, None
 
 
+def t1_sin_saturar(t1, carpeta):
+    """AFNI guarda el anat como short: si el T1 pasa de 32767 (p. ej. Philips con scl_slope alto) queda recortado,
+    el cerebro sale de un solo valor y FAST falla. Se reescala a 0-30000 en int16 sin pendiente."""
+    import nibabel as nib
+    import numpy as np
+    img = nib.load(t1); d = np.asanyarray(img.dataobj).astype(np.float32)
+    tope = float(np.percentile(d[d > 0], 99.9)) if (d > 0).any() else 0.0
+    if float(d.max()) <= 32000 and tope <= 30000:
+        return t1, None
+    salida = os.path.join(carpeta, "t1_escalado.nii.gz")
+    v = np.clip(d / tope * 30000, 0, 32000).astype(np.int16)
+    o = nib.Nifti1Image(v, img.affine, img.header); o.set_data_dtype(np.int16); o.header.set_slope_inter(1, 0)
+    nib.save(o, salida)
+    js = re.sub(r"\.nii(\.gz)?$", ".json", t1)
+    if os.path.exists(js):
+        shutil.copy(js, os.path.join(carpeta, "t1_escalado.json"))
+    return salida, f"T1 reescalado (máximo {d.max():.0f}, fuera del rango de AFNI)"
+
+
 # ---------------------------------------------------------------- caso
 REG_MNI = ["mni2t1_warp.nii.gz", "t12mni.mat", "t12mni_warp.nii.gz"]
 
 
-def registro_mni(anat, CA, log):
-    """T1 -> MNI152 (BET + FLIRT + FNIRT) y su inversa, en la caché del T1; la comparten lateralidad y reposo."""
-    if all(os.path.exists(os.path.join(CA, r)) for r in REG_MNI):
-        return
+def registro_mni(anat, CA, log, lesion=None):
+    """T1 -> MNI152 (BET + FLIRT + FNIRT) y su inversa, en la caché del T1; la comparten lateralidad y reposo.
+
+    Con lesión, la lesión dilatada 4 mm sale de la función de costo (FLIRT -inweight, FNIRT --inmask) para que el
+    tumor no deforme el atlas a su alrededor. Ese registro se guarda aparte, con la huella de la lesión.
+    Devuelve la carpeta donde quedaron las transformaciones."""
+    CR = os.path.join(CA, "reg_lesion_" + huella_volumen(lesion)) if lesion else CA
+    os.makedirs(CR, exist_ok=True)
+    if all(os.path.exists(os.path.join(CR, r)) for r in REG_MNI):
+        return CR
     mni = f"{FSL}/data/standard/MNI152_T1_1mm_brain.nii.gz"
-    correr(f"bet '{anat}' '{CA}/t1_brain_mni' -R -f 0.35 && "
-           f"flirt -in '{CA}/t1_brain_mni' -ref {mni} -omat '{CA}/t12mni.mat' -dof 12 && "
-           f"fnirt --in='{anat}' --aff='{CA}/t12mni.mat' --config=T1_2_MNI152_2mm --cout='{CA}/t12mni_warp' && "
-           f"invwarp -w '{CA}/t12mni_warp' -o '{CA}/mni2t1_warp' -r '{anat}'", log, env_fsl())
+    peso = ""
+    if lesion:
+        peso = os.path.join(CR, "costo_sin_lesion.nii.gz")
+        correr([PYD, "-c", f"""
+import nibabel as nib, numpy as np
+from scipy.ndimage import map_coordinates, distance_transform_edt
+t=nib.load('{anat}'); l=nib.load('{lesion}'); d=np.asanyarray(l.dataobj).astype(np.float32).squeeze()
+ijk=np.indices(t.shape[:3]).reshape(3,-1).T
+les=map_coordinates(d,nib.affines.apply_affine(np.linalg.inv(l.affine)@t.affine,ijk).T,order=0,mode='constant').reshape(t.shape[:3])>0
+nib.save(nib.Nifti1Image((distance_transform_edt(~les,sampling=t.header.get_zooms()[:3])>4).astype(np.uint8),t.affine),'{peso}')
+print('lesión excluida del costo del registro:', round(float(les.sum())*float(np.prod(t.header.get_zooms()[:3]))/1000,1), 'mL')"""], log)
+    correr(f"bet '{anat}' '{CR}/t1_brain_mni' -R -f 0.35 && "
+           f"flirt -in '{CR}/t1_brain_mni' -ref {mni} -omat '{CR}/t12mni.mat' -dof 12" + (f" -inweight '{peso}'" if peso else "") + " && "
+           f"fnirt --in='{anat}' --aff='{CR}/t12mni.mat' --config=T1_2_MNI152_2mm --cout='{CR}/t12mni_warp'"
+           + (f" --inmask='{peso}'" if peso else "") + " && "
+           f"invwarp -w '{CR}/t12mni_warp' -o '{CR}/mni2t1_warp' -r '{anat}'", log, env_fsl())
+    return CR
+
+
+ORDENES = ("ascendente", "descendente", "impares_pares", "pares_impares")
+
+
+def tiempos_corte(orden, n, tr, mb=1):
+    """SliceTiming (s) a partir del orden declarado en el ExamCard. Supone que los disparos llenan el TR (sin pausa
+    entre volúmenes) y, con multibanda, que el corte k comparte disparo con k + n/mb. "impares_pares" es 1, 3, 5…
+    (contando desde 1) y luego 2, 4, 6…"""
+    if float(mb) != int(mb) or not 1 <= int(mb) <= n or n % int(mb):
+        raise ValueError("El factor multibanda debe ser entero positivo y dividir el número de cortes.")
+    mb = int(mb)
+    disparos = n // mb
+    if orden == "ascendente":
+        seq = list(range(disparos))
+    elif orden == "descendente":
+        seq = list(range(disparos))[::-1]
+    elif orden == "impares_pares":
+        seq = list(range(0, disparos, 2)) + list(range(1, disparos, 2))
+    elif orden == "pares_impares":
+        seq = list(range(1, disparos, 2)) + list(range(0, disparos, 2))
+    else:
+        raise ValueError(f"orden de cortes desconocido: {orden}")
+    paso = tr / disparos
+    t_disparo = {k: i * paso for i, k in enumerate(seq)}
+    return [round(t_disparo[k % disparos], 6) for k in range(n)]
+
+
+def calidad_guardada(res, c, r):
+    """Métricas de calidad del modelo y slice timing para un GLM que ya estaba en caché."""
+    sys.path.insert(0, os.path.dirname(FMRI))
+    import fmri_tareas
+    rev = {}
+    rv = glob.glob(os.path.join(res, "afni", "out.ss_review.*.txt"))
+    if not rv:
+        return {}
+    for line in open(rv[0]):
+        if ":" in line:
+            k, v = line.split(":", 1); rev[k.strip()] = v.strip()
+    subj = os.path.basename(rv[0])[len("out.ss_review."):-len(".txt")]
+    conds = [{"lab": os.path.basename(g)[len("ideal_"):-3]} for g in glob.glob(os.path.join(res, "afni", "ideal_*.1D"))]
+    out = fmri_tareas.calidad_modelo(os.path.join(res, "afni"), subj, conds, rev)
+    st = c["meta"].get("SliceTiming")
+    out["slice_timing"] = {"corregido": bool(st), "fuente": c["meta"].get("SliceTimingFuente") or ("DICOM" if st else None),
+                           "motivo": None if st else "el DICOM no trae el orden de cortes y el caso no lo declara"}
+    return out
 
 
 def plan(m):
@@ -203,7 +303,8 @@ def plan(m):
               {"id": "calidad", "nombre": "Control de calidad del BOLD"}]
     for i, c in enumerate(m["corridas"]):
         etapas.append({"id": f"fmri{i}", "nombre": f"fMRI · {c['nombre']}", "dominio": c["dominio"]})
-    etapas += [{"id": "parenquima", "nombre": "Parénquima y recorte de mapas"},
+    etapas += [{"id": "inferencia", "nombre": "Inferencia estadística de tarea"},
+               {"id": "parenquima", "nombre": "Parénquima y recorte de mapas"},
                {"id": "lateralidad", "nombre": "Lateralidad del lenguaje"},
                {"id": "tractos", "nombre": "Tractografía"},
                {"id": "bisturi", "nombre": "Bisturí virtual: distancias a la lesión"},
@@ -214,22 +315,29 @@ def plan(m):
     return etapas
 
 
-def mapas_de(c):
-    """Condiciones de la corrida que se dibujan, con el sub-brick t de AFNI que corresponde."""
-    import csv
-    ev = list(csv.DictReader(open(c["events_nii"]), delimiter="\t"))
-    tipos = list(dict.fromkeys(e["trial_type"] for e in ev))
-    nombres = c.get("nombres") or {}
-    tareas = [t for t in tipos if not t.lower().startswith("control")]
-    # Tarea contra control activo (p. ej. palabras − símbolo) sólo si hay una tarea y un control; si no,
-    # cada condición contra el reposo, que es el mapa motor clínico habitual (también en somatotopía).
-    contra_control = len(tareas) == 1 and len(tipos) > 1
-    out = []
-    for t in tareas:
-        lab = etiqueta(nombres.get(t, t)).lower()
-        sub = f"{lab}_vs_resto#0_Tstat" if contra_control else f"{lab}#0_Tstat"
-        out.append({"cond": t, "lab": lab, "nombre": nombres.get(t) or bonito(t), "subbrick": sub})
-    return out
+def clave_tarea(c, t1, blur):
+    """La anatomía forma parte del registro. Versionar también el código que construye X y los contrastes."""
+    return huella("glm-v3", FMRI, diseno.__file__, os.path.join(os.path.dirname(FMRI), "reporte_nilearn.py"),
+                  t1, c["bold_nii"], c["events_nii"], blur, c.get("nombres") or {}, c["meta"],
+                  *(["blip", c["blip_inverso"]] if c.get("blip_inverso") else []),
+                  *(["retroicor", c["retroicor"]] if c.get("retroicor") else []))
+
+
+def mapas_de(c, i):
+    ev = diseno.leer_eventos(c["events_nii"], c["protocolo"]["volumenes"] * c["meta"]["RepetitionTime"])
+    plan = diseno.contrastes(diseno.condiciones(ev, c.get("nombres") or {}))
+    for mp in plan:
+        mp.update(lab=f"c{i + 1:02d}_{mp['lab']}", corrida=i + 1,
+                  nombre=(c.get("nombres") or {}).get(mp["cond"]) or bonito(mp["cond"]))
+    return plan
+
+
+def nombres_unicos(mapas):
+    from collections import Counter
+    por_nombre = Counter(mp["nombre"] for mp in mapas)
+    for mp in mapas:
+        if por_nombre[mp["nombre"]] > 1:
+            mp["nombre"] += f" (corrida {mp['corrida']})"
 
 
 def procesar(caso):
@@ -251,18 +359,69 @@ def procesar(caso):
         t1, _, _, _ = a_nifti(ruta_caso(caso, m["t1"]), os.path.join(N, "t1"), "t1", log)
         partes = ["T1"]
         avisos = []
+        os.makedirs(os.path.join(N, "t1"), exist_ok=True)
+        t1, aviso_t1 = t1_sin_saturar(t1, os.path.join(N, "t1"))
+        if aviso_t1:
+            avisos.append(aviso_t1)
+        sin_orden = []
         for i, c in enumerate(m["corridas"]):
             E.poner("convertir", detalle=f"BOLD {i + 1} de {len(m['corridas'])}")
             b, js, _, _ = a_nifti(ruta_caso(caso, c["bold"]), os.path.join(N, f"bold{i}"), "bold", log)
             c["bold_nii"] = b
             meta = json.load(open(ruta_caso(caso, c["sidecar"]))) if c.get("sidecar") else (json.load(open(js)) if js else {})
-            tr_dicom = meta.get("RepetitionTime")
-            if tr_dicom and c.get("tr") and abs(tr_dicom - c["tr"]) / c["tr"] > 0.01:
-                avisos.append(f"{c['nombre']}: TR del DICOM {tr_dicom:g} s y de la app {c['tr']:g} s")
-            c["meta"] = {k: meta[k] for k in ("RepetitionTime", "SliceTiming", "EchoTime") if k in meta}
-            c["meta"].setdefault("RepetitionTime", c.get("tr") or 2.0)
-            if c.get("events"):
+            # TR y tiempos de corte del JSON se verifican antes de crear la clave del GLM.
+            junto = re.sub(r"\.nii(\.gz)?$", ".json", ruta_caso(caso, c["bold"]))
+            extra = json.load(open(junto)) if not meta and junto.endswith(".json") and os.path.exists(junto) else {}
+            import nibabel as nib
+            bi_ = nib.load(b)
+            info = {**extra, **meta}
+            tr = diseno.tr_segundos(bi_, info, c.get("tr"))
+            c["meta"] = {k: info[k] for k in ("SliceTiming", "SliceEncodingDirection", "EchoTime") if k in info}
+            c["meta"]["RepetitionTime"] = tr
+            c["revision_pulsos"] = diseno.revisar_pulsos(c.get("sincronia"), bi_.shape[3], tr)
+            if c["revision_pulsos"]["estado"] != "cumple":
+                avisos.append(f"{c['nombre']}: {c['revision_pulsos']['detalle']}")
+            c["protocolo"] = {"tr_s": tr,
+                              "te_ms": round(1000 * info["EchoTime"], 1) if info.get("EchoTime") else None,
+                              "voxel_mm": [round(float(z), 2) for z in bi_.header.get_zooms()[:3]],
+                              "volumenes": int(bi_.shape[3]) if len(bi_.shape) > 3 else 1,
+                              "campo_t": info.get("MagneticFieldStrength"),
+                              "equipo": " ".join(x for x in (info.get("Manufacturer"), info.get("ManufacturersModelName")) if x) or None}
+            if c.get("physlog") and c["dominio"] != "reposo":   # SCANPHYSLOG de Philips -> RETROICOR por volumen
+                pl = ruta_caso(caso, c["physlog"])
+                n_vol = c["protocolo"]["volumenes"]
+                rf = os.path.join(N, f"retroicor{i}.1D")
+                correr([PYD, os.path.join(AQUI, "retroicor.py"), "--log", pl, "--volumenes", str(n_vol),
+                        "--tr", f"{float(c['meta']['RepetitionTime']):g}", "--salida", rf], log)
+                c["retroicor"], c["retroicor_info"] = rf, json.load(open(rf.replace(".1D", ".json")))
+                partes.append(f"fisiología {i + 1}")
+                if c["retroicor_info"].get("aviso"):
+                    avisos.append(f"{c['nombre']}: {c['retroicor_info']['aviso']}")
+            inv = c.get("bold_inverso") or m.get("bold_inverso")
+            if inv and c["dominio"] != "reposo":
+                inv = ruta_caso(caso, inv)
+                if not inv.endswith((".nii", ".nii.gz")):
+                    inv = a_nifti(inv, os.path.join(N, f"bold_inverso{i}"), "bold", log)[0]
+                c["blip_inverso"] = inv
+            orden = c.get("orden_cortes") or m.get("orden_cortes")
+            if "SliceTiming" not in c["meta"]:
+                if orden in ORDENES:
+                    mb = c.get("multibanda", m.get("multibanda", 1))
+                    c["meta"]["SliceTiming"] = tiempos_corte(orden, bi_.shape[2], tr, mb)
+                    c["meta"]["SliceEncodingDirection"] = "k"
+                    c["meta"]["SliceTimingFuente"] = f"orden declarado ({orden.replace('_', ' ')})"
+                else:
+                    sin_orden.append(c["nombre"].split(" · ")[-1])
+            tiempos = diseno.cortes_afni(bi_, c["meta"], tr)
+            if tiempos:
+                c["meta"].update(SliceTiming=tiempos, SliceEncodingDirection="k")
+            if c["dominio"] != "reposo":
+                if not c.get("events"):
+                    raise ValueError(f"{c['nombre']} requiere events.tsv. Revisar la selección de corridas.")
                 c["events_nii"] = ruta_caso(caso, c["events"])
+                c["plan"] = mapas_de(c, i)
+            elif inv or c.get("physlog"):
+                avisos.append(f"{c['nombre']}: el preproceso de reposo no aplica blip ni RETROICOR")
             partes.append(f"BOLD {i + 1}")
         dwi = None
         if m.get("dwi"):
@@ -278,6 +437,29 @@ def procesar(caso):
             b0inv = ruta_caso(caso, m["b0_inverso"])
             if not b0inv.endswith((".nii", ".nii.gz")):
                 b0inv = a_nifti(b0inv, os.path.join(N, "b0_inverso"), "b0_inverso", log)[0]
+        # Lesión real (no la simulada del demo): protege la zona perilesional en el recorte y sale del registro.
+        lesion = None
+        lesion_auto = m.get("lesion") == "auto"
+        if lesion_auto:
+            if m.get("flair"):
+                partes.append("FLAIR (lesión automática)")
+            else:
+                lesion_auto = False
+                avisos.append("se pidió la lesión automática pero falta el FLAIR")
+        elif m.get("lesion") and m["lesion"] != "simulada":
+            lesion = ruta_caso(caso, m["lesion"])
+            if os.path.isdir(lesion) or not lesion.endswith((".nii", ".nii.gz")):
+                lesion, _, _, _ = a_nifti(lesion, os.path.join(N, "lesion"), "t1", log)
+            partes.append("lesión")
+        elif not m.get("lesion"):
+            avisos.append("sin máscara de lesión: no se miden distancias y el recorte usa FAST en todo el cerebro")
+        if sin_orden:
+            avisos.append("sin orden de cortes (Philips no lo guarda en el DICOM): no se corrige el tiempo de corte en "
+                          + ", ".join(sin_orden))
+        sin_desempeno = [c["nombre"].split(" · ")[-1] for c in m["corridas"]
+                         if c["dominio"] != "reposo" and not (c.get("desempeno") or {}).get("hizo_tarea")]
+        if sin_desempeno:
+            avisos.append("falta registrar si el paciente hizo la tarea en " + ", ".join(sin_desempeno))
         E.poner("convertir", estado="aviso" if avisos else "listo",
                 detalle=" · ".join(partes) + (". " + "; ".join(avisos) if avisos else ""))
 
@@ -286,7 +468,7 @@ def procesar(caso):
         import qc_bold
         filas_qc, txt = [], []
         for c in m["corridas"]:
-            q = qc_bold.metricas(c["bold_nii"])
+            q = qc_bold.metricas(c["bold_nii"], tr=c["meta"]["RepetitionTime"])
             c["qc"] = q
             es_reposo = c["dominio"] == "reposo"
             c["bloqueada"] = es_reposo and not q["apto_reposo"]
@@ -296,9 +478,27 @@ def procesar(caso):
             else:
                 import nibabel as nib
                 txt.append(f"{corto}: {nib.load(c['bold_nii']).shape[3]} volúmenes, TR {c['meta']['RepetitionTime']:g} s")
+            for av in q.get("avisos_entrada", []):
+                txt.append(f"{corto}: {av}")
         bloq = [c for c in m["corridas"] if c["bloqueada"]]
-        E.poner("calidad", estado="bloqueada" if bloq and len(bloq) == len(m["corridas"]) else ("aviso" if bloq else "listo"),
+        entrada_mal = any(c["qc"].get("avisos_entrada") for c in m["corridas"])
+        E.poner("calidad", estado="bloqueada" if bloq and len(bloq) == len(m["corridas"]) else ("aviso" if bloq or entrada_mal else "listo"),
                 detalle=" · ".join(txt))
+
+        # MP-PCA opcional (Ades-Aron 2021), sobre el BOLD crudo y antes de AFNI; se guarda en caché por serie.
+        if m.get("mppca"):
+            for i, c in enumerate(m["corridas"]):
+                if c["dominio"] == "reposo" or c.get("bloqueada"):
+                    continue
+                CM = os.path.join(CACHE, "mppca", huella_volumen(c["bold_nii"])); os.makedirs(CM, exist_ok=True)
+                sal = os.path.join(CM, "bold_mppca.nii.gz")
+                if not os.path.exists(sal.replace(".nii.gz", ".json")):
+                    E.poner("calidad", detalle=f"MP-PCA en {c['nombre']} (varios minutos)")
+                    correr([PYD, os.path.join(AQUI, "mppca.py"), "--bold", c["bold_nii"], "--salida", sal], os.path.join(L, "calidad.log"))
+                c["mppca"] = json.load(open(sal.replace(".nii.gz", ".json")))
+                c["bold_nii"] = sal
+                txt.append(f"{c['nombre'].split(' · ')[-1]}: MP-PCA, tSNR {c['mppca']['tsnr_antes']:g} → {c['mppca']['tsnr_despues']:g}")
+            E.poner("calidad", detalle=" · ".join(txt))
 
         # 3) BIDS mínimo + fMRI por corrida -----------------------------------------
         B = os.path.join(caso, "bids"); os.makedirs(f"{B}/sub-caso/anat", exist_ok=True); os.makedirs(f"{B}/sub-caso/func", exist_ok=True)
@@ -314,9 +514,6 @@ def procesar(caso):
                     reposos.append((i, c))
                     E.poner(eid, detalle="En espera: se procesa después de las tareas.")
                 continue
-            if not c.get("events_nii"):
-                E.poner(eid, estado="omitida", detalle="Falta el events.tsv de la corrida.")
-                continue
             log = etapa(eid)
             task = f"c{i:02d}{etiqueta(c.get('paradigma') or c['dominio']).replace('_', '')}"[:40]
             f = f"{B}/sub-caso/func/sub-caso_task-{task}"
@@ -324,28 +521,50 @@ def procesar(caso):
             shutil.copy(c["events_nii"], f + "_events.tsv")
             json.dump(c["meta"], open(f + "_bold.json", "w"))
             nombres = c.get("nombres") or {}
-            clave = huella(c["bold_nii"], c["events_nii"], blur, nombres, c["meta"])
+            clave = clave_tarea(c, t1, blur)
             dest = os.path.join(CACHE, "fmri", clave)
             res = os.path.join(dest, "sub-caso")
-            if os.path.exists(os.path.join(res, "resumen.json")):
+            if all(os.path.isfile(os.path.join(res, f)) for f in
+                   ("resumen.json", "afni/stats.nii.gz", "afni/mascara.nii.gz", "afni/X.xmat.1D", "afni/anat.nii.gz")):
                 E.poner(eid, reutilizado=True, detalle="Misma serie ya analizada: se reutiliza el GLM.")
             else:
                 E.poner(eid, detalle="afni_proc: corrección de movimiento, registro al T1, GLM REML", log=os.path.join(res, "pipeline.log"))
                 os.makedirs(dest, exist_ok=True)
                 arg_n = ",".join(f"{k}={v}" for k, v in nombres.items())
                 correr([PYA, FMRI, "--bids", B, "--sub", "caso", "--task", task, "--out", dest, "--hilos", str(HILOS),
-                        "--blur", f"{blur:g}"] + (["--nombres", arg_n] if arg_n else []), log)
+                        "--blur", f"{blur:g}"] + (["--nombres", arg_n] if arg_n else [])
+                       + (["--blip_inverso", c["blip_inverso"]] if c.get("blip_inverso") else [])
+                       + (["--retroicor", c["retroicor"]] if c.get("retroicor") else []), log)
             r = json.load(open(os.path.join(res, "resumen.json")))
-            resumenes.append({"serie": c["nombre"], "resumen": r})
+            if "contrastes" in r and [c["subbrick"] for c in r["contrastes"]] != [p["subbrick"] for p in c["plan"]]:
+                raise ValueError("Los contrastes calculados y el plan de la corrida difieren.")
+            if "semaforo" not in r:   # GLM en caché de antes de estas métricas: se calculan sobre lo guardado
+                r.update(calidad_guardada(res, c, r))
+            r["blur_mm"] = blur
+            alertas = list(r.get("motivos_calidad") or []) + c["qc"].get("avisos_entrada", [])
+            if c["revision_pulsos"]["estado"] != "cumple":
+                alertas.append(c["revision_pulsos"]["detalle"])
+            if (c.get("desempeno") or {}).get("hizo_tarea") != "si":
+                alertas.append("Ejecución de la tarea incompleta, ausente o sin documentar.")
+            if (c.get("desempeno") or {}).get("hizo_tarea") == "no" or (c.get("sincronia") or {}).get("detenida"):
+                r["semaforo"] = "rojo"
+            elif alertas and r.get("semaforo") == "verde":
+                r["semaforo"] = "ambar"
+            resumenes.append({"serie": c["nombre"], "resumen": r, "revision_pulsos": c["revision_pulsos"], "desempeno": c.get("desempeno"), "dominio": c["dominio"],
+                              "paradigma": c.get("paradigma"), "protocolo": c.get("protocolo"), "sincronia": c.get("sincronia"),
+                              "mppca": c.get("mppca"), "retroicor": c.get("retroicor_info"),
+                              "tipos": sorted({e["trial_type"] for e in __import__("csv").DictReader(open(c["events_nii"]), delimiter="\t")})})
             anat = anat or os.path.join(res, "afni", "anat.nii.gz")
             M = os.path.join(caso, "mapas"); os.makedirs(M, exist_ok=True)
-            for mp in mapas_de(c):
+            from scipy.stats import t as student
+            for mp in c["plan"]:
                 salida = os.path.join(M, f"t_{mp['lab']}.nii.gz")
                 correr([f"{AFNI}/3dAFNItoNIFTI", "-overwrite", "-prefix", salida,
                         f"{res}/afni/stats.nii.gz[{mp['subbrick']}]"], log)
-                mapas.append({**mp, "dominio": c["dominio"], "ruta": salida, "umbral": float(r["picos"]["umbral_t"]),
-                              "serie": c["nombre"]})
-            E.poner(eid, estado="listo", detalle=E.etapa(eid)["detalle"] if E.etapa(eid)["reutilizado"] else
+                mapas.append({**mp, "dominio": c["dominio"], "ruta": salida, "umbral": float(student.isf(0.0005, r["gl"])),
+                              "gl": r["gl"], "avisos": alertas, "clave_glm": clave,
+                              "serie": c["nombre"], "stats": f"{res}/afni/stats.nii.gz"})
+            E.poner(eid, estado="aviso" if alertas else "listo", detalle=E.etapa(eid)["detalle"] if E.etapa(eid)["reutilizado"] else
                     f"tSNR {r['tsnr']:.0f} · movimiento medio {r['movimiento_medio_mm']:.2f} mm · "
                     f"{r['volumenes_censurados']} {'volumen censurado' if r['volumenes_censurados'] == 1 else 'volúmenes censurados'}")
         rep_info = []
@@ -354,8 +573,9 @@ def procesar(caso):
             log = etapa(eid)
             mj = os.path.join(caso, "logs", f"meta_bold{i}.json")
             json.dump(c["meta"], open(mj, "w"))
-            dest = os.path.join(CACHE, "reposo", huella(c["bold_nii"], t1, blur, c["meta"], "reposo-v2"))
-            if os.path.exists(os.path.join(dest, "errts.nii.gz")):
+            dest = os.path.join(CACHE, "reposo", huella(c["bold_nii"], t1, blur, c["meta"], "reposo-v3"))
+            if all(os.path.isfile(os.path.join(dest, f)) for f in
+                   ("errts.nii.gz", "resumen.json", "afni/censor_reposo_combined_2.1D", "anat.nii.gz", "mascara.nii.gz")):
                 E.poner(eid, reutilizado=True, detalle="Misma serie ya preprocesada.")
             else:
                 E.poner(eid, detalle="afni_proc: movimiento, registro al T1, sustancia blanca, LCR y pasa altas 0.01 Hz",
@@ -365,16 +585,17 @@ def procesar(caso):
             anat = anat or os.path.join(dest, "anat.nii.gz")
             E.poner(eid, detalle="Semillas MNI llevadas al paciente (FNIRT inverso); conectividad motor y lenguaje")
             CA = os.path.join(CACHE, "anat", huella_volumen(anat)); os.makedirs(CA, exist_ok=True)
-            registro_mni(anat, CA, log)
+            CR = registro_mni(anat, CA, log, lesion)
             MR = os.path.join(caso, "mapas", f"reposo{i}")
             correr([PYD, "-W", "ignore", os.path.join(AQUI, "p7_reposo.py"), "mapas", "--dir", dest,
-                    "--mni2t1", os.path.join(CA, "mni2t1_warp.nii.gz"), "--anat", anat, "--salida", MR], log, env_fsl())
+                    "--mni2t1", os.path.join(CR, "mni2t1_warp.nii.gz"), "--anat", anat, "--salida", MR], log, env_fsl())
             rj = json.load(open(os.path.join(MR, "reposo.json")))
             r = json.load(open(os.path.join(dest, "resumen.json")))
-            resumenes.append({"serie": c["nombre"], "resumen": r})
+            resumenes.append({"serie": c["nombre"], "resumen": r, "dominio": "reposo", "protocolo": c["protocolo"],
+                              "revision_pulsos": c["revision_pulsos"]})
             suf = "" if len(reposos) == 1 else str(i)
             for red, d in rj["redes"].items():
-                mapas.append({"cond": red, "lab": f"reposo{suf}_{red}", "nombre": d["nombre"], "dominio": red, "fuente": "reposo",
+                mapas.append({"cond": red, "corrida": i + 1, "lab": f"reposo{suf}_{red}", "nombre": d["nombre"], "dominio": red, "fuente": "reposo",
                               "ruta": d["ruta"], "umbral": rj["z_umbral"], "serie": c["nombre"]})
             rep_info.append({"serie": c["nombre"], **{k: rj[k] for k in ("gl", "volumenes_usados", "lateralidad", "control", "z_umbral")},
                              "redes": [{"nombre": d["nombre"], "vol_ml": d["vol_ml"], "r_umbral": d["r_umbral"]} for d in rj["redes"].values()],
@@ -387,8 +608,35 @@ def procesar(caso):
                              + ("" if rj["control"]["ok"] else " (baja: revisar movimiento)")))
         if not mapas:
             raise RuntimeError("ninguna corrida produjo mapas")
+        nombres_unicos(mapas)
+        log = etapa("inferencia")
+        import estadistica
+        inferencia = estadistica.inferir(mapas, os.path.join(caso, "estadistica"))
+        if inferencia:
+            E.poner("inferencia", estado="listo", detalle=f"{inferencia['pruebas']} pruebas bilaterales en "
+                    f"{len(inferencia['contrastes'])} contrastes. FDR (BY, BH) y FWER (Holm).")
+        else:
+            E.poner("inferencia", estado="omitida", detalle="Sólo reposo. Las correlaciones son exploratorias.")
         umbral = mapas[0]["umbral"]
         shutil.copy(anat, os.path.join(caso, "anat.nii.gz")); anat = os.path.join(caso, "anat.nii.gz")
+        if lesion_auto:   # borrador desde el FLAIR, en el marco del anat; se reutiliza si el FLAIR y el anat no cambian
+            log = etapa("convertir")
+            fl = ruta_caso(caso, m["flair"])
+            if os.path.isdir(fl) or not fl.endswith((".nii", ".nii.gz")):
+                fl = a_nifti(fl, os.path.join(N, "flair"), "t1", log)[0]
+            CL = os.path.join(CACHE, "lesion", huella(huella_volumen(fl), huella_volumen(anat), "p8-v1"))
+            previo = E.etapa("convertir").get("detalle") or ""
+            if not os.path.exists(os.path.join(CL, "lesion.json")):
+                E.poner("convertir", detalle=previo + ". Haciendo el borrador de la lesión desde el FLAIR")
+                correr([PYD, os.path.join(AQUI, "p8_lesion.py"), "--flair", fl, "--anat", anat, "--salida", CL], log)
+            info = json.load(open(os.path.join(CL, "lesion.json")))
+            if info.get("lesion_ml"):
+                lesion = os.path.join(CL, "lesion.nii.gz")
+                E.poner("convertir", estado="aviso", detalle=previo
+                        + f". Lesión automática desde el FLAIR ({info['lesion_ml']:g} mL, hemisferio {info['hemisferio']}): es un borrador, revisar")
+            else:
+                E.poner("convertir", estado="aviso", detalle=previo
+                        + f". Lesión automática sin resultado: {info.get('motivo')}")
 
         # 4) parénquima ------------------------------------------------------------
         log = etapa("parenquima")
@@ -405,17 +653,25 @@ from scipy.ndimage import binary_opening, label
 g=nib.load('{CA}/fast_pve_1.nii.gz'); m=(g.get_fdata()+nib.load('{CA}/fast_pve_2.nii.gz').get_fdata())>0.5
 m=binary_opening(m); l,n=label(m); m=l==np.argmax(np.bincount(l.ravel())[1:])+1
 nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
-        quitado = []
+        rescatado = 0.0
+        cerebro = os.path.join(CA, "t1_brain.nii.gz")
         for mp in mapas:
             mp["par"] = mp["ruta"].replace(".nii.gz", "_par.nii.gz")
-            out = subprocess.run([PYD, os.path.join(AQUI, "enmascarar.py"), "--tmap", mp["ruta"], "--mascara", par,
-                                  "--salida", mp["par"], "--umbral", f"{mp['umbral']}"], capture_output=True, text=True)
+            cmd = [PYD, os.path.join(AQUI, "enmascarar.py"), "--tmap", mp["ruta"], "--mascara", par,
+                   "--salida", mp["par"], "--umbral", f"{mp['umbral']}"]
+            if lesion:
+                cmd += ["--lesion", lesion] + (["--cerebro", cerebro] if os.path.exists(cerebro) else [])
+            out = subprocess.run(cmd, capture_output=True, text=True)
             open(log, "a").write(out.stdout + out.stderr)
             if out.returncode:
                 raise RuntimeError("falló el recorte al parénquima")
+            r = json.loads(out.stdout.strip().splitlines()[-1])
+            mp["recorte"] = r
+            rescatado += (r.get("rescatado_fast_ml") or 0) + (r.get("rescatado_cluster_ml") or 0)
         E.poner("parenquima", estado="listo",
                 detalle=("Segmentación ya hecha para este T1. " if E.etapa("parenquima")["reutilizado"] else "")
-                + f"{len(mapas)} mapas recortados a sustancia gris y blanca")
+                + f"{len(mapas)} mapas recortados a sustancia gris y blanca"
+                + (f"; a 15 mm de la lesión se usa el cerebro entero ({rescatado:.1f} mL conservados)" if lesion else ""))
 
         # 5) lateralidad -----------------------------------------------------------
         leng = next((mp for mp in mapas if mp["dominio"] == "lenguaje" and mp.get("fuente") != "reposo"), None)
@@ -428,22 +684,30 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         else:
             log = etapa("lateralidad")
             LD = os.path.join(caso, "lateralidad"); os.makedirs(LD, exist_ok=True)
-            reg = REG_MNI
-            if all(os.path.exists(os.path.join(CA, r)) for r in reg):
-                for r in reg:
-                    enlazar(os.path.join(CA, r), os.path.join(LD, r))
+            CR = os.path.join(CA, "reg_lesion_" + huella_volumen(lesion)) if lesion else CA
+            if all(os.path.exists(os.path.join(CR, r)) for r in REG_MNI):
                 E.poner("lateralidad", reutilizado=True, detalle="Registro al MNI ya hecho; LI con bootstrap")
             else:
-                E.poner("lateralidad", detalle="FSL FLIRT + FNIRT al MNI y atlas Harvard-Oxford; LI con bootstrap")
+                E.poner("lateralidad", detalle="FSL FLIRT + FNIRT al MNI" + (" sin la lesión en la función de costo" if lesion else "")
+                        + " y atlas Harvard-Oxford; LI con bootstrap")
+            CR = registro_mni(anat, CA, log, lesion)
+            for r in REG_MNI:
+                enlazar(os.path.join(CR, r), os.path.join(LD, r))
+            coef = os.path.join(LD, "coef_lenguaje.nii.gz")
+            correr([f"{AFNI}/3dAFNItoNIFTI", "-overwrite", "-prefix", coef,
+                    f"{leng['stats']}[{leng['subbrick'].replace('_Tstat', '_Coef')}]"], log)
             correr([PYD, os.path.join(AQUI, "p2_lateralidad.py"), "--tmap", leng["par"], "--t1", anat, "--salida", LD,
-                    "--umbral", f"{umbral}"], log)
-            for r in reg:
-                p = os.path.join(LD, r)
-                if os.path.exists(p) and not os.path.islink(p):
-                    shutil.copy(p, os.path.join(CA, r))
+                    "--umbral", str(leng["umbral"]), "--coef", coef] + (["--lesion", lesion] if lesion else []), log)
             lat = os.path.join(LD, "lateralidad.json")
-            g = json.load(open(lat))["global"]
-            E.poner("lateralidad", estado="listo", detalle=f"LI {g['li_bootstrap']:+.2f} · {g['lado']}")
+            LJ = json.load(open(lat))
+            LJ.update(serie=leng["serie"], mapa=leng["nombre"], umbral=leng["umbral"])
+            with open(lat, "w") as f:
+                json.dump(LJ, f, ensure_ascii=False, indent=2)
+            g = LJ["global"]
+            vias = " · ".join(f"{k} {v['lado']}" for k, v in LJ.get("vias", {}).items())
+            E.poner("lateralidad", estado="aviso" if g.get("aviso") or g["lado"] == "no evaluable" else "listo",
+                    detalle=(f"LI {g['li_bootstrap']:+.2f} · " if g["li_bootstrap"] is not None and g["lado"] != "no evaluable" else "")
+                    + g["lado"] + (f" ({g['aviso']})" if g.get("aviso") else "") + (f" · vías: {vias}" if vias else ""))
 
         # 6) tractos ---------------------------------------------------------------
         trac = None
@@ -453,7 +717,9 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
             log = etapa("tractos")
             clave = huella(dwi[0], dwi[1], dwi[2], t1, huella_volumen(anat), b0inv or "", "eddy-v1")
             trac = os.path.join(CACHE, "tractos", clave)
-            if os.path.exists(os.path.join(trac, "metricas.json")):
+            mt = os.path.join(trac, "metricas.json")
+            # Las corridas previas al filtro de línea media se repiten (eddy y el atlas quedan en caché).
+            if os.path.exists(mt) and "linea_media" in json.load(open(mt)):
                 E.poner("tractos", reutilizado=True)
             else:
                 E.poner("tractos", detalle=("FSL topup y eddy" if b0inv else "FSL eddy") + ", luego DIPY: tensor, CSD y seguimiento probabilístico del CST y el arqueado",
@@ -474,21 +740,17 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
                 "--entradas", os.path.join(BI, "mapas.json"), "--salida", BI, "--umbral", f"{umbral}"]
         if trac:
             args += ["--tractos", trac]
-        les = m.get("lesion")
-        if les == "simulada":
+        if m.get("lesion") == "simulada":
             args += ["--simular"]
-        elif les:
-            ruta = ruta_caso(caso, les)
-            if os.path.isdir(ruta) or not ruta.endswith((".nii", ".nii.gz")):
-                ruta, _, _, _ = a_nifti(ruta, os.path.join(N, "lesion"), "t1", log)
-            args += ["--lesion", ruta]
+        elif lesion:
+            args += ["--lesion", lesion]
         correr(args, log)
         bi = json.load(open(os.path.join(BI, "bisturi.json")))
         if bi["lesion"]:
             altos = [e["nombre"] for e in bi["estructuras"] if e["riesgo"] == "alto"]
             E.poner("bisturi", estado="aviso" if altos else "listo",
                     detalle=(f"Lesión {'simulada ' if bi['lesion']['simulada'] else ''}de {bi['lesion']['vol_ml']:g} mL · "
-                             + (f"a menos de 5 mm: {', '.join(altos)}" if altos else "nada elocuente a menos de 5 mm")))
+                             + (f"a menos de 5 mm: {', '.join(altos)}" if altos else "sin contactos medidos a menos de 5 mm, sin inferir un margen seguro")))
         else:
             E.poner("bisturi", estado="listo", detalle=f"Sin lesión marcada: {len(bi['estructuras'])} estructuras para medir en vivo en el visor")
 
@@ -496,7 +758,7 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         log = etapa("dicom")
         D = os.path.join(caso, "dicom")
         shutil.rmtree(D, ignore_errors=True)
-        args = [PYH, os.path.join(AQUI, "p4_dicom.py"), "--t1", anat, "--salida", D,
+        args = [PYH, os.path.join(AQUI, "p4_dicom.py"), "--t1", anat, "--salida", D, "--cluster_mm3", "0",
                 "--paciente", m.get("paciente") or f"ANON^{m.get('etiqueta', 'CASO')}", "--id", m.get("etiqueta", "CASO")]
         for mp in mapas:
             args += ["--mapa", f"{mp['nombre']}={mp['par']}:{mp['umbral']}"]
@@ -524,18 +786,54 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         for c in m["corridas"]:
             if c["dominio"] == "reposo" and c.get("bloqueada"):
                 qc_extra.append({"serie": c["nombre"], **c["qc"]})
-        json.dump({"mapas": mapas, "resumenes": resumenes, "qc_extra": qc_extra, "reposo": rep_info}, open(os.path.join(caso, "para_reporte.json"), "w"),
+        json.dump({"mapas": mapas, "resumenes": resumenes, "qc_extra": qc_extra, "reposo": rep_info, "inferencia": inferencia}, open(os.path.join(caso, "para_reporte.json"), "w"),
                   indent=1, ensure_ascii=False)
         args = [PYD, os.path.join(AQUI, "p5_reporte.py"), "--anat", anat, "--entradas", os.path.join(caso, "para_reporte.json"),
                 "--parenquima", par, "--dicom", D, "--salida", R, "--umbral", f"{umbral}",
                 "--caso", m.get("descripcion") or f"Caso {m.get('etiqueta', '')}".strip()]
+        if lesion_auto and lesion:
+            args += ["--lesion_borrador"]
+        # Zonas ciegas: dónde la ausencia de activación no significa nada (caída de señal, tSNR bajo, cavidad).
+        dirs_afni = list(dict.fromkeys(os.path.dirname(mp["stats"]) for mp in mapas if mp.get("stats")))
+        if dirs_afni:
+            ZC = os.path.join(caso, "zonas_ciegas")
+            correr([PYD, os.path.join(AQUI, "zonas_ciegas.py"), "--afni", *dirs_afni, "--anat", anat, "--salida", ZC,
+                    "--parenquima", par, "--csf", os.path.join(CA, "fast_pve_0.nii.gz"),
+                    "--nombres", *[next(mp["serie"] for mp in mapas if os.path.dirname(mp.get("stats", "")) == d) for d in dirs_afni]]
+                   + (["--lesion", lesion] if lesion else [])
+                   + (["--rois", os.path.join(caso, "lateralidad", "rois_t1.nii.gz")] if lat else []), log)
+            args += ["--zonas", ZC]
+            # Robustez: variantes del análisis sobre el registro ya hecho (las series quedan en la caché del GLM).
+            if m.get("robustez", True) and blur == 4:
+                rob = []
+                for d in dirs_afni:
+                    subs = [mp["subbrick"] for mp in mapas if os.path.dirname(mp.get("stats", "")) == d and mp.get("subbrick")]
+                    RB = os.path.join(caso, "robustez", os.path.basename(os.path.dirname(os.path.dirname(d))))
+                    E.poner("reporte", detalle=f"Mapa de robustez: 6 variantes del análisis ({len(rob) + 1} de {len(dirs_afni)})")
+                    try:
+                        correr([PYD, os.path.join(AQUI, "robustez.py"), "--afni", d, "--subbrick", *dict.fromkeys(subs), "--salida", RB]
+                               + (["--rois", os.path.join(caso, "lateralidad", "rois_t1.nii.gz")] if lat else []), log)
+                        rob.append(RB)
+                    except Exception as e:   # la robustez es una capa extra: si falla, el reporte sale sin ella
+                        with open(log, "a") as f:
+                            f.write(f"\nrobustez omitida en {d}: {e}\n")
+                if rob:
+                    args += ["--robustez", *rob]
+        # Atlas Harvard-Oxford en el paciente para nombrar giros, si ya hay registro al MNI (lo hace la lateralidad).
+        RG = os.path.join(CA, "reg_lesion_" + huella_volumen(lesion)) if lesion else CA
+        if os.path.exists(os.path.join(RG, "mni2t1_warp.nii.gz")):
+            hot = os.path.join(RG, "ho_t1.nii.gz")
+            if not os.path.exists(hot):
+                correr([PYD, os.path.join(AQUI, "atlas_sujeto.py"), "--t1", anat, "--warp",
+                        os.path.join(RG, "mni2t1_warp.nii.gz"), "--salida", hot], log, env_fsl())
+            args += ["--atlas", hot]
         if lat:
             args += ["--lat", lat]
         if trac:
             args += ["--tractos", trac]
         if m.get("limites"):
             args += ["--limites", m["limites"]]
-        args += ["--bisturi", BI]
+        args += ["--bisturi", BI, "--manifiesto", os.path.join(caso, "caso.json")]
         correr(args, log)
         E.poner("reporte", estado="listo", detalle="Visor 3D, bisturí virtual, lateralidad" + (", reposo" if rep_info else "") + " y control de calidad")
         E.d.update(estado="listo", fin=time.time(), reporte="reporte/index.html")
@@ -577,29 +875,12 @@ def manifiesto_demo():
 
 
 def sembrar_demo():
-    """Deja en la caché los resultados ya calculados de ds000114 (blur 4), con las mismas huellas que usaría procesar()."""
-    m = manifiesto_demo()
-    P = DEMO_PREVIO
-    previos = [f"{P}/sub-07_ses-test", f"{P}/motor/sub-07_ses-test"]
-    for c, prev in zip(m["corridas"], previos):
-        meta = json.load(open(c["sidecar"]))
-        meta = {k: meta[k] for k in ("RepetitionTime", "SliceTiming", "EchoTime") if k in meta}
-        clave = huella(c["bold"], c["events"], 4.0, c["nombres"], meta)
-        d = os.path.join(CACHE, "fmri", clave); os.makedirs(d, exist_ok=True)
-        enlazar(prev, os.path.join(d, "sub-caso"))
-        print("fmri", c["nombre"], clave)
-    anat = f"{previos[0]}/afni/anat.nii.gz"
-    CA = os.path.join(CACHE, "anat", huella_volumen(anat)); os.makedirs(CA, exist_ok=True)
-    for f in ("t1_brain.nii.gz", "fast_pve_0.nii.gz", "fast_pve_1.nii.gz", "fast_pve_2.nii.gz", "parenquima.nii.gz",
-              "mni2t1_warp.nii.gz", "t12mni.mat", "t12mni_warp.nii.gz"):
-        if os.path.exists(f"{P}/lateralidad/{f}"):
-            shutil.copy(f"{P}/lateralidad/{f}", CA)
-    print("anat", CA)
-    d = m["dwi"]
-    clave = huella(d["dwi"], d["bval"], d["bvec"], m["t1"], huella_volumen(anat))
-    os.makedirs(os.path.join(CACHE, "tractos"), exist_ok=True)
-    enlazar(os.path.realpath(f"{P}/tractos"), os.path.join(CACHE, "tractos", clave))
-    print("tractos", clave)
+    """Calienta la caché con las entradas actuales sin atribuir análisis antiguos a otra anatomía."""
+    os.makedirs(CACHE, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=CACHE, prefix="demo-") as d:
+        with open(os.path.join(d, "caso.json"), "w") as f:
+            json.dump({**manifiesto_demo(), "robustez": False}, f)
+        procesar(d)
 
 
 if __name__ == "__main__":

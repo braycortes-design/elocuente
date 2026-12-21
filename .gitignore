@@ -21,3 +21,6 @@ entregas/
 
 # Configuración local (clave del servidor de análisis)
 config.json
+
+# Logs (el del servidor imprime la clave)
+*.log

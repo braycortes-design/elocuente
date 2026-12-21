@@ -5,13 +5,11 @@
 # Uso: bash suite_demo.sh  [CASO=~/casos/suite/demo_cli]
 # Datos: ds000114 de OpenNeuro en SUITE_DEMO_BIDS (por defecto ~/datos/ds000114):
 #   aws s3 sync --no-sign-request s3://openneuro.org/ds000114 ~/datos/ds000114 --exclude "*" --include "sub-07/ses-test/*" --include "*.json" --include "*.tsv" --include "dwi.bv*"
-# Si existe la corrida previa (~/casos/demo_ds000114/blur4) se siembra en la caché y tarda segundos;
-# si no, calcula todo (AFNI, FSL y DIPY).
+# La primera ejecución calcula los resultados. Las siguientes reutilizan la caché versionada.
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 PYD=${SUITE_PYD:-$HOME/venvs/dipy/bin/python}
 CASO=${CASO:-$HOME/casos/suite/demo_cli}
-[ -d "$HOME/casos/demo_ds000114/blur4" ] && $PYD "$AQUI/suite.py" --sembrar-demo
 mkdir -p "$CASO"
 $PYD -c "
 import json, sys; sys.path.insert(0, '$AQUI'); import suite

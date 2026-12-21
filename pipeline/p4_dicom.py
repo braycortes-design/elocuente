@@ -7,6 +7,8 @@ cuando éste se exporta con ese marco):
      activación en escala caliente desde el umbral, tractos en color fijo. Para leer en el PACS.
   2. «Navegación» (MR Image Storage, MONOCHROME2, 16 bit): el T1 con activación y tractos grabados a
      intensidad máxima. Es lo que importan Brainlab, StealthStation y similares, que no aceptan color.
+  3. «BOLD <paradigma>» (Secondary Capture RGB, una serie por mapa): T1 sin cráneo en gris y la activación en
+     escala arcoíris desde el umbral hasta el t máximo, con barra de color, como las series BOLD del escáner.
 Cada imagen lleva la leyenda «NO DIAGNÓSTICO - DEMOSTRACIÓN» mientras no haya validación local.
 
 Uso: python p4_dicom.py --t1 T1.nii.gz --salida DIR --paciente "DEMO^DS000114" --id DEMO07 \
@@ -23,7 +25,7 @@ import pydicom
 from PIL import Image, ImageDraw, ImageFont
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian, generate_uid
-from scipy.ndimage import binary_erosion, label, map_coordinates
+from scipy.ndimage import binary_dilation, binary_erosion, label, map_coordinates
 
 SC = "1.2.840.10008.5.1.4.1.1.7"    # Secondary Capture Image Storage
 MR = "1.2.840.10008.5.1.4.1.1.4"    # MR Image Storage
@@ -38,14 +40,36 @@ def caliente(x):
     return np.concatenate([np.full_like(x, 255), 80 + 175 * x, 40 * x], -1)
 
 
-def remuestrear(ruta, ref):
+def arcoiris(x):
+    """0..1 -> azul, cian, verde, amarillo, rojo (escala «jet» de las series BOLD del escáner)."""
+    x = np.clip(x, 0, 1)
+    r = np.clip(1.5 - np.abs(4 * x - 3), 0, 1)
+    g = np.clip(1.5 - np.abs(4 * x - 2), 0, 1)
+    b = np.clip(1.5 - np.abs(4 * x - 1), 0, 1)
+    return np.stack([r, g, b], -1) * 255
+
+
+def barra_color(im, u, tope, F):
+    """Barra horizontal arriba a la derecha con el umbral y el t máximo."""
+    W, H = im.size
+    ancho, alto = max(60, W // 4), max(6, H // 60)
+    x0, y0 = W - ancho - 8, int(F.size * 1.6) + 6   # debajo de la leyenda
+    grad = arcoiris(np.linspace(0, 1, ancho))[None].repeat(alto, 0).astype(np.uint8)
+    im.paste(Image.fromarray(grad), (x0, y0))
+    d = ImageDraw.Draw(im)
+    d.text((x0, y0 + alto + 2), f"{u:.1f}", font=F, fill=(230, 230, 230))
+    txt = f"{tope:.1f}"
+    d.text((x0 + ancho - d.textlength(txt, font=F), y0 + alto + 2), txt, font=F, fill=(230, 230, 230))
+
+
+def remuestrear(ruta, ref, orden=1):
     img = nib.load(ruta)
     d = np.asanyarray(img.dataobj).astype(np.float32).squeeze()
     if d.shape == ref.shape and np.allclose(img.affine, ref.affine, atol=1e-3):
         return d
     ijk = np.indices(ref.shape).reshape(3, -1).T
     m = np.linalg.inv(img.affine) @ ref.affine
-    return map_coordinates(d, nib.affines.apply_affine(m, ijk).T, order=1, mode="constant").reshape(ref.shape)
+    return map_coordinates(d, nib.affines.apply_affine(m, ijk).T, order=orden, mode="constant").reshape(ref.shape)
 
 
 def fuente(n):
@@ -98,6 +122,8 @@ def main():
 
     rgb = np.repeat((gris * 255)[..., None], 3, -1)
     quemado = gris * 3000
+    cerebro = t1 > 0 if (t1 == 0).mean() > 0.3 else np.ones(t1.shape, bool)   # el anat de AFNI ya viene sin cráneo
+    por_mapa = []
     for m in a.mapa:
         nombre, resto = m.split("=", 1)
         ruta, umbral = resto.rsplit(":", 1)
@@ -113,6 +139,13 @@ def main():
         c = caliente((t - u) / max(tope - u, 1e-3))
         rgb = np.where(sup[..., None], 0.35 * rgb + 0.65 * c, rgb)
         quemado = np.where(sup, 4095, quemado)
+        # Serie propia del paradigma: t suavizado (cúbico) sobre el T1 sin cráneo, escala arcoíris opaca.
+        ts = remuestrear(ruta, ref, orden=3)
+        sup_s = (ts > u) & cerebro & (binary_dilation(sup, iterations=2) if sup.any() else sup)
+        tmax = float(ts[sup_s].max()) if sup_s.any() else u + 1
+        g = np.repeat((np.where(cerebro, gris ** 1.25 * 0.82, 0) * 255)[..., None], 3, -1)   # gris más sobrio, como el escáner
+        cm = arcoiris((ts - u) / max(tmax - u, 1e-3))
+        por_mapa.append((nombre, np.clip(np.where(sup_s[..., None], cm, g), 0, 255).astype(np.uint8), u, tmax))
         print(f"mapa {nombre}: {int(sup.sum())} voxeles sobre t>{u}")
     for tr in a.tracto:
         nombre, ruta = tr.split("=", 1)
@@ -143,8 +176,12 @@ def main():
     fecha = dt.datetime.now()
     F = fuente(max(9, t1.shape[0] // 22))
     hechos = []
-    for tipo, sop, desc, n in (("color", SC, "Elocuente fusion fMRI+tractos (demo)", a.serie),
-                               ("navegacion", MR, "Elocuente navegacion T1+fMRI+tractos (demo)", a.serie + 1)):
+    import unicodedata
+    plano_ascii = lambda t: unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
+    series = [("color", SC, "Elocuente fusion fMRI+tractos (demo)", a.serie, None),
+              ("navegacion", MR, "Elocuente navegacion T1+fMRI+tractos (demo)", a.serie + 1, None)]
+    series += [(f"bold{i}", SC, f"BOLD {plano_ascii(nom)}", a.serie + 2 + i, (vol, u, tm)) for i, (nom, vol, u, tm) in enumerate(por_mapa)]
+    for tipo, sop, desc, n, propio in series:
         carpeta = os.path.join(a.salida, f"{n}_{tipo}")
         os.makedirs(carpeta, exist_ok=True)
         serie = generate_uid()
@@ -158,10 +195,13 @@ def main():
             ds.SliceThickness = dz
             ds.SliceLocation = round(float(pos[2]), 4)
             ds.InstanceNumber = k + 1
-            if tipo == "color":
-                plano = np.ascontiguousarray(rgb[::-1, ::-1, k].transpose(1, 0, 2))
+            if tipo == "color" or propio is not None:
+                fuente_rgb = rgb if propio is None else propio[0]
+                plano = np.ascontiguousarray(fuente_rgb[::-1, ::-1, k].transpose(1, 0, 2))
                 im = Image.fromarray(plano)
                 ImageDraw.Draw(im).text((4, 2), LEYENDA, font=F, fill=(255, 255, 0))
+                if propio is not None:
+                    barra_color(im, propio[1], propio[2], F)
                 plano = np.asarray(im)
                 ds.SamplesPerPixel, ds.PhotometricInterpretation, ds.PlanarConfiguration = 3, "RGB", 0
                 ds.BitsAllocated = ds.BitsStored = 8

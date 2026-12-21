@@ -26,11 +26,13 @@ UMBRAL_LAG1 = 0.10
 UMBRAL_VECINOS = 0.10
 
 
-def metricas(ruta, quitar=4):
+def metricas(ruta, quitar=4, tr=None):
     img = nib.load(ruta)
     d = np.asanyarray(img.dataobj).astype(np.float32)[..., quitar:]
     zooms = img.header.get_zooms()
-    tr = float(zooms[3]) if len(zooms) > 3 and zooms[3] > 0.3 else None
+    if tr is None and len(zooms) > 3:
+        factor = {"sec": 1, "msec": 1e-3, "usec": 1e-6}.get(img.header.get_xyzt_units()[1])
+        tr = float(zooms[3]) * factor if factor and zooms[3] > 0 else None
     media = d.mean(-1)
     masc = media > np.percentile(media, 70)
     t = np.arange(d.shape[-1], dtype=np.float32)
@@ -58,6 +60,23 @@ def metricas(ruta, quitar=4):
         p = np.abs(np.fft.rfft(g - g.mean())) ** 2
         frac = float(p[(f >= .01) & (f <= .1)].sum() / p[f >= .01].sum())
     apto = lag1 >= UMBRAL_LAG1 and vec >= UMBRAL_VECINOS
+    # Entrada: volúmenes cortados o vacíos (algún corte con cerebro cae por debajo del 30 % de su mediana en el
+    # tiempo) y escalado bajo en datos enteros (con media < 1000 el redondeo actúa como ruido; foro de AFNI).
+    malos = np.zeros(d.shape[-1], bool)
+    for z in range(d.shape[2]):
+        mz = masc[:, :, z]
+        if mz.sum() < 50:
+            continue
+        serie = d[:, :, z][mz].mean(0)
+        malos |= serie < 0.3 * np.median(serie)
+    incompletos = [int(i) + quitar for i in np.flatnonzero(malos)]
+    entero = np.issubdtype(img.get_data_dtype(), np.integer) and float(img.dataobj.slope or 1) == 1.0
+    media_cerebro = float(np.median(d[masc]))
+    avisos_entrada = []
+    if incompletos:
+        avisos_entrada.append(f"volúmenes vacíos o incompletos: {', '.join(str(i + 1) for i in incompletos)}")
+    if entero and media_cerebro < 1000:
+        avisos_entrada.append(f"intensidad media del cerebro {media_cerebro:.0f} en enteros: el redondeo pesa como ruido")
     motivos = []
     if lag1 < UMBRAL_LAG1:
         motivos.append(f"autocorrelación a 1 TR {lag1:.2f} (< {UMBRAL_LAG1}): la serie se comporta como ruido blanco")
@@ -68,6 +87,7 @@ def metricas(ruta, quitar=4):
         "tsnr": round(tsnr, 1), "autocorr_lag1": round(lag1, 3), "corr_vecinos": round(vec, 3),
         "frac_baja": None if frac is None else round(frac, 3),
         "apto_reposo": bool(apto), "motivos": motivos,
+        "volumenes_incompletos": incompletos, "media_cerebro": round(media_cerebro, 1), "avisos_entrada": avisos_entrada,
     }
 
 

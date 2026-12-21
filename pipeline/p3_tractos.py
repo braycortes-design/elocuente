@@ -10,7 +10,8 @@ Cadena (todo abierto, corre en Linux ARM64 o x86-64):
   3. CSD (Tournier 2007) con respuesta automática y tractografía probabilística sembrada dentro de cada
      tracto del atlas (probabilidad > 25 %).
   4. Filtro anatómico: la fibra debe quedarse en el territorio del tracto y tocar sus dos extremos
-     (CST: tronco y corteza; arqueado: frontal y temporal).
+     (CST: tronco y corteza; arqueado: frontal y temporal), y no entrar al otro hemisferio (más de 4 mm
+     después de la línea media del MNI; en el CST sólo por encima de z = -35, para respetar la decusación).
   5. Registro rígido b0 -> T1 (DIPY, información mutua) para entregar las fibras en el espacio del T1 del
      paciente, el mismo de los mapas fMRI y de la neuronavegación.
 Salida: .tck por tracto (mm del T1), mapa de densidad NIfTI por tracto en la rejilla del T1, metricas.json.
@@ -45,6 +46,7 @@ from nibabel.streamlines import Tractogram, save as guardar_fibras
 FSL = os.environ.get("FSLDIR", os.path.expanduser("~/fsl"))
 JHU = f"{FSL}/data/atlases/JHU/JHU-ICBM-tracts-prob-1mm.nii.gz"
 FA_MNI = f"{FSL}/data/standard/FMRIB58_FA_1mm.nii.gz"
+MEDIA_MM, Z_BULBO = 4.0, -35.0   # tolerancia en la línea media y altura bajo la cual no se aplica
 # índice en el atlas JHU, eje y lado de los extremos que la fibra debe tocar, largo mínimo (mm)
 TRACTOS = {
     "CST_izq": (2, [("z", "bajo"), ("z", "alto")], 60),
@@ -159,7 +161,8 @@ def main():
     nib.save(nib.Nifti1Image(b0.astype(np.float32), afin), S("b0.nii.gz"))
 
     # Tensor con b <= 1200 (la DKI de Philips trae b2000; el tensor se ajusta mejor con la capa baja).
-    sel_dti = bvals <= 1200
+    # Sin capa <= 1200 (p. ej. b1500 + b3000 en series separadas), la capa más baja.
+    sel_dti = bvals <= max(1200, float(bvals[bvals >= 50].min()) + 100)
     g_dti = gradient_table(bvals[sel_dti], bvecs=bvecs[sel_dti], b0_threshold=50)
     tfit = TensorModel(g_dti).fit(data[..., sel_dti], mask=masc)
     fa = np.nan_to_num(tfit.fa).astype(np.float32)
@@ -173,6 +176,17 @@ def main():
         sh(f"invwarp -w {S('fa2mni_warp')} -o {S('mni2fa_warp')} -r {S('fa.nii.gz')}")
         sh(f"applywarp -i {JHU} -r {S('fa.nii.gz')} -w {S('mni2fa_warp')} -o {S('jhu_en_dwi')} --interp=trilinear")
     jhu = np.asanyarray(nib.load(S("jhu_en_dwi.nii.gz")).dataobj).astype(np.float32) / 100.0
+    # Hemisferios del MNI en difusión: 1 = derecho pasando 4 mm la línea media, 2 = izquierdo (sobre el bulbo).
+    if not os.path.exists(S("hemisferios_en_dwi.nii.gz")):
+        ref = nib.load(FA_MNI)
+        xyz = nib.affines.apply_affine(ref.affine, np.indices(ref.shape[:3]).reshape(3, -1).T).reshape(*ref.shape[:3], 3)
+        hemi = np.zeros(ref.shape[:3], np.uint8)
+        arriba = xyz[..., 2] > Z_BULBO
+        hemi[arriba & (xyz[..., 0] > MEDIA_MM)] = 1
+        hemi[arriba & (xyz[..., 0] < -MEDIA_MM)] = 2
+        nib.save(nib.Nifti1Image(hemi, ref.affine), S("hemisferios_mni.nii.gz"))
+        sh(f"applywarp -i {S('hemisferios_mni')} -r {S('fa.nii.gz')} -w {S('mni2fa_warp')} -o {S('hemisferios_en_dwi')} --interp=nn")
+    hemi = np.asanyarray(nib.load(S("hemisferios_en_dwi.nii.gz")).dataobj).astype(np.uint8)
     print("Atlas en difusión", flush=True)
 
     # CSD sobre b0 + la capa elegida (la más alta si no se indica).
@@ -205,7 +219,7 @@ def main():
     print("Registro b0 -> T1 listo", flush=True)
 
     inv_afin = np.linalg.inv(afin)
-    metricas = {"eddy": m_eddy, "capa_csd": capa, "orden_sh": orden, "voxel_dwi_mm": [round(float(z), 2) for z in img.header.get_zooms()[:3]],
+    metricas = {"linea_media": {"tolerancia_mm": MEDIA_MM, "z_bulbo_mni": Z_BULBO}, "eddy": m_eddy, "capa_csd": capa, "orden_sh": orden, "voxel_dwi_mm": [round(float(z), 2) for z in img.header.get_zooms()[:3]],
                 "direcciones_csd": int((~b0s[sel]).sum()), "tractos": {}}
     rng = np.random.default_rng(42)
     for nombre, (idx, ext, largo_min) in TRACTOS.items():
@@ -215,6 +229,7 @@ def main():
         if semilla.sum() < 20:
             metricas["tractos"][nombre] = {"fibras": 0, "motivo": "territorio del atlas vacío"}
             continue
+        contra = hemi == (1 if nombre.endswith("_izq") else 2)
         regiones = []
         for eje, lado in ext:
             k = "xyz".index(eje)
@@ -228,10 +243,13 @@ def main():
         semillas = utils.seeds_from_mask(semilla, afin, density=a.densidad)
         fibras = Streamlines(LocalTracking(dg, alto, semillas, afin, step_size=1.0, max_cross=1, random_seed=7))
         fibras = Streamlines([s for s in fibras if length(s) >= largo_min])
-        buenas = []
+        buenas, cruzan = [], 0
         for s in fibras:
             v = nib.affines.apply_affine(inv_afin, s)
             if toca(v, territorio).mean() < a.dentro:
+                continue
+            if toca(v, contra).any():
+                cruzan += 1
                 continue
             if all(toca(v, r).any() for r in regiones):
                 buenas.append(s)
@@ -254,6 +272,7 @@ def main():
             v = np.clip(np.round(nib.affines.apply_affine(inv_afin, pts)).astype(int), 0, np.array(fa.shape) - 1)
             fa_med = round(float(fa[tuple(v.T)].mean()), 3)
         metricas["tractos"][nombre] = {"fibras": len(buenas), "candidatas": len(fibras), "semillas": int(len(semillas)),
+                                       "cruzan_linea_media": cruzan,
                                        "largo_medio_mm": round(float(np.mean(length(buenas))), 1) if len(buenas) else None,
                                        "fa_media": fa_med, "vol_ml": round(float((dens > 0).sum()) * float(np.prod(t1i.header.get_zooms()[:3])) / 1000, 1)}
         print(nombre, metricas["tractos"][nombre], flush=True)

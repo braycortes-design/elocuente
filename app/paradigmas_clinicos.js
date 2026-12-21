@@ -108,7 +108,7 @@
     },
     {
       id: "cl_leng_oraciones", nombre: "Lenguaje · completar oraciones",
-      descripcion: "Cuatro oraciones incompletas por bloque de 20 s, 6 ciclos (4 min, ASFNR), contra cadenas de símbolos. Activa frontal inferior (Broca) y temporal posterior (Wernicke).",
+      descripcion: "Cuatro oraciones por bloque de 20 s frente a cadenas de símbolos. Incluye un control inicial y 6 ciclos, 4 min 20 s en total. Explora la red frontotemporal del lenguaje.",
       instrucciones: "Vas a leer oraciones a las que les falta la última palabra.\nPiensa la palabra que falta, sin hablar ni mover la boca.\nCuando veas símbolos #### solo míralos, sin pensar en palabras.",
       clinico: { dominio: "lenguaje", regiones: ["broca", "wernicke"], requiere: ["lee"], nivel_asfnr: 1, fuente: ASFNR_LENG },
       secuencia: [{ condicion: "control_simbolos", duracion: 20, estimulo: { clase: "secuencia", items: SIN_SENTIDO, cada: 5 } },
@@ -120,7 +120,7 @@
     },
     {
       id: "cl_leng_palabras", nombre: "Lenguaje · generación silenciosa de palabras",
-      descripcion: "Pensar palabras que empiecen con la letra (10 s por letra) contra un símbolo sin sentido. 6 ciclos, 4 min, como la ASFNR. La tarea más robusta para Broca y lateralización.",
+      descripcion: "Pensar palabras que empiecen con la letra indicada (10 s por letra) frente a un símbolo. Un control inicial y 6 ciclos duran 4 min 20 s. Complementar con otra tarea de lenguaje.",
       instrucciones: "Vas a ver una letra.\nPiensa todas las palabras que puedas que empiecen con esa letra, sin hablar y sin mover la boca.\nCuando veas el símbolo #, solo míralo y no pienses en palabras.",
       clinico: { dominio: "lenguaje", regiones: ["broca", "frontal"], requiere: [], nivel_asfnr: 1, fuente: ASFNR_LENG },
       secuencia: [{ condicion: "control_simbolo", duracion: 20, estimulo: { clase: "texto", texto: "#" } },
@@ -132,7 +132,7 @@
     },
     {
       id: "cl_leng_rimas", nombre: "Lenguaje · decisión de rima",
-      descripcion: "Cinco pares de palabras por bloque de 20 s (ASFNR): ¿riman? botón 1 sí, 2 no, contra pares de líneas. Fonología: frontal inferior y supramarginal. Registra respuestas: comprueba que el paciente colabora.",
+      descripcion: "Cinco pares de palabras por bloque de 20 s frente a pares de líneas. Un control inicial y 6 ciclos duran 4 min 20 s. La botonera registra respuestas para revisar el desempeño en ambas condiciones.",
       instrucciones: "Verás dos palabras. Si riman, aprieta el botón 1. Si no riman, el botón 2.\nCuando veas líneas, aprieta el 1 si las dos mitades son iguales y el 2 si son distintas.",
       clinico: { dominio: "lenguaje", regiones: ["broca", "parietal_inf"], requiere: ["lee", "botones"], nivel_asfnr: 2, fuente: ASFNR_LENG },
       secuencia: [{ condicion: "control_lineas", duracion: 20, estimulo: { clase: "secuencia", items: LINEAS, cada: 4 } },
@@ -144,15 +144,15 @@
     },
     {
       id: "cl_leng_antonimos", nombre: "Lenguaje · generar antónimos (pediátrico)",
-      descripcion: "Pensar el contrario de cada palabra: 10 palabras de 2 s por bloque, 4 bloques (2:40), protocolo pediátrico de la ASFNR. Semántica: frontal inferior y temporal.",
+      descripcion: "Pensar el contrario de cada palabra. Diez palabras de 2 s por bloque. El reposo inicial y los 4 ciclos duran 3 min. Adaptación de la tarea pediátrica de la ASFNR.",
       instrucciones: "Verás una palabra. Piensa su contrario, sin hablar.\nPor ejemplo: ALTO → bajo.\nCon la cruz, descansa.",
       clinico: { dominio: "lenguaje", regiones: ["broca", "wernicke"], requiere: ["lee"], nivel_asfnr: 2, fuente: ASFNR_LENG },
       secuencia: ciclo(4, { condicion: "antonimos", duracion: 20, estimulo: { clase: "secuencia", items: ANTONIMOS[0], cada: 2, sub: "piensa el contrario" } }),
       _porRep: ANTONIMOS
     },
     {
-      id: "cl_visual_tablero", nombre: "Visual · tablero a 8 Hz",
-      descripcion: "Tablero radial que parpadea a 8 Hz contra fijación gris. Corteza visual primaria; ayuda a planear lesiones occipitales.",
+      id: "cl_visual_tablero", nombre: "Visual · tablero a 8 inversiones por segundo",
+      descripcion: "Tablero radial con cambios de contraste cada 125 ms frente a fijación. Verificar tolerancia y riesgo de fotosensibilidad con el equipo médico antes de usarlo.",
       instrucciones: "Mira siempre el punto rojo del centro.\nVas a ver un tablero que parpadea; no lo sigas con los ojos.",
       clinico: { dominio: "visual", regiones: ["occipital"], requiere: ["vision"], fuente: "Estimulación visual de campo completo estándar" },
       secuencia: ciclo(6, { condicion: "tablero", duracion: 20, estimulo: { clase: "secuencia", items: parpadeo(20, 8), cada: 0.125 } },
@@ -160,7 +160,7 @@
     },
     {
       id: "cl_reposo", nombre: "Reposo (resting-state) · 6 min",
-      descripcion: "Seis minutos con los ojos abiertos mirando la cruz. Respaldo cuando la tarea falla o el paciente no colabora: redes motora y de lenguaje por ICA.",
+      descripcion: "Seis minutos con los ojos abiertos mirando la cruz, antes de las tareas y del contraste. Elocuente estima redes motora y de lenguaje por conectividad con semillas. Uso complementario.",
       instrucciones: "Mira la cruz y quédate quieto.\nNo tienes que hacer nada; deja que tu mente divague, pero no te duermas.",
       clinico: { dominio: "reposo", regiones: [], requiere: [], pasivo: true, fuente: "rs-fMRI como respaldo del mapeo prequirúrgico" },
       secuencia: [{ condicion: R, duracion: 360, estimulo: { clase: "fijacion" } }]

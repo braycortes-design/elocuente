@@ -567,7 +567,10 @@ function revisarMonitores() {
         const el = $("ligaHttps");
         if (!j.dns || !el) return;
         const https = "https://" + j.dns + ":8791" + location.pathname;
-        el.innerHTML = ` Ábrela aquí: <a href="${https}">${https.replace("https://", "")}</a>`;
+        // Solo se ofrece si este navegador resuelve el nombre de Tailscale.
+        return fetch("https://" + j.dns + ":8791/nombre", { mode: "no-cors", cache: "no-store" }).then(() => {
+          el.innerHTML = ` Ábrela aquí: <a href="${https}">${https.replace("https://", "")}</a>`;
+        });
       }).catch(() => {});
     return solo("Sin detección de monitores",
       "Abriste la consola por <b>http</b>; el navegador sólo deja ver los monitores por https o en localhost." +
@@ -836,7 +839,7 @@ function recordarCorrida(r, abortado, eventsTsv) {
   const dominio = pl.clinico?.dominio || (/leng|palabra|verbo|rima|oraci|ant[oó]nim/i.test(nombre) ? "lenguaje" : /reposo|resting/i.test(nombre) ? "reposo" : /visual|tablero/i.test(nombre) ? "visual" : "motor");
   const lista = JSON.parse(localStorage.getItem("pf_corridas") || "[]");
   lista.unshift({ fecha: Date.now(), nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, sujeto: r.ajustes.sujeto || "",
-    run: r.ajustes.run || 1, triggers: r.triggers.length, abortado: !!abortado, events_tsv: eventsTsv });
+    run: r.ajustes.run || 1, triggers: r.triggers.length, pulsos: r.triggers, simulada: !!r.ajustes.simular, abortado: !!abortado, events_tsv: eventsTsv });
   try { localStorage.setItem("pf_corridas", JSON.stringify(lista.slice(0, 12))); } catch (e) { /* almacenamiento lleno */ }
 }
 function descargar(n, c, t) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; a.click(); }
@@ -863,5 +866,6 @@ Tema.alCambiar(() => pintarTodo());
   cambiarPestana("editor"); montarEditor(); pintarTodo(); pintarConexion();
 })();
 </script>
+<script src="nav_dock.js"></script><!-- mini navegador del CUID NeuroHub (copia de ~/cuidhub/static/nav_dock.js; por HTTPS no se puede cargar del hub) -->
 </body>
 </html>

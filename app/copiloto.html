@@ -235,7 +235,7 @@ function pintar() {
           Potencia estimada a ${eq.campo} T: <b style="color:${colorPot(pot)}">${pct(pot)}</b>
           <div class="barra"><i style="width:${pct(pot)};background:${colorPot(pot)}"></i></div>
           <span class="tenue">t esperada en el pico ≈ ${tmin.toFixed(1)} (umbral ${Diseno.UMBRAL_T})${repetir ? `. <b>Haga 2 corridas</b> (potencia con dos ≈ ${pct(potDos(tmin))}).` : ""}</span>
-        </div></div>` : `<p class="chico tenue">Sin modelo de tarea: se analiza por ICA / conectividad.</p>`}
+        </div></div>` : `<p class="chico tenue">El reposo se analiza por conectividad con semillas motoras y de lenguaje.</p>`}
       <ul class="avisos">${an.avisos.filter((a) => !(repetir && a.txt.includes("potencia"))).map((a) => `<li class="${a.nivel}">${esc(a.txt)}</li>`).join("")}</ul>
       <div class="fila">
         <button class="b prim chico" data-abrir="${f.id}">Abrir en la consola</button>
@@ -451,5 +451,6 @@ Tema.boton($("bTema"));
 Tema.alCambiar(() => { pintar(); pintarSync(); });
 pintar(); pintarSync();
 </script>
+<script src="nav_dock.js"></script><!-- mini navegador del CUID NeuroHub (copia de ~/cuidhub/static/nav_dock.js; por HTTPS no se puede cargar del hub) -->
 </body>
 </html>

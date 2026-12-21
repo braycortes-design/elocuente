@@ -85,7 +85,7 @@ function cmap(hex){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5)
 (async()=>{
   document.getElementById('titulo').textContent=D.titulo;
   const nv=new niivue.Niivue({backColor:[0.04,0.04,0.045,1],crosshairColor:[1,1,1,0.28],crosshairWidth:1,crosshairGap:10,isForceSliceMM:true,
-    isOrientationTextVisible:false,isRadiologicalConvention:true,
+    isOrientationTextVisible:false,isRadiologicalConvention:true,sagittalNoseLeft:true,
     dragMode:0,isColorbar:false,show3Dcrosshair:false,multiplanarShowRender:niivue.SHOW_RENDER.NEVER,multiplanarPadPixels:6});
   await nv.attachTo('gl');
   nv.setRadiologicalConvention(true);

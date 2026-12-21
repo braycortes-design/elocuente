@@ -16,8 +16,10 @@ Config: ~/.config/suite_fmri/config.json  (se crea con una clave nueva la primer
 """
 import argparse
 import http.server
+import glob
 import json
 import mimetypes
+import math
 import os
 import queue
 import re
@@ -38,7 +40,7 @@ CASOS = os.environ.get("SUITE_CASOS", f"{H}/casos/suite")
 APP = os.path.join(os.path.dirname(AQUI), "app")
 CONFIG = f"{H}/.config/suite_fmri/config.json"
 PYD = f"{H}/venvs/dipy/bin/python"
-ROLES = re.compile(r"^(t1|dwi|lesion|bold\d{1,2})$")
+ROLES = re.compile(r"^(t1|dwi|lesion|flair|bold_inverso|bold\d{1,2}|physlog\d{1,2})$")
 ID = re.compile(r"^[0-9a-f]{16}$")
 # Programa de AFNI/FSL/DIPY que aparece en la bitácora → qué está haciendo, para la consola.
 PASOS = [("3dToutcount", "buscando volúmenes fuera de equilibrio"), ("3dTshift", "corrigiendo el tiempo de corte"),
@@ -207,7 +209,7 @@ class Manejador(http.server.BaseHTTPRequestHandler):
             return None if partes[0] == "api" else self.json_({"error": "no existe"}, 404)
         if partes[1:] == ["salud"]:
             import suite
-            demo = all(os.path.exists(x) for x in (suite.DEMO_BIDS, suite.DEMO_PREVIO))
+            demo = os.path.isfile(suite.manifiesto_demo()["t1"])
             return self.json_({"ok": True, "nombre": "Elocuente", "demo": demo,
                                "pacs": bool(self.server.config.get("pacs")), "ocupado": bool(corriendo[0]), "en_cola": len(en_cola)})
         if len(partes) >= 4 and partes[1] == "casos" and ID.match(partes[2]):
@@ -289,7 +291,33 @@ class Manejador(http.server.BaseHTTPRequestHandler):
                 dom = c.get("dominio") if c.get("dominio") in ("lenguaje", "motor", "visual", "reposo") else "motor"
                 m["corridas"].append({"nombre": str(c.get("nombre") or f"Corrida {i + 1}")[:80], "dominio": dom,
                                       "paradigma": re.sub(r"[^A-Za-z0-9_]", "", c.get("paradigma") or "")[:30],
-                                      "bold": f"entradas/bold{i}", "events": e, "tr": float(c.get("tr") or 2.0)})
+                                      "bold": f"entradas/bold{i}", "events": e, "tr": float(c["tr"]) if c.get("tr") is not None else None})
+                si = c.get("sincronia") or {}
+                if isinstance(si, dict) and si:
+                    try:
+                        pulsos = [{"t": float(p["t"]), "origen": str(p["origen"])[:24]}
+                                  for p in si.get("pulsos") or []]
+                        if any(not math.isfinite(p["t"]) for p in pulsos):
+                            raise ValueError
+                        m["corridas"][-1]["sincronia"] = {
+                            "triggers": int(si.get("triggers") or 0), "detenida": bool(si.get("detenida")),
+                            "simulada": bool(si.get("simulada")), "pulsos": pulsos}
+                    except (ValueError, KeyError, TypeError, OverflowError):
+                        return self.json_({"error": "registro de pulsos inválido"}, 400)
+                de = c.get("desempeno") or {}
+                if de.get("hizo_tarea") in ("si", "parcial", "no"):
+                    m["corridas"][-1]["desempeno"] = {
+                        "entrenado": bool(de.get("entrenado")), "hizo_tarea": de["hizo_tarea"],
+                        "fuente": str(de.get("fuente") or "observación")[:40], "nota": str(de.get("nota") or "")[:200]}
+            if (q.get("indicacion") or "").strip():
+                m["indicacion"] = str(q["indicacion"]).strip()[:200]
+            if q.get("mano_dominante") in ("diestro", "zurdo", "ambidiestro"):
+                m["mano_dominante"] = q["mano_dominante"]
+            if q.get("estimulos_comprobados"):
+                m["estimulos_comprobados"] = True
+            if q.get("orden_cortes") in ("ascendente", "descendente", "impares_pares", "pares_impares"):
+                m["orden_cortes"] = q["orden_cortes"]
+                m["multibanda"] = max(1, min(8, int(q.get("multibanda") or 1)))
             json.dump(m, open(os.path.join(d, "caso.json"), "w"), indent=1, ensure_ascii=False)
             return self.json_({"id": cid})
         if len(partes) == 4 and partes[:2] == ["api", "casos"] and ID.match(partes[2]):
@@ -308,6 +336,14 @@ class Manejador(http.server.BaseHTTPRequestHandler):
                     m["dwi"] = "entradas/dwi"
                 if os.path.isdir(os.path.join(E, "lesion")):
                     m["lesion"] = "entradas/lesion"
+                elif os.path.isdir(os.path.join(E, "flair")):   # sin lesión dibujada: borrador desde el FLAIR
+                    m["lesion"], m["flair"] = "auto", "entradas/flair"
+                if os.path.isdir(os.path.join(E, "bold_inverso")):
+                    m["bold_inverso"] = "entradas/bold_inverso"
+                for i, c in enumerate(m["corridas"]):
+                    logs = sorted(glob.glob(os.path.join(E, f"physlog{i}", "**", "*.log"), recursive=True))
+                    if logs:
+                        c["physlog"] = os.path.relpath(logs[0], d)
                 json.dump(m, open(os.path.join(d, "caso.json"), "w"), indent=1, ensure_ascii=False)
                 encolar(partes[2])
                 return self.json_({"ok": True})

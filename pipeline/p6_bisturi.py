@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Paso 6 de la suite (bisturí virtual): cuánto margen hay entre la lesión y lo elocuente.
+"""Paso 6 de la suite (bisturí virtual). Proximidad entre máscaras en el T1.
 
-Para cada estructura elocuente del caso (cada mapa fMRI sobre el umbral, dentro del parénquima, y cada
+Para cada estructura del caso (cada mapa fMRI sobre su umbral, con su recorte perilesional, y cada
 haz reconstruido) calcula:
-  - con lesión: la distancia mínima borde a borde en mm, el volumen de la estructura que queda dentro de la
-    lesión y el par de puntos más cercanos (para que el visor salte ahí). Riesgo alto < 5 mm, intermedio
-    5–10 mm, bajo > 10 mm, que son los cortes que usa la literatura de mapeo prequirúrgico.
+  - con lesión: la distancia mínima entre centros de vóxeles en mm, el volumen de solapamiento y el
+    par de puntos más cercanos. Las categorías históricas de «riesgo» sólo ordenan las distancias.
+    No estiman la probabilidad de déficit ni establecen un margen quirúrgico seguro.
   - siempre: una nube de puntos de la superficie de cada estructura, con la que el visor mide en vivo la
     distancia desde la punta del «bisturí» (la cruz del visor) a cada estructura.
 
@@ -25,10 +25,10 @@ import nibabel as nib
 import numpy as np
 from scipy.ndimage import binary_erosion, distance_transform_edt, label, map_coordinates
 
-from p5_reporte import TRACTOS, COLOR, a_rejilla
+from p5_reporte import TRACTOS, COLOR, PARADIGMAS, a_rejilla
 
-RIESGO = (5.0, 10.0)        # mm: < 5 alto, 5–10 intermedio, > 10 bajo
-REJILLA_PUNTOS = 2.0        # mm: la superficie se submuestrea a esta rejilla (error del visor ≤ ~1 mm)
+RIESGO = (5.0, 10.0)        # Categorías del visor por proximidad en mm (<5, [5,10), ≥10)
+REJILLA_PUNTOS = 2.0        # mm, sólo para la visualización interactiva
 
 
 def riesgo(d):
@@ -51,11 +51,13 @@ def superficie_mm(mascara, ref):
     return base64.b64encode(np.round(xyz[np.sort(idx)] * 10).astype("<i2").tobytes()).decode()
 
 
-def cargar_lesion(ruta, ref):
+def cargar_mascara(ruta, ref):
     li = nib.load(ruta)
     d = np.asanyarray(li.dataobj).astype(np.float32).squeeze()
     if d.ndim == 4:
         d = d[..., 0]
+    if d.shape == ref.shape[:3] and np.allclose(li.affine, ref.affine, atol=1e-4, rtol=0):
+        return d > 0.5
     ijk = np.indices(ref.shape[:3]).reshape(3, -1).T
     v = map_coordinates(d, nib.affines.apply_affine(np.linalg.inv(li.affine) @ ref.affine, ijk).T, order=0, mode="constant")
     return v.reshape(ref.shape[:3]) > 0.5
@@ -101,19 +103,29 @@ def main():
     ref = nib.load(a.anat)
     zooms = ref.header.get_zooms()[:3]
     vol_ml = float(np.prod(zooms)) / 1000
-    par = np.asanyarray(nib.load(a.parenquima).dataobj) > 0
-    ent = json.load(open(a.entradas))
+    with open(a.entradas) as f:
+        ent = json.load(f)
 
     estructuras = []
+    from collections import Counter
+    por_dominio = Counter(mp["dominio"] for mp in ent["mapas"] if mp.get("fuente") != "reposo")
+    orden = Counter()
     for mp in ent["mapas"]:
+        reposo = mp.get("fuente") == "reposo"
+        var = "--reposo" if reposo else COLOR.get(mp["dominio"], COLOR["motor"])[1]
+        if not reposo and por_dominio[mp["dominio"]] > 1:   # mismo color por paradigma que en p5_reporte
+            k = orden[mp["dominio"]]; orden[mp["dominio"]] += 1
+            if k < len(PARADIGMAS):
+                var = PARADIGMAS[k][1]
         pi = nib.load(mp["par"])
         t = a_rejilla(np.asanyarray(pi.dataobj).astype(np.float32), pi.affine, ref)
-        m = (t > float(mp.get("umbral", a.umbral))) & par
+        # «par» ya está recortado por enmascarar.py. Aplicar FAST otra vez excluiría la
+        # señal conservada en el tumor y su vecindad, sesgando las distancias al alza.
+        m = np.isfinite(t) & (t > float(mp.get("umbral", a.umbral)))
         if m.any():
-            reposo = mp.get("fuente") == "reposo"
             estructuras.append({"id": f"fmri_{mp['lab']}", "nombre": mp["nombre"], "tipo": "red" if reposo else "corteza",
                                 "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"),
-                                "var": "--reposo" if reposo else COLOR.get(mp["dominio"], COLOR["motor"])[1], "mascara": m})
+                                "var": var, "mascara": m})
     if a.tractos:
         met = json.load(open(os.path.join(a.tractos, "metricas.json")))["tractos"]
         for clave, (nombre, var, _) in TRACTOS.items():
@@ -121,25 +133,29 @@ def main():
                 di = nib.load(os.path.join(a.tractos, f"densidad_{clave}.nii.gz"))
                 estructuras.append({"id": clave, "nombre": nombre, "tipo": "haz", "dominio": "tracto", "var": var,
                                     "mascara": a_rejilla(np.asanyarray(di.dataobj).astype(np.float32), di.affine, ref) > 0})
-    if not estructuras:
-        raise SystemExit("no hay estructuras elocuentes que medir")
-
     lesion, info = None, None
     if a.lesion or a.simular:
-        lesion = simular_lesion(estructuras, par, ref, zooms) if a.simular else cargar_lesion(a.lesion, ref)
+        if a.simular:
+            if not any(e["tipo"] in ("corteza", "red") for e in estructuras):
+                raise SystemExit("la simulación requiere un mapa de tarea o reposo sobre el umbral")
+            par = cargar_mascara(a.parenquima, ref)
+            lesion = simular_lesion(estructuras, par, ref, zooms)
+        else:
+            lesion = cargar_mascara(a.lesion, ref)
         if not lesion.any():
             raise SystemExit("la máscara de lesión quedó vacía en la rejilla del T1 (¿otro espacio?)")
         l, n = label(lesion)
         nib.save(nib.Nifti1Image(lesion.astype(np.uint8), ref.affine), os.path.join(a.salida, "lesion.nii.gz"))
-        info = {"archivo": "lesion.nii.gz", "simulada": bool(a.simular), "vol_ml": round(float(lesion.sum()) * vol_ml, 1),
+        info = {"archivo": "lesion.nii.gz", "simulada": bool(a.simular), "vol_ml": round(float(lesion.sum()) * vol_ml, 4),
                 "componentes": int(n), "centro_mm": mundo(ref, np.argwhere(lesion).mean(0)),
                 "puntos": superficie_mm(lesion, ref)}
-        dist, idx = distance_transform_edt(~lesion, sampling=zooms, return_indices=True)
+        if estructuras:
+            dist, idx = distance_transform_edt(~lesion, sampling=zooms, return_indices=True)
 
     salida = []
     for e in estructuras:
         m = e.pop("mascara")
-        e["vol_ml"] = round(float(m.sum()) * vol_ml, 1)
+        e["vol_ml"] = round(float(m.sum()) * vol_ml, 4)
         e["puntos"] = superficie_mm(m, ref)
         if lesion is not None:
             dentro = m & lesion
@@ -157,8 +173,11 @@ def main():
         salida.append(e)
     if lesion is not None:
         salida.sort(key=lambda e: e["dist_mm"])
-    R = {"lesion": info, "estructuras": salida, "riesgo_mm": list(RIESGO), "rejilla_mm": REJILLA_PUNTOS}
-    json.dump(R, open(os.path.join(a.salida, "bisturi.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    R = {"lesion": info, "estructuras": salida, "riesgo_mm": list(RIESGO), "rejilla_mm": REJILLA_PUNTOS,
+         "metodo_distancia": "Distancia mínima entre centros de vóxeles en la rejilla del T1. "
+                             "Las categorías expresan proximidad geométrica sin estimar el riesgo clínico."}
+    with open(os.path.join(a.salida, "bisturi.json"), "w") as f:
+        json.dump(R, f, ensure_ascii=False, separators=(",", ":"))
     print(json.dumps({"lesion": {k: v for k, v in (info or {}).items() if k != "puntos"} or None,
                       "estructuras": [{k: e.get(k) for k in ("nombre", "dist_mm", "riesgo", "contacto_ml")} for e in salida]},
                      ensure_ascii=False))

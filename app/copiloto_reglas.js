@@ -7,14 +7,14 @@ window.Copiloto = (function () {
       nombre: "Ingenia Ambition X 1.5T", campo: "1.5", tr: 2.5,
       bold: { sec: "FE-EPI (T2*)", tr: "2500 ms", te: "45 ms", fa: "90°", voxel: "3 × 3 × 4 mm", cortes: "28–30, sin gap", acel: "SENSE 2", extra: "EPIC Brain si está disponible (corrige distorsión)" },
       dti: { sec: "DwiSE single-shot EPI", voxel: "2.5 mm isotrópico", b: "b = 1000 s/mm², 32 direcciones + 1–3 b0", tiempo: "≈ 7 min", extra: "Repetir un b0 con fat shift invertido (A↔P) para corregir distorsión" },
-      dsc: { te: "40–50 ms", tr: "1000–1500 ms", fa: "60° con precarga (o 30° sin precarga)", din: "≥ 120 dinámicas, ≥ 30 basales", extra: "Inyector 3–5 mL/s, bolo de 1 dosis" },
+      dsc: { te: "40–50 ms", tr: "1000–1500 ms", fa: "60° con precarga (o 30° sin precarga)", din: "≥ 120 dinámicas, ≥ 30 basales", extra: "Solo por indicación médica y según el protocolo de contraste del centro" },
       asl: { sec: "3D pCASL (GRASE) con supresión de fondo", lab: "1800 ms", pld: "2000 ms adulto · 1500 ms niño", extra: "Adquirir M0 para cuantificar" }
     },
     ingenia3: {
       nombre: "Ingenia 3T", campo: "3", tr: 2.11,
       bold: { sec: "FE_EPI_32chSHC (el del hospital)", tr: "2110 ms", te: "30 ms", fa: "70°", voxel: "3.5 mm isotrópico, matriz 64", cortes: "39, sin gap", acel: "SENSE 2 · bobina dS Head 32ch (admite MultiBand SENSE)", extra: "Medido en este protocolo: tSNR 125 en corteza tras 6 mm. Orden de cortes: anotarlo del ExamCard, el DICOM no lo trae." },
       dti: { sec: "DwiSE single-shot EPI", voxel: "2 mm isotrópico", b: "Multicapa: b = 1000 (32 dir) + b = 2000 (60 dir) + b0, para deconvolución esférica", tiempo: "≈ 10–12 min (≈ 6 min con MultiBand)", extra: "b0 con fat shift invertido (A↔P) para corregir distorsión" },
-      dsc: { te: "25–35 ms", tr: "1000–1500 ms", fa: "60° con precarga (o 30° sin precarga)", din: "≥ 120 dinámicas, ≥ 30 basales", extra: "Inyector 3–5 mL/s, bolo de 1 dosis" },
+      dsc: { te: "25–35 ms", tr: "1000–1500 ms", fa: "60° con precarga (o 30° sin precarga)", din: "≥ 120 dinámicas, ≥ 30 basales", extra: "Solo por indicación médica y según el protocolo de contraste del centro" },
       asl: { sec: "3D pCASL (GRASE) con supresión de fondo", lab: "1800 ms", pld: "2000 ms adulto · 1500 ms niño", extra: "Adquirir M0 para cuantificar" }
     }
   };
@@ -83,9 +83,9 @@ window.Copiloto = (function () {
     // ---- Lenguaje: dominancia y número de tareas
     const lenguajeReg = REG_LENGUAJE.filter((r) => reg.has(r));
     let necesitaLenguaje = false, motivoLeng = "";
-    if (lenguajeReg.length && (lado === "izq" || lado === "medial")) { necesitaLenguaje = true; motivoLeng = "Lesión en áreas del lenguaje del hemisferio izquierdo."; }
+    if (lenguajeReg.length && (lado === "izq" || lado === "medial")) { necesitaLenguaje = true; motivoLeng = lado === "medial" ? "Lesión de línea media o bilateral con posible afectación del lenguaje." : "Lesión en áreas del lenguaje del hemisferio izquierdo."; }
     else if (lenguajeReg.length && lado === "der" && zurdo) { necesitaLenguaje = true; motivoLeng = "Zurdo o ambidiestro con lesión derecha en áreas del lenguaje: la dominancia atípica es frecuente."; }
-    else if (lenguajeReg.length && lado === "der") { necesitaLenguaje = true; motivoLeng = "Lesión derecha en homólogo del lenguaje: una tarea robusta basta para confirmar dominancia izquierda."; }
+    else if (lenguajeReg.length && lado === "der") { necesitaLenguaje = true; motivoLeng = "Lesión derecha en región homóloga del lenguaje. Evite inferir dominancia a partir de la mano preferida o de una sola tarea."; }
     if (caso.indicacion === "epilepsia" && (reg.has("temporal_mesial") || reg.has("temporal_lat"))) { necesitaLenguaje = true; motivoLeng = "Epilepsia temporal: lateralizar lenguaje antes de la cirugía."; }
 
     if (necesitaLenguaje) {
@@ -96,10 +96,10 @@ window.Copiloto = (function () {
         agregar("cl_leng_palabras", motivoLeng + " No lee: generación de palabras con la letra dicha por el técnico o con letras muy conocidas.", 1, { adaptacion: "Si no reconoce letras, cambie la letra por una categoría (animales, frutas) en el editor." });
         avisos.push({ nivel: "medio", txt: "No lee o es niño pequeño: agregue una escucha pasiva de cuento (audio propio) como segunda tarea de lenguaje." });
       } else {
-        agregar("cl_leng_palabras", motivoLeng + " Generación de palabras: la tarea más robusta para Broca y para el índice de lateralidad.", 1);
+        agregar("cl_leng_palabras", motivoLeng + " La generación de palabras explora la fluencia y contribuye al análisis de lateralidad.", 1);
+        agregar("cl_leng_oraciones", "Completar oraciones complementa la fluencia con procesamiento a nivel de oración (ASFNR y OHBM).", derechaTipica ? 2 : 1);
         if (!derechaTipica) {
-          agregar("cl_leng_oraciones", "Segunda tarea recomendada por la ASFNR: completar oraciones activa además el temporal posterior (Wernicke).", 1);
-          if (!limitado && (reg.has("parietal_inf") || reg.has("broca") || caso.indicacion === "epilepsia")) agregar("cl_leng_rimas", "Tercera tarea con botones: fonología supramarginal y comprobación objetiva de que el paciente colabora.", 2);
+          if (!limitado && (reg.has("parietal_inf") || reg.has("broca") || caso.indicacion === "epilepsia")) agregar("cl_leng_rimas", "La decisión de rima explora fonología. Pruebe la botonera y revise aciertos y omisiones en ambas condiciones.", 2);
           else if (!limitado) agregar("cl_leng_antonimos", "Tercera tarea opcional (semántica) si sobra tiempo.", 3);
         }
       }
@@ -115,7 +115,7 @@ window.Copiloto = (function () {
     if (reg.has("temporal_mesial")) avisos.push({ nivel: "medio", txt: "Temporal mesial: la fMRI de memoria (codificación de escenas) necesita imágenes propias; no está en la biblioteca todavía. La lateralización de lenguaje sí está incluida." });
 
     // ---- Reposo de respaldo
-    if (pasivo || limitado || caso.indicacion === "tumor") agregar("cl_reposo", pasivo ? "Sin colaboración: el reposo permite extraer redes motora y de lenguaje por ICA." : "Respaldo si alguna tarea sale débil o con movimiento: redes por ICA.", pasivo ? 1 : 3);
+    if (pasivo || limitado || caso.indicacion === "tumor") agregar("cl_reposo", "Adquirir antes de las tareas y del contraste. La conectividad por semillas aporta información complementaria. Documente vigilia, fijación y sedación.", pasivo ? 1 : 3);
 
     // ---- Presupuesto de tiempo
     fmri.sort((a, b) => a.prioridad - b.prioridad);
@@ -128,18 +128,28 @@ window.Copiloto = (function () {
     }
     if (fmri.some((f) => f.omitida)) avisos.push({ nivel: "bajo", txt: `Con ${caso.minutos} min de fMRI no caben todas: las opcionales quedaron marcadas como omitidas.` });
 
-    // Orden: motor primero (entrena al paciente y da confianza), luego lenguaje, visual y reposo al final.
-    const ordenDom = { motor: 0, lenguaje: 1, visual: 2, memoria: 3, reposo: 4 };
+    if (usado > budget) avisos.push({ nivel: "alto", txt: "Las corridas prioritarias exceden el tiempo disponible. Revise su orden y duración con el equipo." });
+    if (fmri.some((f) => !f.omitida && f.id === "cl_reposo") && (eq.tr > 2 || Number(eq.campo) < 3)) {
+      avisos.push({ nivel: "medio", txt: "Para reposo, el consenso ASFNR/ASPNR/ASNR de 2024 recomienda ≥ 3 T y TR ≤ 2 s. Este perfil se aparta de la recomendación. Si cambia el TR, recalcule las dinámicas en la consola." });
+    }
+    if (caso.vision === "no" && fmri.some((f) => !f.omitida)) avisos.push({ nivel: "alto", txt: "Compruebe si se ve la fijación. Adapte y ensaye las señales visuales por otra modalidad antes de adquirir las tareas." });
+
+    // Kumar et al. 2024, tabla 1. La prioridad determina qué cabe, el orden de adquisición se fija después.
+    const ordenDom = { reposo: 0, motor: 1, lenguaje: 2, visual: 3, memoria: 4 };
     fmri.sort((a, b) => (ordenDom[a.par.clinico.dominio] - ordenDom[b.par.clinico.dominio]) || (a.prioridad - b.prioridad));
 
     // ---- DTI
     const haces = HACES.filter((h) => h.regiones.some((r) => reg.has(r)) && (!h.lenguaje || necesitaLenguaje || lado !== "der"));
     if (!haces.find((h) => h.id === "CST") && (caso.indicacion === "tumor" || caso.indicacion === "mav")) haces.unshift(HACES[0]);
+    // p3_tractos.py reconstruye estos dos haces bilaterales aunque se indiquen otros de interés.
+    const disponibles = HACES.filter((h) => ["CST", "AF"].includes(h.id));
+    const externos = haces.filter((h) => !disponibles.includes(h));
     const dti = haces.length || caso.indicacion !== "epilepsia" ? {
-      parametros: eq.dti, haces,
-      metodo: eq.campo === "3" ? "Deconvolución esférica multicapa (MSMT-CSD) y tractografía probabilística semillada por los mapas de fMRI" : "Deconvolución esférica de un solo tejido (SS3T-CSD) y tractografía probabilística semillada por los mapas de fMRI",
-      motivo: "FiberTrak de la consola solo usa tensor: falla en los cruces de fibras (p. ej. arqueado contra corticoespinal). CSD los resuelve."
+      parametros: eq.dti, haces: disponibles, externos,
+      metodo: "CSD de una capa y un tejido con tractografía probabilística guiada por el atlas JHU.",
+      motivo: "Elocuente intenta reconstruir ambos haces de cada lado. La falta de fibras en el mapa no demuestra ausencia del haz."
     } : null;
+    if (externos.length) avisos.push({ nivel: "medio", txt: "Se requiere evaluación fuera de Elocuente para " + externos.map((h) => h.nombre).join(", ") + "." });
 
     // ---- Perfusión
     let perfusion = null;
@@ -154,6 +164,8 @@ window.Copiloto = (function () {
       perfusion = { tipo: "ASL", parametros: eq.asl, motivo: "MAV: la señal venosa en ASL marca cortocircuito y el robo vascular perinidal." };
     }
 
+    if (perfusion) avisos.push({ nivel: "bajo", txt: "La adquisición de perfusión es una propuesta para revisión médica. Su análisis se realiza fuera de Elocuente." });
+
     // ---- Orden de la sesión completa
     const sesion = [
       { paso: "Localizador y 3D T1 (sin contraste) para registro y neuronavegación", min: 6 },
@@ -161,7 +173,7 @@ window.Copiloto = (function () {
       ...(dti ? [{ paso: "DTI / difusión multidireccional", min: eq.campo === "3" ? 11 : 7 }] : []),
       ...(perfusion && perfusion.tipo === "ASL" ? [{ paso: "ASL (pCASL)", min: 5 }] : []),
       ...(perfusion && perfusion.tipo === "DSC" ? [{ paso: "Precarga de gadolinio + DSC", min: 3 }, { paso: "3D T1 con contraste (neuronavegación)", min: 6 }] : []),
-      ...(!perfusion || perfusion.tipo !== "DSC" ? (caso.contraste !== "no" && caso.indicacion !== "epilepsia" ? [{ paso: "3D T1 con contraste (neuronavegación)", min: 6 }] : []) : [])
+      ...(!sinContraste && perfusion?.tipo !== "DSC" && caso.indicacion !== "epilepsia" ? [{ paso: "3D T1 con contraste si está indicado", min: 6 }] : [])
     ];
     const totalMin = sesion.reduce((a, s) => a + s.min, 0);
 
@@ -169,15 +181,15 @@ window.Copiloto = (function () {
     const procesamiento = {
       version: 1, equipo: eq.nombre, campo_T: Number(eq.campo),
       fmri: fmri.filter((f) => !f.omitida).map((f) => ({
-        paradigma: f.id, tarea_bids: f.id.replace(/^cl_/, "").replace(/_/g, ""), dominio: f.par.clinico.dominio,
+        paradigma: f.id, tarea_bids: f.id.replace(/[^A-Za-z0-9]/g, ""), dominio: f.par.clinico.dominio,
         contrastes: [...new Set(PF.expandir(f.par).map((b) => b.condicion).filter((c) => c !== "reposo" && !c.startsWith("control")))]
           .map((c) => { const ctl = PF.expandir(f.par).find((b) => b.condicion.startsWith("control")); return ctl ? `${c}-${ctl.condicion}` : c; }),
         indice_lateralidad: f.par.clinico.dominio === "lenguaje" ? ["frontal_inferior", "temporal_posterior"] : null,
         distancia_a_lesion: f.par.clinico.dominio === "motor" || f.par.clinico.dominio === "lenguaje"
       })),
-      dti: dti ? { haces: dti.haces.map((h) => h.id), metodo: eq.campo === "3" ? "msmt_csd" : "ss3t_csd", semillas_fmri: true } : null,
-      perfusion: perfusion ? { tipo: perfusion.tipo, correccion_fuga: perfusion.tipo === "DSC" ? "bsw" : null } : null,
-      salidas: ["DICOM SEG + mapas paramétricos para PACS", "DICOM para neuronavegación", "informe PDF en español"]
+      dti: dti ? { haces: dti.haces.map((h) => h.id), haces_externos: externos.map((h) => h.id), metodo: "ssst_csd", semillas_fmri: false, atlas: "JHU" } : null,
+      perfusion: perfusion ? { tipo: perfusion.tipo, procesamiento_externo: true } : null,
+      salidas: ["DICOM Secondary Capture de demostración", "DICOM MR con superposición de demostración", "reporte HTML en español"]
     };
 
     return { equipo: eq, fmri, dti, perfusion, sesion, totalMin, avisos, procesamiento };

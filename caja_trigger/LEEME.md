@@ -4,7 +4,9 @@ Convierte el pulso TTL que manda el Philips en cada dinámica en la tecla **«s�
 
 El optoacoplador separa eléctricamente los dos lados: entre el resonador y la computadora no hay ningún cable de cobre, solo luz dentro del chip.
 
-Esquema: [esquema.svg](esquema.svg) (también en PNG).
+Esquema eléctrico: [esquema.svg](esquema.svg) (también en PNG). Para armarla, el diagrama de cableado muestra cada pin de la Pico visto desde arriba: [cableado.png](cableado.png).
+
+![Cableado de la caja con la Pico](cableado.png)
 
 ## Lo que dice Philips (IFU Ingenia Ambition R12.1, pp. 950–951)
 
@@ -52,7 +54,7 @@ Esquema: [esquema.svg](esquema.svg) (también en PNG).
 
 **Lado de la computadora**
 - H11L1 pin 6 (Vcc) → 3V3 del Pico (pin físico 36)
-- H11L1 pin 5 (GND) → GND del Pico (pin físico 38)
+- H11L1 pin 5 (GND) → GND del Pico (pin físico 3; cualquier GND sirve, todos están unidos)
 - H11L1 pin 4 (salida) → GP2 (pin físico 4), y R2 de 4.7 kΩ entre GP2 y 3V3
 - C1 entre pin 6 y pin 5 del H11L1
 - GP3 (pin físico 5): puente a GND solo si Philips confirma pulso **negativo**; si no, suelto
@@ -71,7 +73,18 @@ La malla del BNC **nunca** se une con el GND del Pico.
 5. Herramientas → Placa: «Raspberry Pi Pico» (o Pico 2). Herramientas → USB Stack: «Pico SDK».
 6. Conecta el Pico manteniendo apretado el botón BOOTSEL y dale «Subir».
 
-Al conectarla, el LED destella tres veces. El firmware no se compiló todavía: si el IDE marca algún error, me lo pasas.
+Al conectarla, el LED destella tres veces. Los dos firmwares compilan con el núcleo Arduino-Pico 6.3.2 y ya corrieron en el simulador (siguiente sección).
+
+## Probar en el simulador, sin piezas
+
+[Wokwi](https://wokwi.com/projects/new/pi-pico) simula la Pico en el navegador, gratis y sin cuenta. La carpeta [`simulacion/`](simulacion/) trae la caja lista para pegar:
+
+1. Abre el enlace. Aparecen dos pestañas: `sketch.ino` y `diagram.json`.
+2. Borra el contenido de cada pestaña y pega el archivo del mismo nombre de `simulacion/`.
+3. Dale al botón verde de reproducir. Tarda unos segundos en compilar; en el monitor serie, abajo a la derecha, aparece `caja_trigger lista`.
+4. Haz clic en el botón amarillo («pulso del Philips»): el LED rojo destella y el monitor escribe `pulso 1`, `tecla s`. El verde es el botón PRUEBA.
+
+El botón amarillo ocupa el lugar del optoacoplador: cuando el H11L1 recibe el pulso, une GP2 con GND, que es lo mismo que apretar el botón. El simulador no emula el teclado USB, así que en `simulacion/sketch.ino` la tecla se escribe en el monitor serie; en todo lo demás es el mismo firmware.
 
 ## Probar en la mesa, sin resonador
 

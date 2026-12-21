@@ -145,7 +145,7 @@ def render(res, out, conds, df, titulo=""):
         p = picos[c["nombre"]]; i, j, k = p["cortes"]
         dibuja(axs[r, 0], "ax", k); dibuja(axs[r, 1], "cor", j); dibuja(axs[r, 2], "sag", i, letras=False)
         axs[r, 0].set_title(c["nombre"], color=c["color"], fontsize=17, fontweight="bold", loc="left", pad=6)
-        txt = f"t máx {p['t']:.1f}  ·  {p['vol_mm3'] / 1000:.1f} mL" if p["significativo"] else "sin clúster significativo"
+        txt = f"t máx {p['t']:.1f}  ·  {p['vol_mm3'] / 1000:.1f} mL" if p["significativo"] else "sin foco sobre el umbral visual"
         axs[r, 2].set_title(txt, color="#cfcfcf", fontsize=12, loc="right", pad=8)
     fig.subplots_adjust(left=0.005, right=0.995, top=1 - 0.035 * 3 / n, bottom=0.005, wspace=0.01, hspace=0.06 * 3 / n)
     fig.savefig(f"{out}/2_tres_planos.png", dpi=150, facecolor=BG); plt.close(fig)
@@ -155,6 +155,6 @@ def render(res, out, conds, df, titulo=""):
     zmid = int(np.median(zs)); dibuja(ax, "ax", zmid, letras=False)
     fig.subplots_adjust(0, 0, 1, 1); fig.savefig(f"{out}/miniatura.png", dpi=90, facecolor=BG); plt.close(fig)
 
-    meta = dict(umbral_t=round(float(TTHR), 2), p_bilateral=P, gl=df, min_cluster_mm3=MINVOX * 8, picos=picos)
+    meta = dict(umbral_t=float(TTHR), corregido=False, p_bilateral=P, gl=df, min_cluster_mm3=MINVOX * 8, picos=picos)
     json.dump(meta, open(f"{out}/picos.json", "w"), indent=2, ensure_ascii=False)
     return meta

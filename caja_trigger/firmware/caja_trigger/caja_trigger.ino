@@ -16,7 +16,7 @@
 const uint8_t PIN_TRIGGER  = 2;
 const uint8_t PIN_POLARIDAD = 3;
 const uint8_t PIN_PRUEBA   = 14;
-const uint8_t PIN_LED      = 15;
+const uint8_t PIN_INDICADOR = 15;
 
 const char     TECLA        = 's';      // la que espera la app ("s" como la SyncBox; cambiar a '5' si se quiere)
 const uint32_t BLOQUEO_US   = 50000;    // ignora rebotes/pulsos a menos de 50 ms del anterior
@@ -40,7 +40,7 @@ void setup() {
   pinMode(PIN_TRIGGER, INPUT_PULLUP);
   pinMode(PIN_POLARIDAD, INPUT_PULLUP);
   pinMode(PIN_PRUEBA, INPUT_PULLUP);
-  pinMode(PIN_LED, OUTPUT);
+  pinMode(PIN_INDICADOR, OUTPUT);
   pinMode(LED_BUILTIN, OUTPUT);
 
   // El H11L1 invierte: con el LED interno encendido (pulso positivo) su salida baja → flanco de bajada.
@@ -51,7 +51,7 @@ void setup() {
   Serial.begin(115200);
 
   // Saludo: tres destellos al conectar.
-  for (int i = 0; i < 3; i++) { digitalWrite(PIN_LED, HIGH); delay(120); digitalWrite(PIN_LED, LOW); delay(120); }
+  for (int i = 0; i < 3; i++) { digitalWrite(PIN_INDICADOR, HIGH); delay(120); digitalWrite(PIN_INDICADOR, LOW); delay(120); }
   Serial.printf("caja_trigger lista · tecla '%c' · pulso %s\n", TECLA, pulso_negativo ? "negativo" : "positivo");
 }
 
@@ -61,7 +61,7 @@ bool prueba_antes = HIGH;
 uint32_t enviados = 0;
 
 void destello() {
-  digitalWrite(PIN_LED, HIGH); digitalWrite(LED_BUILTIN, HIGH);
+  digitalWrite(PIN_INDICADOR, HIGH); digitalWrite(LED_BUILTIN, HIGH);
   led_apagar = millis() + LED_MS;
 }
 
@@ -87,6 +87,6 @@ void loop() {
   prueba_antes = p;
 
   if (led_apagar && (int32_t)(millis() - led_apagar) >= 0) {
-    digitalWrite(PIN_LED, LOW); digitalWrite(LED_BUILTIN, LOW); led_apagar = 0;
+    digitalWrite(PIN_INDICADOR, LOW); digitalWrite(LED_BUILTIN, LOW); led_apagar = 0;
   }
 }

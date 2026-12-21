@@ -47,6 +47,10 @@
   select.dom { width: auto; font-size: 12px; padding: 2px 6px; cursor: pointer; }
   .dom.lenguaje { color: var(--medio); border-color: currentColor; } .dom.motor { color: var(--ok); border-color: currentColor; }
   .dom.reposo { color: var(--acento); border-color: currentColor; }
+  .desemp { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--tenue); margin: 0 0 6px; }
+  .desemp[hidden] { display: none; }
+  .desemp select { width: auto; font-size: 12px; padding: 2px 6px; }
+  .desemp label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
   .elegir { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
   .elegir .que { color: var(--tenue); font-variant-numeric: tabular-nums; }
   .elegir .que.listo { color: var(--texto); }
@@ -108,6 +112,14 @@
       <h2>Caso</h2>
       <label class="c">Código <input type="text" id="etiqueta" maxlength="24" placeholder="VOL01" spellcheck="false"></label>
       <p class="nota">Usa un código, no el nombre del paciente: es lo que queda en el reporte y en las series DICOM.</p>
+      <label class="c">Indicación <input type="text" id="indicacion" maxlength="200" placeholder="p. ej. glioma frontal izquierdo, ¿Broca?"></label>
+      <label class="c">Mano dominante <select id="mano"><option value="">sin registrar</option><option>diestro</option><option>zurdo</option><option>ambidiestro</option></select></label>
+      <label class="c">Estímulos <span><input type="checkbox" id="estimulos"> se comprobó que los ve y los oye dentro del equipo</span></label>
+      <label class="c">Orden de cortes <select id="ordenCortes">
+        <option value="">no lo sé</option><option value="ascendente">ascendente</option><option value="descendente">descendente</option>
+        <option value="impares_pares">impares, luego pares</option><option value="pares_impares">pares, luego impares</option></select></label>
+      <label class="c">Multibanda <input type="number" id="multibanda" min="1" max="8" value="1"></label>
+      <p class="nota">Del ExamCard (slice scan order, un solo paquete). Philips no lo guarda en el DICOM; sin él no se corrige el tiempo de corte y el reporte lo dice.</p>
     </div>
 
     <div class="bloque">
@@ -124,6 +136,10 @@
         <p class="nota">Carpeta DICOM, o el NIfTI con su .bval y .bvec. Sin difusión el reporte sale sin tractos.</p></div>
       <div class="serie" id="sLesion"><div class="cab"><b>Lesión</b><span class="dom">opcional · bisturí virtual</span></div><div class="elegir" data-rol="lesion"></div>
         <p class="nota">Máscara de la lesión en NIfTI, dibujada sobre el T1 de este estudio (ITK-SNAP, 3D Slicer). Con ella el reporte mide el margen a cada activación y haz; sin ella, el bisturí mide sólo en vivo desde la cruz del visor.</p></div>
+      <div class="serie" id="sFlair"><div class="cab"><b>FLAIR 3D</b><span class="dom">opcional · lesión automática</span></div><div class="elegir" data-rol="flair"></div>
+        <p class="nota">Si no subes una lesión dibujada, Elocuente hace un borrador desde el FLAIR (sirve para gliomas y edema; el reporte lo marca como borrador).</p></div>
+      <div class="serie" id="sInv"><div class="cab"><b>BOLD con fase invertida</b><span class="dom">opcional · distorsión</span></div><div class="elegir" data-rol="bold_inverso"></div>
+        <p class="nota">3 a 5 dinámicas con la codificación de fase al revés y los mismos parámetros del BOLD. Con ellas se corrige la distorsión del EPI, como pide la OHBM.</p></div>
     </div>
 
     <div class="bloque">
@@ -195,10 +211,16 @@ function pintarCorridas() {
     d.className = "serie" + (r.usar === false ? " off" : "");
     const fecha = new Date(r.fecha).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     d.innerHTML = `<div class="cab"><input type="checkbox" ${r.usar === false ? "" : "checked"} aria-label="Usar esta corrida"><b></b><select class="dom ${r.dominio}" aria-label="Tipo de tarea">${["lenguaje", "motor", "visual", "reposo"].map((x) => `<option ${x === r.dominio ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-      <div class="sub">${fecha} · TR ${r.tr} s · ${r.triggers} triggers${r.abortado ? " · detenida" : ""}</div><div class="elegir" data-rol="bold${i}"></div>`;
+      <div class="sub">${fecha} · TR ${r.tr} s · ${r.triggers} triggers${r.simulada ? " · simulación" : ""}${r.abortado ? " · detenida" : ""}</div>
+      <div class="desemp"${r.dominio === "reposo" ? " hidden" : ""}><label><input type="checkbox" class="entr" ${r.entrenado ? "checked" : ""}> entrenado antes</label>
+        <label>¿Hizo la tarea? <select class="hizo"><option value="">sin registrar</option>${[["si", "sí"], ["parcial", "parcial"], ["no", "no"]].map(([v, t]) => `<option value="${v}" ${r.hizo_tarea === v ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+      <div class="elegir" data-rol="bold${i}"></div>${r.dominio === "reposo" ? "" : `
+      <div class="sub">SCANPHYSLOG (opcional, para RETROICOR)</div><div class="elegir" data-rol="physlog${i}"></div>`}`;
     d.querySelector("b").textContent = r.nombre;
     d.querySelector("input").onchange = (e) => { r.usar = e.target.checked; guardarCorridas(); pintarCorridas(); };
-    d.querySelector("select").onchange = (e) => { r.dominio = e.target.value; guardarCorridas(); pintarCorridas(); };
+    d.querySelector("select.dom").onchange = (e) => { r.dominio = e.target.value; guardarCorridas(); pintarCorridas(); };
+    d.querySelector(".entr").onchange = (e) => { r.entrenado = e.target.checked; guardarCorridas(); };
+    d.querySelector(".hizo").onchange = (e) => { r.hizo_tarea = e.target.value; guardarCorridas(); };
     c.appendChild(d);
   });
   document.querySelectorAll(".elegir").forEach(armarSelector);
@@ -211,7 +233,7 @@ if (corridas[0]?.sujeto) $("etiqueta").value = corridas[0].sujeto.replace(/[^A-Z
 function armarSelector(el) {
   const rol = el.dataset.rol;
   el.innerHTML = `<button class="b chico" data-k="dir">Carpeta DICOM</button><button class="b chico" data-k="arch">Archivos</button><span class="que"></span>
-    <input type="file" data-k="dir" webkitdirectory hidden><input type="file" data-k="arch" multiple accept=".nii,.gz,.zip,.bval,.bvec,.json,.dcm" hidden>`;
+    <input type="file" data-k="dir" webkitdirectory hidden><input type="file" data-k="arch" multiple accept=".nii,.gz,.zip,.bval,.bvec,.json,.dcm,.log" hidden>`;
   el.querySelectorAll("button").forEach((b) => (b.onclick = () => el.querySelector(`input[data-k=${b.dataset.k}]`).click()));
   el.querySelectorAll("input").forEach((inp) => (inp.onchange = () => { elegidos[rol] = [...inp.files]; mostrar(el, rol); revisar(); }));
   mostrar(el, rol);
@@ -244,11 +266,16 @@ $("bAnalizar").onclick = async () => {
   ocupado = true; revisar();
   try {
     const us = usadas();
-    const cuerpo = { etiqueta: $("etiqueta").value, corridas: us.map(({ r }) => ({ nombre: r.nombre, dominio: r.dominio, paradigma: r.paradigma, tr: r.tr, events_tsv: r.events_tsv })) };
+    const cuerpo = { etiqueta: $("etiqueta").value, orden_cortes: $("ordenCortes").value, multibanda: +$("multibanda").value || 1,
+      indicacion: $("indicacion").value, mano_dominante: $("mano").value, estimulos_comprobados: $("estimulos").checked,
+      corridas: us.map(({ r }) => ({ nombre: r.nombre, dominio: r.dominio, paradigma: r.paradigma, tr: r.tr, events_tsv: r.events_tsv,
+        desempeno: r.hizo_tarea ? { entrenado: !!r.entrenado, hizo_tarea: r.hizo_tarea, fuente: "observación del técnico" } : null,
+        sincronia: { triggers: r.triggers || 0, pulsos: r.pulsos, simulada: !!r.simulada, detenida: !!r.abortado } })) };
     caso = (await (await api("/api/casos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })).json()).id;
     const tareas = [];
     us.forEach(({ i }, k) => (elegidos["bold" + i] || []).forEach((f) => tareas.push(["bold" + k, f])));
-    for (const rol of ["t1", "dwi", "lesion"]) (elegidos[rol] || []).forEach((f) => tareas.push([rol, f]));
+    us.forEach(({ i }, k) => (elegidos["physlog" + i] || []).forEach((f) => tareas.push(["physlog" + k, f])));
+    for (const rol of ["t1", "dwi", "lesion", "flair", "bold_inverso"]) (elegidos[rol] || []).forEach((f) => tareas.push([rol, f]));
     await subir(tareas);
     await api(`/api/casos/${caso}/analizar`, { method: "POST" });
     seguir();
@@ -290,7 +317,7 @@ async function seguir() {
   clearInterval(temporizador); reloj(); ocupado = false; revisar(); girar(false);
 }
 function girar(on) {
-  const g = $("girando"); if (on && !g.firstChild) g.innerHTML = window.MARCA_SVG.replace('class="marca"', 'class="marca animada"');
+  const g = $("girando"); if (on && !g.firstChild && window.MARCA_SVG) g.innerHTML = window.MARCA_SVG.replace('class="marca"', 'class="marca animada"');
   g.hidden = !on;
 }
 const ahora = () => (Date.now() + deriva) / 1000;
@@ -360,5 +387,6 @@ if (base() && $("srvClave").value) conectar(); else revisar();
 const enUrl = new URLSearchParams(location.search).get("caso");
 if (enUrl && /^[0-9a-f]{16}$/.test(enUrl)) { caso = enUrl; ocupado = true; seguir(); }
 </script>
+<script src="nav_dock.js"></script><!-- mini navegador del CUID NeuroHub (copia de ~/cuidhub/static/nav_dock.js; por HTTPS no se puede cargar del hub) -->
 </body>
 </html>

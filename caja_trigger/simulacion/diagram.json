@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "author": "Elocuente",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-pi-pico",
+      "id": "pico",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "pulso",
+      "top": -60,
+      "left": -110,
+      "attrs": {
+        "color": "yellow",
+        "label": "pulso del Philips",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "prueba",
+      "top": 150,
+      "left": -110,
+      "attrs": {
+        "color": "green",
+        "label": "PRUEBA",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 250,
+      "left": -70,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led",
+      "top": 215,
+      "left": -140,
+      "attrs": {
+        "color": "red"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "pico:GP0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "pico:GP1",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "pulso:1.r",
+      "pico:GP2",
+      "gold",
+      []
+    ],
+    [
+      "pulso:2.l",
+      "pico:GND.1",
+      "black",
+      []
+    ],
+    [
+      "prueba:1.r",
+      "pico:GP14",
+      "green",
+      []
+    ],
+    [
+      "prueba:2.l",
+      "pico:GND.4",
+      "black",
+      []
+    ],
+    [
+      "pico:GP15",
+      "r3:2",
+      "blue",
+      []
+    ],
+    [
+      "r3:1",
+      "led:A",
+      "blue",
+      []
+    ],
+    [
+      "led:C",
+      "pico:GND.4",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

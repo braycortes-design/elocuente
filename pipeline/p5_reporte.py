@@ -21,13 +21,15 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, map_coordinates
 
 TRACTOS = {  # nombre en pantalla, variable CSS, color RGBA
-    "CST_izq": ("CST izquierdo", "--cst", [90, 170, 255, 255]),
-    "CST_der": ("CST derecho", "--cst", [90, 170, 255, 255]),
+    "CST_izq": ("CST izquierdo", "--cst", [64, 214, 120, 255]),
+    "CST_der": ("CST derecho", "--cst", [64, 214, 120, 255]),
     "AF_izq": ("Arqueado izquierdo", "--af", [224, 90, 200, 255]),
     "AF_der": ("Arqueado derecho", "--af", [224, 90, 200, 255]),
 }
 CARA = ("labio", "lengua", "cara", "boca", "lips", "face", "tongue")
 COLOR = {"lenguaje": ("leng", "--leng"), "motor": ("mano", "--mano"), "visual": ("vis", "--vis")}
+# Varias corridas del mismo dominio: cada paradigma con su color (rojo, azul, ámbar), todos encendidos al abrir.
+PARADIGMAS = [("p1", "--p1"), ("p2", "--p2"), ("p3", "--p3")]
 LIMITES = ("Análisis automático, pendiente de revisión por el neurorradiólogo. Sin corrección de corrientes de Foucault "
            "ni de distorsión en la difusión. El LI de una sola tarea no sustituye el Wada ni el mapeo cortical directo; "
            "la ausencia de fibras no prueba la ausencia del haz.")
@@ -52,6 +54,11 @@ def main():
     ap.add_argument("--umbral", type=float, default=3.35)
     ap.add_argument("--caso", default="")
     ap.add_argument("--limites", default=LIMITES)
+    ap.add_argument("--lesion_borrador", action="store_true", help="la lesión es un borrador automático del FLAIR")
+    ap.add_argument("--zonas", help="carpeta de zonas_ciegas.py")
+    ap.add_argument("--manifiesto", help="caso.json, para la hoja de cumplimiento")
+    ap.add_argument("--atlas", help="Harvard-Oxford en el T1 (atlas_sujeto.py), para nombrar giros")
+    ap.add_argument("--robustez", nargs="*", help="carpetas de robustez.py, una por corrida")
     a = ap.parse_args()
     D = os.path.join(a.salida, "datos")
     shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
@@ -64,32 +71,99 @@ def main():
     nib.save(nib.Nifti1Image((np.clip((A - lo) / (hi - lo), 0, 1) * 255).astype(np.uint8), anat_i.affine), os.path.join(D, "anat.nii.gz"))
     zooms = anat_i.header.get_zooms()[:3]
     vol_vox = float(np.prod(zooms))
-    par = np.asanyarray(nib.load(a.parenquima).dataobj) > 0
     xs = nib.affines.apply_affine(anat_i.affine, np.indices(anat_i.shape[:3]).reshape(3, -1).T)[:, 0].reshape(anat_i.shape[:3])
 
     mapas, filas, picos, vistos = [], [], {}, set()
     hay_tarea = any(mp.get("fuente") != "reposo" for mp in ent["mapas"])
+    from collections import Counter
+    por_dominio = Counter(mp["dominio"] for mp in ent["mapas"] if mp.get("fuente") != "reposo")
+    orden_dominio = Counter()
+    inf = ent.get("inferencia")
+    resultados = {c["lab"]: c for c in inf["contrastes"]} if inf else {}
     for mp in ent["mapas"]:
+        u = float(mp.get("umbral", umbral))
         pi = nib.load(mp["par"])
         d = np.asanyarray(pi.dataobj).astype(np.float32)
         t = np.where(d >= 2.0, d, 0).astype(np.float32)
         archivo = f"t_{mp['lab']}.nii.gz"
         nib.save(nib.Nifti1Image(t, pi.affine), os.path.join(D, archivo))
-        sup = t[t > umbral]
+        # Capa subumbral (de t = 2 al umbral del reporte), que el visor muestra atenuada: la OHBM y COBIDAS piden ver
+        # también lo que no pasa el umbral.
+        archivo_sub = f"tsub_{mp['lab']}.nii.gz"
+        nib.save(nib.Nifti1Image(np.where(t <= u, t, 0).astype(np.float32), pi.affine), os.path.join(D, archivo_sub))
+        sup = t[t > u]
         reposo = mp.get("fuente") == "reposo"
         cmap, var = ("reposo", "--reposo") if reposo else COLOR.get(mp["dominio"], COLOR["motor"])
-        # Encendido al abrir: el primer mapa de cada dominio; el reposo sólo si no hay ninguna tarea.
         clave_v = ("reposo", mp["dominio"]) if reposo else mp["dominio"]
+        if not reposo and por_dominio[mp["dominio"]] > 1:
+            k = orden_dominio[mp["dominio"]]; orden_dominio[mp["dominio"]] += 1
+            if k < len(PARADIGMAS):
+                cmap, var = PARADIGMAS[k]; clave_v = (mp["dominio"], k)
+        # Encendido al abrir: el primer mapa de cada dominio (o cada paradigma con color propio); el reposo sólo si no hay tarea.
         visible = clave_v not in vistos and (not reposo or not hay_tarea)
         vistos.add(clave_v)
-        mapas.append({"nombre": mp["nombre"], "archivo": archivo, "colormap": cmap, "var": var, "visible": visible,
-                      "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"), "tope": round(float(np.percentile(sup, 99)) if sup.size else umbral + 2, 2)})
-        tt = np.where(par, a_rejilla(t, pi.affine, anat_i), 0)
-        i = np.unravel_index(np.argmax(tt), tt.shape)
-        picos[mp["lab"]] = (i, tt > umbral, bool(xs[i] < 0))
-        if mp["dominio"] != "lenguaje" and not reposo:
+        mapas.append({"nombre": mp["nombre"], "archivo": archivo, "sub": archivo_sub, "colormap": cmap, "var": var, "visible": visible,
+                      "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"),
+                      "serie": mp["serie"], "umbral": u, "lab": mp["lab"],
+                      "tope": max(float(np.percentile(sup, 99)), u + 0.01) if sup.size else u + 2})
+        # El mapa ya incluye el recorte y las excepciones perilesionales.
+        tt = a_rejilla(t, pi.affine, anat_i)
+        act = tt > u
+        i = np.unravel_index(np.argmax(tt), tt.shape) if act.any() else tuple(n // 2 for n in tt.shape)
+        picos[mp["lab"]] = (i, act, bool(xs[i] < 0))
+        mapas[-1]["vol_mm3"] = float(act.sum()) * vol_vox
+        if mp["lab"] in resultados:
+            c = resultados[mp["lab"]]
+            base = os.path.join(os.path.dirname(a.entradas), "estadistica")
+            # Conservar la rejilla del GLM y los dos signos. No aplicar FAST ni el filtro visual.
+            ti = nib.load(os.path.join(base, c["archivos"]["t"]))
+            estad = np.asarray(ti.dataobj)
+            ajustado = np.asarray(nib.load(os.path.join(base, c["archivos"]["by"])).dataobj)
+            decision = np.where(ajustado <= inf["alfa"], np.sign(estad) + 2, 0).astype(np.uint8)
+            archivo_by = f"by_{mp['lab']}.nii.gz"
+            nib.save(nib.Nifti1Image(decision, ti.affine), os.path.join(D, archivo_by))
+            mapas[-1]["by"] = archivo_by
+        if act.any() and mp["dominio"] != "lenguaje" and not reposo:
             filas.append({"nombre": mp["nombre"], "t": round(float(tt[i]), 2), "hemisferio": "izquierdo" if xs[i] < 0 else "derecho",
-                          "vol_mm3": round(float((tt > umbral).sum()) * vol_vox), "dominio": mp["dominio"]})
+                          "vol_mm3": mapas[-1]["vol_mm3"], "dominio": mp["dominio"]})
+
+    # Giros de cada activación sobre el umbral, con el atlas llevado al paciente (para el reporte estructurado).
+    atlas = None
+    if a.atlas and os.path.exists(a.atlas):
+        import atlas_sujeto
+        ati = nib.load(a.atlas)
+        atlas = np.rint(a_rejilla(np.asanyarray(ati.dataobj).astype(np.float32), ati.affine, anat_i)).astype(np.int16) \
+            if ati.shape[:3] != anat_i.shape[:3] else np.asanyarray(ati.dataobj).astype(np.int16)
+
+    def giros(mask, minimo=0.2):
+        if atlas is None or not mask.any():
+            return []
+        cod, n = np.unique(atlas[mask], return_counts=True)
+        out = [{"nombre": atlas_sujeto.nombre(int(c)), "ml": round(float(k) * vol_vox / 1000, 1)}
+               for c, k in zip(cod, n) if c > 0 and k * vol_vox / 1000 >= minimo]
+        return sorted(out, key=lambda x: -x["ml"])
+
+    for mp, mm in zip(ent["mapas"], mapas):
+        mm["regiones"] = giros(picos[mp["lab"]][1])
+
+    # Robustez: % de variantes del análisis en que aparece cada vóxel; capa aparte, el mapa oficial no cambia.
+    robustez = None
+    for RB in a.robustez or []:
+        rj = json.load(open(os.path.join(RB, "robustez.json")))
+        robustez = robustez or {"variantes": rj["variantes"], "p": rj["p"], "mapas": {}}
+        for lab, info in rj["mapas"].items():
+            candidatos = [x for x, mp in zip(mapas, ent["mapas"])
+                          if mp.get("subbrick", "").split("#")[0] == lab
+                          and mp.get("clave_glm") == os.path.basename(RB)]
+            if not candidatos:
+                continue
+            ri = nib.load(os.path.join(RB, info["archivo"]))
+            fr = a_rejilla(np.asanyarray(ri.dataobj).astype(np.float32).squeeze(), ri.affine, anat_i)
+            for mm in candidatos:
+                arch = f"rob_{mm['lab']}.nii.gz"
+                nib.save(nib.Nifti1Image(np.where(fr >= 10, fr, 0).astype(np.float32), anat_i.affine), os.path.join(D, arch))
+                mm["robustez"] = arch
+                robustez["mapas"][mm["nombre"]] = {k: v for k, v in info.items() if k != "archivo"}
 
     tractos, haz = [], {}
     if a.tractos:
@@ -106,10 +180,13 @@ def main():
     distancias = []
     for mp in ent["mapas"]:
         i, act, izq = picos[mp["lab"]]
-        if mp.get("fuente") == "reposo":
+        if not act.any() or mp.get("fuente") == "reposo":
             continue   # el pico de un mapa de semilla es la propia semilla: su distancia al haz no dice nada
         if mp["dominio"] == "lenguaje":
-            tr = "AF_der" if (lat or {}).get("global", {}).get("lado") == "derecho" else "AF_izq"
+            lado = (lat or {}).get("global", {}).get("lado")
+            if lado not in ("derecho", "izquierdo") or mp["nombre"] != lat.get("mapa", mp["nombre"]):
+                continue
+            tr = "AF_der" if lado == "derecho" else "AF_izq"
         elif mp["dominio"] == "motor":
             if any(k in f"{mp['lab']} {mp['nombre']}".lower() for k in CARA):
                 continue   # cara y boca van por la vía corticobulbar, que no se reconstruye
@@ -122,11 +199,40 @@ def main():
         distancias.append({"de": f"Pico de {mp['nombre'].lower()}", "a": TRACTOS[tr][0].lower(), "mm": round(float(d[i]), 1),
                            "contacto_ml": round(float((act & haz[tr]).sum()) * vol_vox / 1000, 1)})
 
-    qc = []
+    qc, notas_calidad = [], []
     for r in ent["resumenes"]:
         s = r["resumen"]
+        sem = s.get("semaforo") or ("verde" if s["fraccion_censurada"] < 0.2 else "ambar")
         qc.append({"serie": r["serie"], "mov": f"{s['movimiento_medio_mm']:.2f} mm", "tsnr": round(s["tsnr"]),
-                   "ok": s["fraccion_censurada"] < 0.2})
+                   "censura": round(100 * s["fraccion_censurada"]), "gl": s.get("gl"), "r_mov": s.get("r_mov_tarea"),
+                   "semaforo": sem, "ok": sem != "rojo"})
+        corto = r["serie"].split(" · ")[-1]
+        if s.get("motivos_calidad"):
+            notas_calidad.append(f"{corto}: " + "; ".join(s["motivos_calidad"]) + ".")
+        if r.get("revision_pulsos"):
+            notas_calidad.append(f"{corto} · {r['revision_pulsos']['detalle']}.")
+        if r.get("dominio") == "reposo":
+            continue
+        st = s.get("slice_timing")
+        if st and not st.get("corregido"):
+            notas_calidad.append(f"{corto}: sin corrección del tiempo de corte ({st.get('motivo')}).")
+        elif st:
+            notas_calidad.append(f"{corto}: tiempo de corte corregido con {st.get('fuente')}.")
+        if r.get("mppca"):
+            mp_ = r["mppca"]
+            notas_calidad.append(f"{corto}: MP-PCA antes del análisis; tSNR del BOLD crudo {mp_['tsnr_antes']:g} → {mp_['tsnr_despues']:g} "
+                                 f"({mp_['cambio_pct']:+g} %).")
+        if r.get("retroicor"):
+            ri_ = r["retroicor"]
+            notas_calidad.append(f"{corto}: RETROICOR desde el SCANPHYSLOG (pulso {ri_.get('frecuencia_cardiaca_lpm')} lpm, "
+                                 f"respiración {ri_.get('frecuencia_respiratoria_rpm')} rpm)" + (f"; {ri_['aviso']}." if ri_.get("aviso") else "."))
+        de = r.get("desempeno")
+        if de and de.get("hizo_tarea"):
+            txt = {"si": "hizo la tarea", "parcial": "hizo la tarea de forma parcial", "no": "no hizo la tarea"}[de["hizo_tarea"]]
+            notas_calidad.append(f"{corto}: {'entrenado antes; ' if de.get('entrenado') else ''}{txt} ({de.get('fuente', 'observación')})"
+                                 + (f". {de['nota']}" if de.get("nota") else "."))
+        else:
+            notas_calidad.append(f"{corto}: no se registró si el paciente hizo la tarea (lo piden ACR, OHBM y el dictado ASFNR).")
     notas = []
     for q in ent.get("qc_extra", []):
         qc.append({"serie": q["serie"], "mov": "–", "tsnr": round(q["tsnr"]), "ok": bool(q["apto_reposo"])})
@@ -147,19 +253,48 @@ def main():
         bi = json.load(open(os.path.join(D, "bisturi.json")))
         if bi.get("lesion"):
             shutil.copy(os.path.join(a.bisturi, bi["lesion"]["archivo"]), D)
-        bisturi = {"archivo": "bisturi.json", "lesion": bool(bi.get("lesion")),
+        bisturi = {"archivo": "bisturi.json", "lesion": bool(bi.get("lesion")), "borrador": a.lesion_borrador,
                    "centro_mm": (bi.get("lesion") or {}).get("centro_mm")}
+
+    zonas = None
+    if a.zonas and os.path.exists(os.path.join(a.zonas, "zonas_ciegas.json")):
+        zi = nib.load(os.path.join(a.zonas, "zonas_ciegas.nii.gz"))
+        z = a_rejilla(np.asanyarray(zi.dataobj).astype(np.float32), zi.affine, anat_i) if zi.shape != anat_i.shape[:3] \
+            else np.asanyarray(zi.dataobj).astype(np.float32)
+        z = np.rint(z).astype(np.uint8)
+        # Rayado diagonal en el propio volumen (2 de cada 5 vóxeles): el visor lo pinta encima del mapa sin taparlo.
+        i, j, k = np.indices(z.shape)
+        rayas = np.where(((i + j + k) % 5) < 2, z, 0).astype(np.uint8)
+        nib.save(nib.Nifti1Image(rayas, anat_i.affine), os.path.join(D, "zonas_ciegas.nii.gz"))
+        nib.save(nib.Nifti1Image(z, anat_i.affine), os.path.join(D, "zonas_ciegas_llena.nii.gz"))
+        zonas = {"archivo": "zonas_ciegas.nii.gz", "llena": "zonas_ciegas_llena.nii.gz", **json.load(open(os.path.join(a.zonas, "zonas_ciegas.json")))}
 
     tarea = [mp for mp in ent["mapas"] if mp.get("fuente") != "reposo"]
     leng = next((mp for mp in tarea if mp["dominio"] == "lenguaje"), None)
     primero = leng or (tarea or ent["mapas"])[0]
     otras = list(dict.fromkeys(mp["serie"] for mp in tarea if mp["dominio"] != "lenguaje"))
-    R = {"caso": a.caso, "anat": "anat.nii.gz", "umbral": round(umbral, 2), "mapas": mapas, "motor": filas,
+    R = {"caso": a.caso, "inferencia": inf, "anat": "anat.nii.gz", "umbral": round(umbral, 2), "mapas": mapas, "motor": filas,
          "titulo_lenguaje": leng["serie"] if leng else None, "titulo_motor": " · ".join(otras) if otras else None,
          "tractos": tractos, "distancias": distancias, "lateralidad": lat, "qc": qc, "qc_nota": " ".join(notas),
-         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "reposo": ent.get("reposo") or [],
+         "qc_notas": notas_calidad,
+         "margen_aviso": "Las distancias dependen del registro EPI–T1, la distorsión y el suavizado; tómense como aproximadas "
+                         "(la OHBM advierte que los márgenes de distancia probablemente no son exactos).",
+         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "zonas": zonas, "robustez": robustez, "reposo": ent.get("reposo") or [],
          "inicio_mm": (bisturi or {}).get("centro_mm") or
                       [round(float(c), 1) for c in nib.affines.apply_affine(anat_i.affine, picos[primero["lab"]][0])]}
+    if bisturi and bisturi["lesion"]:
+        L = nib.load(os.path.join(D, bi["lesion"]["archivo"]))
+        R["lesion_regiones"] = giros(a_rejilla(np.asanyarray(L.dataobj).astype(np.float32), L.affine, anat_i) > 0.5, 0.5)
+    if a.manifiesto:
+        import cumplimiento
+        import estructurado
+        man = json.load(open(a.manifiesto))
+        R["cumplimiento"] = cumplimiento.evaluar(man, R, ent["resumenes"])
+        R["estructurado"] = estructurado.redactar(R, man, ent["resumenes"], bi if bisturi else None)
+        if inf:
+            import estadistica
+            R["estructurado"] += "\n\n" + estadistica.texto(inf) + "\n"
+        open(os.path.join(D, "reporte_estructurado.txt"), "w").write(R["estructurado"])
     json.dump(R, open(os.path.join(D, "resumen.json"), "w"), indent=1, ensure_ascii=False)
     # Copia en base64 de cada binario: el visor publicado como artifact sólo recibe texto y lo decodifica a blob.
     for f in os.listdir(D):

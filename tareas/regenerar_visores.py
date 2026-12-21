@@ -12,7 +12,9 @@ for d in sys.argv[1:]:
     stem = [l[:-len("_vs_resto#0_Tstat")] for l in labs if l.endswith("_vs_resto#0_Tstat")] or \
            [l[:-len("#0_Tstat")] for l in labs if l.endswith("#0_Tstat")]
     suf = "_vs_resto" if len(nombres) > 1 else ""
-    dib = [dict(nombre=n, it=labs.index(f"{s}{suf}#0_Tstat")) for n, s in zip(nombres, stem)]
+    dib = [] if r.get("contrastes") else [dict(nombre=n, it=labs.index(f"{s}{suf}#0_Tstat")) for n, s in zip(nombres, stem)]
+    if r.get("contrastes"):
+        dib = [dict(nombre=c["nombre"], it=labs.index(c["subbrick"])) for c in r["contrastes"]]
     visor.crear(f"{d}/afni", f"{d}/visor.html", dib, r["gl"], titulo=f"{r['estudio']} · {r['tarea']}",
                 picos=r["picos"]["picos"])
     print("ok", d)

@@ -79,7 +79,7 @@ pagina = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <header><h1>{html.escape(TITULO)}</h1>
 <p>{len(filas)} estudios. Análisis en el espacio de cada paciente sobre su propio T1 (afni_proc.py, modelo REML).
 Mapas: p &lt; {umbral.get('p_bilateral', 0.001)} bilateral (t &gt; {umbral.get('umbral_t', '')}), clúster ≥ {umbral.get('min_cluster_mm3', 160)} mm³;
-cada condición contra el promedio de las demás. Volumen = clúster principal; hemisferio según coordenadas del escáner.</p></header>
+ver el contraste de cada condición en resumen.json. Volumen = clúster principal; hemisferio según coordenadas del escáner.</p></header>
 <main>{''.join(tarjetas)}</main></body></html>"""
 open(f"{R}/index.html", "w").write(pagina)
 print("ok", f"{R}/index.html", len(filas), "estudios")

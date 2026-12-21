@@ -196,7 +196,10 @@ sigue a la tarea. Su señal, promediada en 27 vóxeles y sin deriva lenta, se di
 con la respuesta hemodinámica; r = 0.90.</sub>
 
 Cada corrida pasa por `afni_proc.py` con los bloques `tshift align volreg blur mask scale regress`. Corregimos el
-tiempo de corte con el `SliceTiming` del DICOM cuando viene. El EPI se registra al T1 con costo `lpc+ZZ`,
+tiempo de corte con el `SliceTiming` del DICOM cuando viene. Philips no lo guarda, así que la página de análisis
+pide el orden de cortes y la multibanda del ExamCard (`"orden_cortes"` y `"multibanda"` en `caso.json`) y con eso
+arma los tiempos. Sin ese dato el bloque `tshift` no corre, porque AFNI sólo copiaría la serie, y el reporte dice que
+no se corrigió. El EPI se registra al T1 con costo `lpc+ZZ`,
 `-giant_move` y `-check_flip`; este último detecta si el EPI quedó volteado de izquierda a derecha respecto al T1.
 La corrección de movimiento toma como referencia el volumen con menos atípicos y se concatena con el registro, de
 modo que hay una sola interpolación, a 2 mm. Luego suavizamos a 4 mm FWHM, enmascaramos con la intersección de EPI
@@ -210,8 +213,16 @@ menos el control. Si no lo tiene, cada condición se compara con el reposo; así
 somatotopía de dedos, pie y labios.
 
 El umbral es el t crítico para p < 0.001 bilateral según los grados de libertad del modelo, con un clúster mínimo
-de 160 mm³. Después multiplicamos el mapa por la máscara de sustancia gris y blanca de FAST para quitar venas piales y
-LCR de los surcos, y el reporte dice cuánto se quitó. De cada mapa reportamos el pico, el volumen sobre el umbral,
+de 160 mm³. Del modelo sale un semáforo por corrida (`calidad_modelo` en `tareas/fmri_tareas.py`): rojo si se
+censuró más de 30 %, quedan menos de 40 grados de libertad, el movimiento correlaciona con la tarea a más de 0.5 o
+`-check_flip` sospecha un volteo; ámbar a partir de 20 %, 60 grados de libertad, r 0.3 o vóxeles con el tope de 4095.
+Ninguna guía fija estos números; son criterio del centro. Cada corrida guarda además si el paciente se entrenó y si
+hizo la tarea, como piden la ACR, la OHBM y el dictado de la ASFNR; si no se registró, el reporte lo dice.
+
+Después multiplicamos el mapa por la máscara de sustancia gris y blanca de FAST para quitar venas piales y
+LCR de los surcos, y el reporte dice cuánto se quitó. Junto a la lesión no usamos FAST, porque clasifica el edema y
+el tumor como LCR o fondo y borraría la corteza perilesional: dentro de la lesión y a 15 mm de su borde la máscara es
+el cerebro entero de BET, y ningún clúster que toque esa zona se quita por tamaño. De cada mapa reportamos el pico, el volumen sobre el umbral,
 el LI y la distancia del pico al haz que le corresponde: el arqueado del hemisferio dominante para lenguaje y el CST
 del lado del pico para mano y pie. La cara va por la vía corticobulbar, que no se reconstruye.
 
@@ -259,7 +270,9 @@ tarea.
 ## Lateralidad del lenguaje
 
 Registramos el T1 al MNI152 con FSL (BET, FLIRT de 12 grados y FNIRT) y guardamos la inversa. Se calcula una vez
-por T1 y la comparten la lateralidad y el reposo. Las ROIs salen de Harvard-Oxford (probabilidad máxima, umbral de
+por T1 y la comparten la lateralidad y el reposo. Si el caso trae la máscara de la lesión, la lesión dilatada 4 mm
+sale de la función de costo (`-inweight` en FLIRT, `--inmask` en FNIRT; Brett 2001), para que el tumor no deforme el
+atlas a su alrededor, y ese registro se guarda aparte. Las ROIs salen de Harvard-Oxford (probabilidad máxima, umbral de
 25 %), se parten en izquierda y derecha por la x de MNI y se llevan al paciente. La frontal incluye la pars
 opercularis y la pars triangularis; la temporoparietal, el temporal superior y el medio posteriores, el
 supramarginal y el angular.
@@ -267,7 +280,19 @@ supramarginal y el angular.
 El LI es (I − D) / (I + D). Lo calculamos con bootstrap ponderado por umbral (Wilke y Lidzba 2007) y, para
 comparar, contando vóxeles al umbral del reporte. Arriba de 0.2 es izquierdo, abajo de −0.2 es derecho y en medio
 es bilateral. El reporte dibuja la curva del LI contra el umbral para ver si la dominancia se sostiene al mover el
-corte.
+corte. Si ningún vóxel de la región pasa el umbral, el lado es "no evaluable": el bootstrap da un número, pero sale
+de señal subumbral. Si el conteo y el bootstrap no caen en la misma categoría, el resultado lleva un aviso.
+
+También calculamos el LI por vía (Hickok y Poeppel 2007, Saur 2008). La dorsal reúne la pars opercularis, el
+precentral ventral, el temporal superior posterior, el planum temporale, el opérculo parietal y el supramarginal. La
+ventral reúne la pars triangularis, la orbitaria lateral, el polo temporal, el temporal superior anterior, el
+temporal medio, el temporal inferior y el fusiforme temporal posterior (área de lenguaje temporal basal). El
+fusiforme temporooccipital queda fuera porque con estímulos escritos se activa por lectura.
+
+Una tercera medida no usa umbral: la media del porcentaje de cambio positivo en cada ROI y su homóloga, con el
+coeficiente de la misma tarea. Es la comparación de magnitudes que recomiendan en el foro de AFNI y sirve de control
+cuando el LI cambia mucho al mover el umbral. El reporte muestra las tres medidas para las dos ROIs, el global y las
+dos vías.
 
 ## Tractografía
 
@@ -284,7 +309,10 @@ FA se registra a FMRIB58 con FNIRT, y con la inversa el atlas JHU de tractos cae
 modelo es CSD (Tournier 2007) con respuesta automática; en datos multicapa se elige la capa con `--shell`. El
 seguimiento es probabilístico, sembrado dentro de cada tracto del atlas donde la probabilidad pasa de 25 %. Sólo se
 quedan las fibras que no salen de su territorio y tocan los dos extremos: el CST va de tronco a corteza y el
-arqueado de frontal a temporal. Al final, un registro rígido de b0 a T1 por información mutua deja las fibras en
+arqueado de frontal a temporal. También se descartan las que pasan más de 4 mm al otro hemisferio (la línea media
+sale del MNI llevado a la difusión); en el CST el filtro sólo actúa por encima del bulbo, para no cortar la
+decusación. Sin él, unas cuantas fibras del arqueado derecho cruzaban por el cuerpo calloso y el bisturí las contaba
+como contacto con una lesión izquierda. Al final, un registro rígido de b0 a T1 por información mutua deja las fibras en
 milímetros del T1 (`.tck`), con un mapa de densidad por haz.
 
 ## Bisturí virtual
@@ -296,12 +324,16 @@ milímetros del T1 (`.tck`), con un mapa de densidad por haz.
 (intermedio), medidos de borde a borde.</sub>
 
 La lesión es una máscara NIfTI dibujada sobre el T1 del mismo estudio, con ITK-SNAP o 3D Slicer, que se sube en el
-campo "Lesión" y se lleva a la rejilla del T1 por coordenadas de mundo. Contra ella medimos cada mapa de tarea y de
+campo "Lesión" y se lleva a la rejilla del T1 por coordenadas de mundo. Si no hay una dibujada, `"lesion": "auto"`
+con un `"flair"` en `caso.json` hace un borrador (`p8_lesion.py`): el FLAIR se lleva al T1 con FLIRT rígido sin
+búsqueda, se normaliza con la mediana del hemisferio sano y se toma la mayor región con z ≥ 2, cerrada y rellena.
+Sirve para gliomas y edema, no para cavidades con LCR, y el reporte lo marca como borrador. Contra ella medimos cada mapa de tarea y de
 reposo sobre el umbral dentro del parénquima y cada haz reconstruido; del haz cuenta todo vóxel con al menos una
 fibra, que es el criterio conservador. Para cada estructura calculamos la distancia mínima de borde a borde con una
 transformada de distancia euclidiana en milímetros que respeta el tamaño del vóxel, además del volumen que cae
 dentro de la lesión y el par de puntos más cercanos. A menos de 5 mm el riesgo es alto, de 5 a 10 mm es intermedio y
-a más de 10 mm es bajo.
+a más de 10 mm es bajo. Estas distancias son aproximadas: dependen del registro EPI–T1, de la distorsión y del
+suavizado, y el reporte lo advierte como pide la OHBM (Voets 2025).
 
 Las superficies llegan al visor submuestreadas a 2 mm, y la cruz del visor hace de punta del bisturí: mide la
 distancia a cada estructura con un error de alrededor de 1 mm. Un clic en una fila de la tabla salta al punto más
@@ -315,6 +347,75 @@ vóxeles vecinos y la fracción de potencia entre 0.01 y 0.1 Hz. Un reposo con a
 vecinos menor de 0.10 se bloquea, porque con él un mapa de semilla dibujaría ruido con forma de cerebro. En una
 tarea este filtro no decide, porque un GLM de bloques da resultado aun con ruido blanco. Ahí cuentan la potencia del
 diseño, que calcula el copiloto, y el control de calidad de AFNI: movimiento, censura y Dice entre EPI y T1.
+
+El mismo paso revisa la entrada corte por corte: un volumen con algún corte por debajo del 30 % de su mediana en el
+tiempo se marca como vacío o cortado, y un BOLD en enteros con intensidad media menor de 1000 lleva aviso, porque el
+redondeo pesa como ruido. `AFNI_LEFT_IS_LEFT` se fija en NO al correr AFNI, sin importar el `.afnirc` de la
+máquina.
+
+## Zonas ciegas, robustez y cumplimiento
+
+Tres capas ayudan a leer el mapa sin cambiarlo.
+
+**Zonas ciegas** (`zonas_ciegas.py`). Marca dónde el BOLD no puede mostrar nada: sin señal (cerebro del T1 fuera de
+la máscara del EPI), caída por susceptibilidad (EPI base por debajo del 40 % de la mediana), tSNR bajo (por debajo
+del 40 % de la mediana) y cavidad (LCR de FAST dentro de la lesión). Cuenta el parénquima y, junto a la lesión, el
+cerebro entero a 15 mm; descarta grupos menores de 0.1 mL. En el visor va rayada encima del mapa, y la cruz dice la
+causa. El reporte da el porcentaje ciego de cada ROI de lenguaje y de los 10 mm alrededor de la lesión. Lo piden la
+OHBM y el dictado de la ASFNR. Los umbrales son criterio del centro.
+
+**Robustez** (`robustez.py`). Rehace la parte final del análisis con seis variantes: suavizado de 0, 4 y 6 mm,
+censura de 0.3 y 0.5 mm o ninguna, y la derivada temporal de cada regresor para respuestas retrasadas. Reutiliza el
+registro de la corrida oficial y copia el modelo de su `proc.afni`, así que sirve para cualquier diseño; tarda
+minuto y medio por corrida. Cada variante se umbraliza con sus propios grados de libertad. La capa del visor dice en
+cuántas variantes aparece cada vóxel, y la tabla da el volumen y el LI por conteo de cada una. La OHBM pide comparar
+el mapa con y sin cada corrección porque la censura y la regresión cambian los falsos negativos.
+
+**Hoja de cumplimiento** (`cumplimiento.py`). Evalúa 36 exigencias de ACR, OHBM, ASFNR, dictado ASFNR, AAN, ESNR y
+COBIDAS (detalle en `docs/investigacion_bold/NORMAS_BOLD.md`). Cada una queda como cumple, no cumple, dispensada,
+no aplica o sin dato. Ninguna detiene el análisis; lo que no se hizo a propósito se dispensa con un motivo en
+`caso.json` (`"dispensas": {"R12": "el protocolo del Ingenia no trae fase invertida"}`).
+
+**Reporte estructurado** (`estructurado.py`). Borrador con el orden del dictado de la ASFNR: indicación, técnica,
+calidad, hallazgos, lateralidad, robustez, tractografía, zonas ciegas, limitaciones e impresión. Los giros salen de
+Harvard-Oxford llevado al paciente (`atlas_sujeto.py`, con el hemisferio decidido en MNI). Las limitaciones se
+escriben solas a partir de lo que faltó o salió dudoso. Se copia o se descarga desde el reporte; lo firma el
+neurorradiólogo.
+
+## Opciones de adquisición y ruido
+
+- **Distorsión:** con 3 a 5 dinámicas de fase invertida (`"bold_inverso"` en `caso.json`, o el campo "BOLD con fase
+  invertida" de la página) AFNI corrige la distorsión con el bloque `blip` (3dQwarp `-plusminus`). Todavía no lo
+  probamos con datos del Ingenia.
+- **RETROICOR:** con el SCANPHYSLOG de Philips (`corridas[i].physlog`), `retroicor.py` toma pulso y respiración, se
+  alinea con la marca de fin de barrido (0x0020) y añade 8 regresores por volumen al GLM. Sin orden de cortes no se
+  pueden hacer por corte. Probado sólo con un registro sintético.
+- **MP-PCA:** `"mppca": true` quita ruido térmico del BOLD crudo antes de AFNI (DIPY, parches de 5×5×5). En POSTOP01
+  (3 T, 3.6 mm, 32 canales) no cambió el tSNR, porque ahí domina el ruido fisiológico; por eso viene apagado.
+
+## Control de calidad del centro
+
+`fbirn_qa.py` mide una serie del fantoma de gel con el protocolo fBIRN (Friedman y Glover 2006): SFNR, SNR,
+fluctuación, deriva, radio de decorrelación de Weisskoff y fantasma N/2, y lo añade al historial del equipo.
+`tablero_fantoma.py` dibuja las tendencias por equipo con una banda de referencia (media ± 2 DE de las primeras
+mediciones) y marca lo que sale de ella o pasa los límites del centro (deriva 1 %, fluctuación 0.2 %).
+
+```bash
+python pipeline/fbirn_qa.py --serie fantoma.nii.gz --equipo "Ingenia 3T"
+```
+
+```bash
+python pipeline/tablero_fantoma.py
+```
+
+MRIQC por caso (después de la suite, porque usa su carpeta `bids`):
+
+```bash
+python pipeline/mriqc_caso.py ~/casos/<caso>/elocuente
+```
+
+En la Spark necesita ANTs 2.6.5 (`~/opt/ants-2.6.5`, compilado desde el código fuente) y la carpeta `~/opt/mriqc_fs`;
+el script arma ese entorno solo.
 
 ## Comparación con FSL
 
@@ -372,11 +473,18 @@ desviación en milisegundos. El esquema, la lista de piezas y el firmware están
 - Allen EA, Erhardt EB, Calhoun VD. Data visualization in the neurosciences: overcoming the curse of dimensionality. *Neuron* 2012.
 - Biswal B, et al. Functional connectivity in the motor cortex of resting human brain using echo-planar MRI. *Magn Reson Med* 1995.
 - Black DF, et al. ASFNR-recommended fMRI paradigm algorithms for presurgical language assessment. *AJNR* 2017.
+- Brett M, et al. Spatial normalization of brain images with focal lesions using cost function masking. *NeuroImage* 2001.
 - Cox RW. AFNI: software for analysis and visualization of functional magnetic resonance neuroimages. *Comput Biomed Res* 1996.
 - Garyfallidis E, et al. DIPY, a library for the analysis of diffusion MRI data. *Front Neuroinform* 2014.
+- Hickok G, Poeppel D. The cortical organization of speech processing. *Nat Rev Neurosci* 2007.
 - Jenkinson M, et al. FSL. *NeuroImage* 2012.
 - Jo HJ, et al. Mapping sources of correlation in resting state FMRI, with artifact detection and removal. *NeuroImage* 2010.
+- Ades-Aron B, et al. Improved task-based functional MRI language mapping in patients with brain tumors through Marchenko-Pastur principal component analysis denoising. *Radiology* 2021.
+- Friedman L, Glover GH. Report on a multicenter fMRI quality assurance protocol. *J Magn Reson Imaging* 2006.
+- Glover GH, Li TQ, Ress D. Image-based method for retrospective correction of physiological motion effects in fMRI: RETROICOR. *Magn Reson Med* 2000.
+- Saur D, et al. Ventral and dorsal pathways for language. *PNAS* 2008.
 - Tournier JD, et al. Robust determination of the fibre orientation distribution in diffusion MRI. *NeuroImage* 2007.
+- Voets NL, et al. Consensus recommendations for clinical fMRI applied to language mapping. *Aperture Neuro* 2025.
 - Wilke M, Lidzba K. LI-tool: a new toolbox to assess lateralization in functional MR-data. *J Neurosci Methods* 2007.
 - NiiVue, visor web de neuroimagen: github.com/niivue/niivue
 

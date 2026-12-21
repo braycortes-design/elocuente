@@ -144,7 +144,7 @@ window.Diseno = (function () {
     }
     if (Math.abs(rmax) > 0.5) avisos.push({ nivel: "alto", txt: `«${par_r[0]}» y «${par_r[1]}» se parecen demasiado en el tiempo (r = ${rmax.toFixed(2)}): el contraste entre ellas será débil.` });
     const resto = total - nvol * tr;
-    if (Math.abs(resto) > 1e-6) avisos.push({ nivel: "bajo", txt: `La duración no es múltiplo del TR: programe ${nvol} dinámicas (el último volumen queda incompleto).` });
+    if (Math.abs(resto) > 1e-6) avisos.push({ nivel: "bajo", txt: `Se necesitan ${nvol} dinámicas. El paradigma termina ${(-resto).toFixed(3)} s antes del final del último TR. Deje que termine la adquisición.` });
 
     return { tr, campo: op.campo, total, nvol, n_cos: nDct, condiciones: res, r_max: rmax, avisos, regresores: regs, nombres: conds };
   }

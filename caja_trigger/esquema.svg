@@ -53,7 +53,7 @@
   <line x1="460" y1="286" x2="840" y2="286" stroke="#2f6f73" stroke-width="2"/>
   <text x="640" y="278" fill="#2f6f73" font-size="12">GP2 (pin 4)</text>
   <line x1="460" y1="340" x2="840" y2="340" stroke="#2f6f73" stroke-width="2"/>
-  <text x="640" y="332" fill="#2f6f73" font-size="12">GND (pin 38)</text>
+  <text x="640" y="332" fill="#2f6f73" font-size="12">GND (pin 3)</text>
 
   <!-- C1 entre 6 y 5 -->
   <line x1="505" y1="230" x2="505" y2="279" stroke="#1f2320" stroke-width="2"/>
