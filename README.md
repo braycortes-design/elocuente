@@ -488,4 +488,4 @@ desviación en milisegundos. El esquema, la lista de piezas y el firmware están
 - Wilke M, Lidzba K. LI-tool: a new toolbox to assess lateralization in functional MR-data. *J Neurosci Methods* 2007.
 - NiiVue, visor web de neuroimagen: github.com/niivue/niivue
 
-<p align="center"><img src="marca/marca_oscuro.svg" width="40" alt="Logo de Elocuente"><br><sub>Elocuente, de RadCortex. Repositorio privado; la licencia está por definir.</sub></p>
+<p align="center"><img src="marca/marca_oscuro.svg" width="40" alt="Logo de Elocuente"><br><sub>Elocuente, de RadCortex. Código abierto con licencia MIT. No es un dispositivo médico certificado.</sub></p>

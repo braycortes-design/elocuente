@@ -372,4 +372,4 @@ pulse generator for rehearsing without a scanner.
 - Wilke M, Lidzba K. LI-tool: a new toolbox to assess lateralization in functional MR-data. *J Neurosci Methods* 2007.
 - NiiVue, web-based neuroimaging viewer: github.com/niivue/niivue
 
-<p align="center"><img src="marca/marca_oscuro.svg" width="40" alt="Elocuente logo"><br><sub>Elocuente, by RadCortex. Private repository; license to be defined.</sub></p>
+<p align="center"><img src="marca/marca_oscuro.svg" width="40" alt="Elocuente logo"><br><sub>Elocuente, by RadCortex. Open source under the MIT license. Not a certified medical device.</sub></p>
