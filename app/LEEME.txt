@@ -71,4 +71,5 @@ El cálculo de potencia del copiloto se calibró con un FE_EPI_32chSHC anonimiza
 (reposo de 250 dinámicas, TR 2.11 s, 3.5 mm): tSNR 125 en corteza tras
 suavizado de 6 mm. Al inyectar la señal de los paradigmas en ese ruido real, el copiloto quedó ~15 %
 por debajo de la t observada (conservador) y los falsos positivos sin señal fueron 0.3 %.
+La ficha actual del hospital es de 2 × 2 × 3 mm y TR 3 s (consola, 21-dic-2026): falta medir su tSNR.
 A 1.5 T el tSNR aún es supuesto: falta un reposo de 5 min del Ambition X para medirlo.

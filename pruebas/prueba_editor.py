@@ -32,6 +32,8 @@ with sync_playwright() as p:
     con.evaluate("localStorage.setItem('pf_ajustes', JSON.stringify({sujeto:'ed', run:1, tr:0.5, inicio:'trigger', tecla_trigger:'s', teclas_respuesta:'1234', escala:1, simular:true}))")
     con.reload()
     con.click("#bNuevo")
+    # El editor ya trae tarjetas del paradigma anterior: hay que esperar a que se guarde y se seleccione el nuevo.
+    con.wait_for_selector('#lista button.par.sel:text-is("Nuevo paradigma")')
     con.wait_for_selector("#editor .tarjeta")
     ok(con.locator("#lista button.par.sel").inner_text() == "Nuevo paradigma", "se creó y quedó seleccionado")
 

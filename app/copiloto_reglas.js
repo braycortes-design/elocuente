@@ -11,8 +11,9 @@ window.Copiloto = (function () {
       asl: { sec: "3D pCASL (GRASE) con supresión de fondo", lab: "1800 ms", pld: "2000 ms adulto · 1500 ms niño", extra: "Adquirir M0 para cuantificar" }
     },
     ingenia3: {
-      nombre: "Ingenia 3T", campo: "3", tr: 2.11,
-      bold: { sec: "FE_EPI_32chSHC (el del hospital)", tr: "2110 ms", te: "30 ms", fa: "70°", voxel: "3.5 mm isotrópico, matriz 64", cortes: "39, sin gap", acel: "SENSE 2 · bobina dS Head 32ch (admite MultiBand SENSE)", extra: "Medido en este protocolo: tSNR 125 en corteza tras 6 mm. Orden de cortes: anotarlo del ExamCard, el DICOM no lo trae." },
+      nombre: "Ingenia 3T", campo: "3", tr: 3,
+      // Leído en la consola el 21-dic-2026. La ficha guardada trae 60 dinámicas y la sincronía externa apagada.
+      bold: { sec: "FE_EPI_32chSHC (el del hospital)", tr: "3000 ms", te: "30 ms", fa: "90°", voxel: "2 × 2 × 3 mm, matriz 112 × 116", cortes: "45, sin gap, orden FH (ascendente)", acel: "SENSE 3 · bobina dS Head 32ch", extra: "La ficha trae 60 dinámicas y «synch. ext. device» en no: cambie ambas antes de correr. Deje 2 dummies. La potencia estimada usa un tSNR de 125 medido con vóxel de 3.5 mm; con este vóxel, más pequeño, puede ser menor. Falta medirlo." },
       dti: { sec: "DwiSE single-shot EPI", voxel: "2 mm isotrópico", b: "Multicapa: b = 1000 (32 dir) + b = 2000 (60 dir) + b0, para deconvolución esférica", tiempo: "≈ 10–12 min (≈ 6 min con MultiBand)", extra: "b0 con fat shift invertido (A↔P) para corregir distorsión" },
       dsc: { te: "25–35 ms", tr: "1000–1500 ms", fa: "60° con precarga (o 30° sin precarga)", din: "≥ 120 dinámicas, ≥ 30 basales", extra: "Solo por indicación médica y según el protocolo de contraste del centro" },
       asl: { sec: "3D pCASL (GRASE) con supresión de fondo", lab: "1800 ms", pld: "2000 ms adulto · 1500 ms niño", extra: "Adquirir M0 para cuantificar" }

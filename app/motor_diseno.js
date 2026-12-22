@@ -53,7 +53,7 @@ window.Diseno = (function () {
   // Supuestos de señal y ruido por campo, para el VÓXEL de corteza tras suavizado de 6 mm (lo que decide
   // si el mapa clínico "sale"). Cambio BOLD de pico conservador por dominio.
   // tSNR a 3 T MEDIDO en un FE_EPI real del Ingenia 3T (R5.7.1, 32 canales, 3.5 mm, TR 2.11 s, 250 din.):
-  // mediana en corteza 125 tras 6 mm (p25 99). A 1.5 T aún es supuesto: medirlo con un reposo del Ambition X.
+  // mediana en corteza 125 tras 6 mm (p25 99). La ficha actual es de 2 × 2 × 3 mm y TR 3 s: falta medir su tSNR. A 1.5 T aún es supuesto: medirlo con un reposo del Ambition X.
   const CAMPO = {
     "1.5": { tsnr: 100, medido: false, senal: { motor: 2.5, lenguaje: 1.0, visual: 3.0, memoria: 0.6, otro: 1.0 } },
     "3": { tsnr: 125, medido: true, senal: { motor: 3.5, lenguaje: 1.5, visual: 5.0, memoria: 1.0, otro: 1.5 } }
