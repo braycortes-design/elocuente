@@ -99,6 +99,7 @@
   .item { display: inline-flex; align-items: center; gap: 4px; background: var(--chip); border-radius: 5px; padding: 3px 4px 3px 8px; font-size: 13.5px; }
   .item.img img { width: 44px; height: 33px; object-fit: cover; border-radius: 3px; background: #000; }
   .item.img { padding-left: 4px; }
+  .item select { width: auto; font-size: 13px; padding: 2px 4px; border: 1px solid var(--linea); border-radius: 3px; background: var(--campo); color: var(--texto); }
   .lista-ed textarea.nuevo { flex: 1; min-width: 200px; resize: vertical; }
 
   /* corrida */
@@ -131,6 +132,27 @@
   .orienta .pregunta { margin-top: 12px; }
   .orienta .pregunta p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
   #avisoFoco { color: var(--alerta); font-size: 14px; line-height: 1.4; margin-top: 6px; }
+  /* desempeño en vivo */
+  #desemp { margin: 12px 0; padding: 10px 0 12px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); font-size: 14px; line-height: 1.45; }
+  #desemp .marcas { display: flex; gap: 3px; margin: 0 0 8px; height: 22px; }
+  #desemp .marcas i { width: 12px; border: 1px solid var(--borde-fuerte); font: 700 13px/20px system-ui, sans-serif; text-align: center; color: var(--panel); }
+  #desemp .marcas .acierto { background: var(--ok); border-color: var(--ok); }
+  #desemp .marcas .error { background: var(--alerta); border-color: var(--alerta); }
+  #desemp .marcas .sin_calificar { background: var(--tenue); border-color: var(--tenue); }
+  #desemp .alerta { color: var(--alerta); font-weight: 600; margin-top: 4px; }
+  /* revisión antes del paciente */
+  #dRevision { width: min(720px, 94vw); max-height: 92vh; overflow: auto; border: 1px solid var(--linea); border-radius: 2px; background: var(--panel); color: var(--texto); padding: 22px 26px; }
+  #dRevision:focus { outline: none; }
+  #dRevision::backdrop { background: #000a; }
+  #dRevision h2 { font-size: 20px; color: var(--texto); margin: 0 0 4px; }
+  #rLista { margin: 16px 0; border-top: 1px solid var(--linea); }
+  #rLista > div { display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linea); min-height: 58px; }
+  #rLista b { display: block; font-size: 15px; }
+  #rLista span.q { font-size: 14px; color: var(--tenue); line-height: 1.4; }
+  #rLista .es { font-size: 14px; font-weight: 600; }
+  #rLista .ok .es { color: var(--ok); } #rLista .falta .es { color: var(--alerta); } #rLista .aviso .es { color: var(--texto); } #rLista .na .es { color: var(--tenue); font-weight: 400; }
+  .cierre { margin: 10px 0; font-size: 14px; line-height: 1.45; } .cierre.mal { color: var(--alerta); }
+  .hizo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0; }
   /* prueba de botonera y trigger */
   #dPrueba { width: min(680px, 94vw); border: 1px solid var(--linea); border-radius: 2px; background: var(--panel); color: var(--texto); padding: 22px 26px; }
   #dPrueba::backdrop { background: #000a; }
@@ -320,6 +342,8 @@
       <button class="b" id="bManual">Iniciar ya <kbd>espacio</kbd></button>
       <button class="b peligro" id="bDetener">Detener</button>
     </div>
+    <div class="fila"><button class="b" id="bRevision" type="button">Revisar antes de empezar</button></div>
+    <div id="desemp" role="status" hidden></div>
     <div class="vivo">
       <div><div class="v" id="vTiempo">0:00</div><div class="e">tiempo / total</div></div>
       <div><div class="v" id="vTrig">0</div><div class="e">triggers recibidos / esperados<span id="vPerdidos" class="malo"></span></div></div>
@@ -379,6 +403,12 @@
     </details>
   </section>
 </main>
+<dialog id="dRevision" tabindex="-1">
+  <h2>Revisión antes del paciente</h2>
+  <p class="nota" id="rTarea"></p>
+  <div id="rLista"></div>
+  <div class="fila"><button class="b prim" id="rPreparar" type="button">Preparar</button><button class="b" id="rCerrar" type="button">Cerrar</button></div>
+</dialog>
 <dialog id="dPrueba">
   <h2>Probar botones y trigger</h2>
   <p class="nota" id="pEquipo"></p>
@@ -470,6 +500,7 @@ function pintarVolteo() {
   for (const b of $("volteos").children) b.setAttribute("aria-pressed", String(!!+b.dataset.h === a.espejo_h && !!+b.dataset.v === a.espejo_v));
 }
 function voltear(h, v) {
+  confirmado.orientacion = null; // cambiar la imagen invalida lo que dijo el paciente
   $("aEspejoH").checked = h; $("aEspejoV").checked = v;
   $("aEspejoH").dispatchEvent(new Event("change"));
 }
@@ -482,7 +513,7 @@ $("loVe").addEventListener("click", (e) => {
 });
 function orientar(ver) { $("pregunta").hidden = !ver; enviar({ t: "figura", ver }); $("bOrientar").disabled = ver || !conectada || corriendo; }
 $("bOrientar").onclick = () => orientar(true);
-$("bFinOrientar").onclick = () => orientar(false);
+$("bFinOrientar").onclick = () => { orientar(false); confirmado.orientacion = llaveOrientacion(); pintarRevision(); if (volverARevision) abrirRevision(); };
 
 // ---------- guardado ----------
 let tGuardar = null, tCargar = null;
@@ -845,7 +876,7 @@ function recibir(m) {
   if (m.t === "lista") { conectada = true; cargarEnPantalla(); }
   else if (m.t === "estado") { ultimoPong = performance.now(); conectada = true; ultimoEstado = m; pintarEstado(m); }
   else if (m.t === "cerrada") { conectada = false; pintarConexion(); }
-  else if (m.t === "inicio") { $("descargas").hidden = true; $("pregunta").hidden = true; }
+  else if (m.t === "inicio") { volverARevision = false; revisionGuardada = puntosRevision().map(({ id, estado, q }) => ({ punto: id, estado, detalle: q })); $("descargas").hidden = true; $("pregunta").hidden = true; }
   else if (m.t === "pulsacion") { anotarPrueba(m.entrada, m.epoca); }
   else if (m.t === "aviso") { $("avisoPac").textContent = m.texto; }
   else if (m.t === "resultados") { guardarResultados(m.datos, m.abortado); }
@@ -864,7 +895,7 @@ function pintarFoco() {
   $("avisoFoco").hidden = !espera || dentro;
 }
 function pintarConexion() {
-  pintarFoco();
+  pintarFoco(); pintarRevision();
   if (!conectada && !$("pregunta").hidden) $("pregunta").hidden = true;
   $("bOrientar").disabled = !conectada || corriendo || !$("pregunta").hidden;
   const c = $("conexion");
@@ -897,6 +928,7 @@ function pintarEstado(m) {
     $("vIntervalo").innerHTML = `<span class="${malo ? "malo" : ""}">${d.toFixed(3)} s</span>`;
   } else $("vIntervalo").textContent = "—";
   $("vResp").textContent = m.respuestas + (m.ultima_respuesta ? ` (última: ${m.ultima_respuesta.tecla})` : "");
+  pintarDesempeno(m);
   $("vCuadros").innerHTML = m.cuadros && m.cuadros.n ? `<span class="${m.cuadros.perdidos ? "malo" : ""}">${m.cuadros.perdidos}</span>` : "—";
   $("vPantalla").textContent = m.pantalla + (m.completa ? "" : " · ventana");
   const cur = $("cursor");
@@ -940,7 +972,7 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat || e.defaultPrevented || e.isComposing) return;
   const a = leerAjustes(), epoca = performance.timeOrigin + e.timeStamp;
   if (e.key === " ") {
-    if ($("dPrueba").open || !conectada || !ultimoEstado || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || escribe(e.target)) return;
+    if ($("dPrueba").open || $("dRevision").open || !conectada || !ultimoEstado || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || escribe(e.target)) return;
     if (!["listo", "armado", "terminado"].includes(ultimoEstado.estado)) return;
     // Un botón al que se llegó con Tab conserva su Espacio, salvo que la tarea ya esté preparada.
     if (ultimoEstado.estado !== "armado" && e.target.closest?.("button:focus-visible, select:focus-visible, a[href]:focus-visible, summary:focus-visible")) return;
@@ -984,6 +1016,95 @@ Lumina.alPulsar((ev) => {
 $("bUsb").onclick = async () => { $("bUsb").disabled = true; try { await (Lumina.conectada() ? Lumina.desconectar() : Lumina.conectar()); } finally { $("bUsb").disabled = false; } };
 if (leerAjustes().equipo === "lumina_usb") Lumina.reconectar();
 
+// ---------- desempeño en vivo ----------
+const SIGNO = { acierto: "", error: "✕", omitida: "", sin_calificar: "" }, LEE = { acierto: "acierto", error: "error", omitida: "sin contestar", sin_calificar: "contestó, no se califica" };
+let desempAnterior = "";
+function pintarDesempeno(m) {
+  const d = m.desempeno, activa = m.estado === "corriendo" || m.estado === "terminado";
+  let html = "";
+  if (activa && d && d.ensayos) {
+    html = `<div class="marcas" role="img" aria-label="Últimos ensayos: ${d.ultimos.map((x) => LEE[x]).join(", ")}">${d.ultimos.map((x) => `<i class="${x}" title="${LEE[x]}">${SIGNO[x]}</i>`).join("")}</div>` +
+      `<div>${esc(PF.resumenDesempeno(d))}</div>${d.aviso && m.estado === "corriendo" ? `<div class="alerta">${esc(d.aviso)}</div>` : ""}`;
+  } else if (m.estado === "corriendo" && d === null && !actual().clinico?.pasivo && actual().clinico?.dominio !== "reposo" && !PF.botonesQuePide(actual()).length) {
+    html = "<div>Esta tarea no pide botones. Observa si el paciente la hace, porque aquí no se puede medir.</div>";
+  }
+  if (html === desempAnterior) return;
+  desempAnterior = html; $("desemp").innerHTML = html; $("desemp").hidden = !html;
+}
+
+// ---------- revisión antes del paciente ----------
+// Lo que se puede comprobar se comprueba; lo demás lo confirma el operador. Cada confirmación vale sólo para
+// el participante, el equipo y la tarea con que se hizo: si algo de eso cambia, se vuelve a pedir.
+let confirmado = { orientacion: null, dinamicas: null, audio: null }, evidencia = { botones: null, trigger: null };
+let volverARevision = false, revisionGuardada = null, revisionAnterior = "";
+const llaveOrientacion = () => { const a = leerAjustes(); return [a.sujeto, a.espejo_h, a.espejo_v].join("|"); };
+const llaveEquipo = () => { const a = leerAjustes(); return [a.equipo, a.cambiar_manos, a.equipo === "teclado" ? a.tecla_trigger + a.teclas_respuesta : ""].join("|"); };
+const llaveBotones = () => leerAjustes().sujeto + "|" + llaveEquipo();
+const llaveTrigger = () => leerAjustes().tr + "|" + llaveEquipo();
+const llaveTarea = () => { const p = actual(); return [p.id, PF.total(PF.expandir(p)), leerAjustes().tr].join("|"); };
+function anotarEvidencia() {
+  const a = leerAjustes(), r = PF.revisarPulsos(prTrig, a.tr);
+  if (prVistos.size) {
+    const antes = evidencia.botones?.llave === llaveBotones() ? evidencia.botones.vistos : [];
+    evidencia.botones = { llave: llaveBotones(), vistos: [...new Set([...antes, ...prVistos])] };
+  }
+  if (r.n >= 4) evidencia.trigger = { llave: llaveTrigger(), n: r.n, bien: !r.perdidos && !r.dobles && Math.abs(r.media - a.tr) <= 0.02 };
+}
+function puntosRevision() {
+  const p = actual(), a = leerAjustes(), s = PF.total(PF.expandir(p)), din = a.tr > 0 ? Math.ceil(s / a.tr - 1e-9) : 0, L = [];
+  const pon = (id, titulo, estado, q, accion, haz) => L.push({ id, titulo, estado, q, accion, haz });
+  const completa = conectada && ultimoEstado?.completa;
+  pon("pantalla", "Pantalla del paciente", completa ? "ok" : "falta", completa ? "Abierta en pantalla completa." : conectada ? "Está en una ventana." : "Todavía no está abierta.");
+  const o = confirmado.orientacion === llaveOrientacion();
+  pon("orientacion", "Orientación de la imagen", o ? "ok" : "falta", o ? "El paciente la confirmó." : "Pregúntale cómo ve la F, ya acostado y con el espejo puesto.", conectada && !o ? "Ajustar" : "", () => { volverARevision = true; orientar(true); $("pregunta").scrollIntoView({ block: "center" }); });
+  const pide = PF.botonesQuePide(p), ev = evidencia.botones?.llave === llaveBotones() ? evidencia.botones.vistos : [];
+  const probar = () => { volverARevision = true; $("bPrueba").click(); };
+  const faltan = pide.filter((n) => !ev.some((k) => k === n));
+  if (!pide.length) pon("botones", "Botones", "na", "Esta tarea no los usa.");
+  else pon("botones", "Botones", faltan.length ? "falta" : "ok", faltan.length ? `El paciente tiene que oprimir ${faltan.length > 1 ? "los botones " : "el botón "}${faltan.join(" y ")}.` : `Respondieron ${pide.join(" y ")}.`, faltan.length ? "Probar" : "", probar);
+  const g = evidencia.trigger?.llave === llaveTrigger() ? evidencia.trigger : null;
+  if (a.simular) pon("trigger", "Trigger del resonador", "falta", "Está activa la simulación. Con paciente debe estar apagada.", "Apagar", () => { $("aSimular").checked = false; $("aSimular").dispatchEvent(new Event("change")); });
+  else if (a.inicio === "manual") pon("trigger", "Trigger del resonador", "aviso", "Inicio manual: el tiempo cero dependerá de tu mano.", "Usar trigger", () => { $("aInicio").value = "trigger"; $("aInicio").dispatchEvent(new Event("change")); });
+  else pon("trigger", "Trigger del resonador", g?.bien ? "ok" : "falta", g ? (g.bien ? `Llegaron ${g.n} seguidos a su TR.` : "La última prueba tuvo pulsos perdidos, dobles o fuera del TR.") : "Corre unas dinámicas de prueba y revisa que lleguen.", g?.bien ? "" : "Probar", probar);
+  const d = confirmado.dinamicas === llaveTarea();
+  pon("dinamicas", "Secuencia en el Philips", d ? "ok" : "falta", `TR de ${a.tr} s y ${din} dinámicas o más (${PF.mmss(s)}).`, d ? "" : "Ya está igual", () => { confirmado.dinamicas = llaveTarea(); });
+  if (PF.medios(p).audios.length) {
+    const u = confirmado.audio === p.id + "|" + a.sujeto;
+    pon("audio", "Audio", u ? "ok" : "falta", u ? "El paciente lo oyó." : "Tócalo y pregunta si lo oye con los audífonos puestos.", u ? "" : conectada ? (audioTocado ? "Sí lo oye" : "Tocar") : "", () => {
+      if (audioTocado) { confirmado.audio = p.id + "|" + a.sujeto; audioTocado = false; } else { enviar({ t: "probar_audio" }); audioTocado = true; }
+    });
+  } else pon("audio", "Audio", "na", "Esta tarea no lo usa.");
+  let previas = []; try { previas = JSON.parse(localStorage.getItem("pf_corridas") || "[]"); } catch (e) { /* lista dañada */ }
+  const repetida = a.sujeto && previas.some((c) => c.sujeto === a.sujeto && +c.run === +a.run && c.paradigma === (p.id || ""));
+  pon("codigo", "Participante y corrida", !a.sujeto ? "aviso" : repetida ? "aviso" : "ok", !a.sujeto ? "Sin código. Los archivos quedarían sin identificar." : repetida ? `La corrida ${a.run} de ${a.sujeto} ya existe para esta tarea.` : `${a.sujeto}, corrida ${a.run}.`,
+    !a.sujeto ? "Escribir" : repetida ? `Usar la ${+a.run + 1}` : "", () => {
+      if (!a.sujeto) { $("dRevision").close(); $("aSujeto").focus(); return; }
+      $("aRun").value = +a.run + 1; $("aRun").dispatchEvent(new Event("change"));
+    });
+  return L;
+}
+let audioTocado = false;
+const PALABRA = { ok: "Listo", falta: "Falta", aviso: "Ojo", na: "No aplica" };
+function pintarRevision() {
+  const L = puntosRevision(), n = L.filter((x) => x.estado === "falta").length;
+  $("bRevision").textContent = n ? `Revisar antes de empezar (${n === 1 ? "falta 1" : "faltan " + n})` : "Revisión completa"; $("bRevision").disabled = corriendo;
+  if (!$("dRevision").open) return;
+  $("rTarea").textContent = actual().nombre + (n ? `. ${n === 1 ? "Falta 1 punto" : `Faltan ${n} puntos`}; puedes preparar de todos modos.` : ". Todo listo.");
+  $("rPreparar").disabled = !conectada;
+  const html = L.map((x) => `<div class="${x.estado}"><span class="es">${PALABRA[x.estado]}</span><span><b>${esc(x.titulo)}</b><span class="q">${esc(x.q)}</span></span>${x.accion ? `<button class="b chico" type="button" data-id="${x.id}">${esc(x.accion)}</button>` : "<span></span>"}</div>`).join("");
+  if (html !== revisionAnterior) { revisionAnterior = html; $("rLista").innerHTML = html; }
+}
+function abrirRevision() { volverARevision = false; revisionAnterior = ""; if (corriendo) return; if (!$("dRevision").open) $("dRevision").showModal(); pintarRevision(); $("dRevision").focus(); } // el foco en el cuadro: un Espacio distraído no oprime «Preparar»
+$("bRevision").onclick = () => { $("bRevision").blur(); abrirRevision(); };
+$("rCerrar").onclick = () => $("dRevision").close();
+$("rPreparar").onclick = () => { $("dRevision").close(); $("bArmar").click(); };
+$("rLista").addEventListener("click", (e) => {
+  const id = e.target.closest("button")?.dataset.id; if (!id) return;
+  const x = puntosRevision().find((y) => y.id === id);
+  if (id === "orientacion" || id === "botones" || (id === "trigger" && x.accion === "Probar")) $("dRevision").close();
+  x.haz(); pintarRevision();
+});
+
 let prTrig = [], prVistos = new Set();
 function limpiarPrueba() {
   prTrig = []; prVistos = new Set(); $("pUlt").textContent = "—";
@@ -994,7 +1115,7 @@ function anotarPrueba(c, epoca) {
   if (!$("dPrueba").open || !c) return;
   if (c.tipo === "trigger") { prTrig.push(epoca / 1000); $("pUlt").textContent = "trigger"; }
   else {
-    $("pUlt").textContent = c.mano ? `${c.mano} ${c.boton}` : `tecla ${c.tecla}`; prVistos.add(c.tecla);
+    $("pUlt").textContent = c.mano ? `${c.mano} ${c.boton}` : `tecla ${c.tecla}`; prVistos.add(c.boton);
     const s = c.mano && document.querySelector(`.manos .bot[data-mano="${c.mano}"] [data-n="${c.boton}"]`);
     if (s) { const k = s.querySelector("small"); k.textContent = +k.textContent + 1; s.classList.add("visto", "ahora"); setTimeout(() => s.classList.remove("ahora"), 180); }
   }
@@ -1014,6 +1135,7 @@ function pintarPrueba() {
 }
 $("bPrueba").onclick = () => { if (corriendo) return; limpiarPrueba(); $("dPrueba").showModal(); $("bPrueba").blur(); };
 $("pLimpiar").onclick = limpiarPrueba; $("pCerrar").onclick = () => $("dPrueba").close();
+$("dPrueba").addEventListener("close", () => { anotarEvidencia(); if (volverARevision) abrirRevision(); });
 pintarEquipo(); pintarVolteo();
 
 // ---------- archivos de la corrida ----------
@@ -1026,6 +1148,9 @@ function bidsNombre(r, suf) {
 function tsv(filas, cols) { return cols.join("\t") + "\n" + filas.map((f) => cols.map((c) => f[c] ?? "n/a").join("\t")).join("\n") + "\n"; }
 
 function guardarResultados(r, abortado) {
+  r.revision_previa = revisionGuardada; revisionGuardada = null;
+  const pulsos = PF.compararPulsos(r); r.triggers_frente_a_dinamicas = { recibidos: pulsos.n, esperados: pulsos.esperados, nota: abortado ? "Corrida detenida." : pulsos.texto };
+  if (!abortado && !r.ajustes.simular && pulsos.bien && pulsos.n >= 4) evidencia.trigger = { llave: llaveTrigger(), n: pulsos.n, bien: true };
   localStorage.setItem(CLAVE_ULTIMA, JSON.stringify(r));
   const ev = r.eventos.filter((e) => e.condicion !== "reposo").map((e) => ({ onset: e.onset.toFixed(3), duration: (e.duracion ?? 0).toFixed(3), trial_type: e.condicion, stim: e.estimulo }));
   const archivos = [
@@ -1036,22 +1161,36 @@ function guardarResultados(r, abortado) {
     [bidsNombre(r, "respuestas.tsv"), tsv(r.respuestas, ["t", "tecla", "condicion", "bloque", "mano", "boton"]), "text/tab-separated-values"],
     [bidsNombre(r, "corrida.json"), JSON.stringify({ ...r, abortado: !!abortado }, null, 2), "application/json"]
   ].filter(([n]) => !(n.endsWith("elementos.tsv") && !r.items.length));
+  if (r.desempeno) archivos.splice(-1, 0, [bidsNombre(r, "desempeno.tsv"), tsv(r.desempeno.ensayo, ["onset", "bloque", "condicion", "estimulo", "correcta", "boton", "rt", "resultado"]), "text/tab-separated-values"]);
   recordarCorrida(r, abortado, archivos[0][1]);
   const d = $("descargas"); d.hidden = false;
   d.innerHTML = `<h2>Archivos de la corrida${abortado ? " (detenida antes de terminar)" : ""}</h2>` +
     `<p><a href="analisis.html" target="analisis" style="display:inline;font-weight:600">Analizar en el servidor</a> <span class="nota">(la corrida ya quedó en la lista)</span></p>` +
     `<p class="nota">${r.triggers.length} triggers · intervalo medio ${r.intervalo_trigger_medio ?? "—"} s${r.pulsos_perdidos ? ` · <span class="malo">${r.pulsos_perdidos} pulsos perdidos</span>` : ""} · ${r.respuestas.length} respuestas · cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos</p>`;
+  if (!abortado) d.insertAdjacentHTML("beforeend", `<p class="cierre${pulsos.bien ? "" : " mal"}">${esc(pulsos.texto)}${r.ajustes.simular ? " Eran pulsos simulados." : ""}</p>`);
+  if (r.desempeno) d.insertAdjacentHTML("beforeend", `<p class="cierre">Desempeño: ${esc(PF.resumenDesempeno(r.desempeno))}.</p>`);
+  if (r.paradigma.plantilla?.clinico?.dominio !== "reposo") {
+    d.insertAdjacentHTML("beforeend", `<div class="hizo"><span>¿Hizo la tarea?</span>${[["si", "Sí"], ["parcial", "A medias"], ["no", "No"]].map(([v, x]) => `<button class="b chico" type="button" data-hizo="${v}" aria-pressed="false">${x}</button>`).join("")}<span class="nota" id="hizoNota" role="status"></span></div>`);
+    d.querySelectorAll("[data-hizo]").forEach((b) => { b.onclick = (e) => {
+      const l = JSON.parse(localStorage.getItem("pf_corridas") || "[]"), c = l.find((x) => x.fecha === fechaCorrida); if (!c) return;
+      c.hizo_tarea = b.dataset.hizo; localStorage.setItem("pf_corridas", JSON.stringify(l));
+      d.querySelectorAll("[data-hizo]").forEach((x) => { x.classList.toggle("prim", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+      $("hizoNota").textContent = "Queda en el reporte."; if (e.detail) b.blur();
+    }; });
+  }
   for (const [n, c, t] of archivos) {
     const a = document.createElement("a"); a.textContent = n; a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; d.appendChild(a);
   }
 }
 // La página de análisis lee esta lista: lo justo para armar el caso (sin imágenes ni bitácora completa).
+let fechaCorrida = 0;
 function recordarCorrida(r, abortado, eventsTsv) {
   const pl = r.paradigma.plantilla || {};
   const nombre = r.paradigma.nombre || "Corrida";
   const dominio = pl.clinico?.dominio || (/leng|palabra|verbo|rima|oraci|ant[oó]nim/i.test(nombre) ? "lenguaje" : /reposo|resting/i.test(nombre) ? "reposo" : /visual|tablero/i.test(nombre) ? "visual" : "motor");
   const lista = JSON.parse(localStorage.getItem("pf_corridas") || "[]");
-  lista.unshift({ fecha: Date.now(), nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, sujeto: r.ajustes.sujeto || "",
+  fechaCorrida = Date.now();
+  lista.unshift({ fecha: fechaCorrida, desempeno: r.desempeno ? PF.resumenDesempeno(r.desempeno) : "", nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, sujeto: r.ajustes.sujeto || "",
     run: r.ajustes.run || 1, triggers: r.triggers.length, pulsos: r.triggers, simulada: !!r.ajustes.simular, abortado: !!abortado, events_tsv: eventsTsv });
   try { localStorage.setItem("pf_corridas", JSON.stringify(lista.slice(0, 12))); } catch (e) { /* almacenamiento lleno */ }
 }

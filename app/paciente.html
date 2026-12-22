@@ -94,7 +94,7 @@ const deEpoca = (a) => a - performance.timeOrigin;
 let par = null, bloques = [], total = 0, aj = {};
 let estado = "sin_paradigma";      // sin_paradigma | listo | armado | corriendo | terminado
 let t0 = null, idxMostrado = -1, itemMostrado = -1;
-let eventos = [], items = [], triggers = [], respuestas = [], cuadros = [];
+let eventos = [], items = [], triggers = [], respuestas = [], cuadros = [], ensayos = [];
 let ultimoCuadro = null, simTimer = null, simN = 0, simInicio = 0;
 
 // Dos canales posibles con la consola: la ventana que la abrió (monitor por cable) o una conexión de
@@ -204,7 +204,7 @@ function cargar(p, ajustes) {
   detenerSimulacion(); detenerAudio();
   par = p; aj = ajustes || {}; bloques = PF.expandir(par); total = PF.total(bloques);
   estado = "listo"; t0 = null; idxMostrado = -1; itemMostrado = -1;
-  eventos = []; items = []; triggers = []; respuestas = []; cuadros = [];
+  eventos = []; items = []; triggers = []; respuestas = []; cuadros = []; ensayos = [];
   ultimoCuadro = null; _medN = 0; // la pausa entre corridas no es un cuadro perdido
   figura(false);
   document.body.classList.remove("corriendo");
@@ -257,7 +257,7 @@ function detener() {
   detenerSimulacion(); detenerAudio();
   if (corria) { cerrarEvento(ahora()); estado = "terminado"; mostrar({ grande: "+", sub: "", tipo: "fijacion" }); }
   document.body.classList.remove("corriendo");
-  if (t0 !== null) enviar({ t: "resultados", datos: resultados(), abortado: corria });
+  if (corria) enviar({ t: "resultados", datos: resultados(), abortado: true });
   if (!corria && estado !== "terminado") { estado = "listo"; mostrarInstrucciones(); }
   reportar(true);
 }
@@ -280,6 +280,12 @@ function cuadro(ts) {
   while (i < bloques.length - 1 && t + medio >= bloques[i].inicio + bloques[i].duracion) i++;
   const b = bloques[i];
   const c = PF.contenido(b.estimulo, t + medio - b.inicio);
+  // Un estímulo que pide respuesta abre un ensayo con su hora real de aparición.
+  if (c.correcta !== undefined && (i !== idxMostrado || (c.item !== undefined && c.item !== itemMostrado))) {
+    const e = b.estimulo, fin = b.inicio + b.duracion, k = c.item;
+    ensayos.push({ onset: +Math.max(0, t).toFixed(4), fin: k !== undefined && k < e.items.length - 1 ? Math.min(fin, b.inicio + (k + 1) * e.cada) : fin,
+      bloque: i + 1, condicion: b.condicion, estimulo: c.etiqueta, correcta: c.correcta });
+  }
   if (i !== idxMostrado) {
     cerrarEvento(ts);
     const ev = { onset: +Math.max(0, t).toFixed(4), programado: b.inicio, duracion: null, condicion: b.condicion, estimulo: c.etiqueta, bloque: i + 1 };
@@ -345,6 +351,7 @@ const pulsos = () => triggers.filter((x) => !String(x.origen).startsWith("manual
 const revision = () => PF.revisarPulsos(pulsos(), Number(aj.tr));
 
 const porHora = (l) => [...l].sort((a, b) => a.t - b.t);
+const desempenoHasta = (s) => (ensayos.length ? PF.desempeno(ensayos, respuestas, s) : null);
 function resultados() {
   const rp = revision();
   return {
@@ -352,6 +359,7 @@ function resultados() {
     ajustes: aj, inicio_epoca: new Date(aEpoca(t0)).toISOString(),
     // Pueden llegar por dos ventanas; el orden que vale es el de su hora, no el de llegada.
     duracion_programada: total, eventos, items, triggers: porHora(triggers), respuestas: porHora(respuestas),
+    desempeno: desempenoHasta(estado === "terminado" ? Infinity : (ahora() - t0) / 1000),
     intervalo_trigger_medio: rp.media != null ? +rp.media.toFixed(4) : null,
     pulsos_perdidos: rp.perdidos, pulsos_dobles: rp.dobles, tr_medido: rp.tr_medido != null ? +rp.tr_medido.toFixed(4) : null,
     cuadros: estadisticaCuadros(), pantalla: { ancho: screen.width, alto: screen.height, escala: devicePixelRatio, completa: ocupaTodo(), transmision: esCast },
@@ -360,6 +368,13 @@ function resultados() {
 }
 
 let ultimoReporte = 0;
+function resumirDesempeno() {
+  if (t0 === null) return null;
+  const d = desempenoHasta(estado === "corriendo" ? (ahora() - t0) / 1000 : Infinity);
+  if (!d) return null;
+  const { ensayo, ...resto } = d;
+  return { ...resto, ultimos: ensayo.slice(-20).map((e) => e.resultado) };
+}
 function reportar(forzar) {
   const n = ahora(); if (!forzar && n - ultimoReporte < 100) return; ultimoReporte = n;
   const b = bloques[idxMostrado];
@@ -370,6 +385,7 @@ function reportar(forzar) {
     instrucciones: estado === "listo" || estado === "armado",
     triggers: triggers.length, ultimo_intervalo: iv.length ? iv[iv.length - 1] : null, perdidos: rp.perdidos, dobles: rp.dobles,
     foco: document.hasFocus(), medios: mediosListos,
+    desempeno: resumirDesempeno(),
     respuestas: respuestas.length, ultima_respuesta: respuestas[respuestas.length - 1] || null,
     cuadros: estadisticaCuadros(), completa: ocupaTodo(), transmision: esCast, pantalla: `${screen.width}×${screen.height}` });
 }
@@ -381,6 +397,7 @@ function alMensaje(m) {
   if (m.t === "ajustes") { aj = { ...aj, ...m.ajustes }; aplicarAjustes(); if (contenidoActual) ajustarTexto(contenidoActual); return; }
   if (m.t === "proyectada") { proyectada = !!m.valor; marcarCompleta(); return; }
   if (m.t === "figura") { figura(m.ver); return; }
+  if (m.t === "probar_audio") { if (par && estado !== "corriendo") { const s = PF.medios(par).audios[0]; if (s) { reproducir(s, {}); setTimeout(() => { if (estado !== "corriendo") detenerAudio(); }, 5000); } } return; }
   if (m.t === "cargar") cargar(m.paradigma, m.ajustes);
   else if (m.t === "armar") armar();
   else if (m.t === "iniciar") inicioManual(m.epoca != null ? deEpoca(m.epoca) : ahora(), m.origen || "boton");

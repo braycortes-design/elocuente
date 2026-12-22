@@ -12,6 +12,7 @@ for f in pruebas/test_*.py; do
 done
 poner prueba_proyeccion "$PYWEB pruebas/prueba_proyeccion.py"
 poner prueba_lumina "$PYWEB pruebas/prueba_lumina.py"
+poner prueba_desempeno "$PYWEB pruebas/prueba_desempeno.py"
 poner prueba_espacio "$PYWEB pruebas/prueba_espacio.py $SAL/espacio"
 poner prueba_paciente "$PYWEB pruebas/prueba_paciente.py $SAL/paciente"
 poner prueba_manual "$PYWEB pruebas/prueba_manual.py app"

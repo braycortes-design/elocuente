@@ -35,6 +35,6 @@ Anota firmware, modo, ancho del pulso y triggers recibidos contra esperados. Es 
 
 ## Qué se guarda
 
-`respuestas.tsv` incluye `mano` y `boton`. `corrida.json` incluye los pulsos perdidos, los dobles y el TR medido.
+`respuestas.tsv` incluye `mano` y `boton`. En las tareas con respuesta correcta, `desempeno.tsv` tiene un renglón por ensayo. `corrida.json` incluye los pulsos perdidos, los dobles y el TR medido.
 
 Fuentes: [modo teclado de la Lumina](https://cedrus.com/support/lumina/index.htm) y [protocolo XID](https://cedrus.com/support/xid/commands.htm).

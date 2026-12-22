@@ -1,6 +1,6 @@
 # Elocuente para Mac y Windows
 
-La versión 0.7.0 añade la botonera Cedrus Lumina, la orientación de la imagen a la vista y el inicio con Espacio en cualquier momento. También permite preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
+La versión 0.8.0 añade una revisión antes del paciente, el desempeño en vivo de las tareas con botones y la comparación de triggers con dinámicas. También permite preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
 
 ## Instalación
 
@@ -26,6 +26,16 @@ La simulación sirve para comprobar el funcionamiento de la app. La latencia del
 Al pulsar **Preparar** con inicio por trigger, la tarea arranca sola con el primer pulso del resonador. Si el pulso no llega, **Espacio** la inicia en ese momento y queda registrado como `manual_espacio`. Los pulsos que lleguen después se siguen anotando. Con inicio manual, el tiempo cero depende de tu mano: para el análisis es mejor el trigger.
 
 La conexión de la Cedrus Lumina está en [docs/LUMINA.md](../docs/LUMINA.md).
+
+## Antes de empezar y durante la corrida
+
+**Revisar antes de empezar** reúne pantalla, orientación, botones, trigger, secuencia, audio y código del participante. Lo que se puede comprobar se comprueba; lo demás lo confirmas tú. Si cambias de participante se vuelven a pedir la orientación y los botones, y si cambias el TR o la botonera, el trigger. La revisión no bloquea la corrida: queda guardada en `corrida.json` tal como estaba al iniciar.
+
+En las tareas que piden botones aparece una marca por ensayo, los aciertos, los que quedaron sin contestar y la mediana del tiempo de respuesta. Hay un aviso si el paciente deja de contestar tres seguidos, si pulsa siempre el mismo botón o si acierta casi al azar. Son reglas simples para orientar al operador, sin validación clínica. El tiempo de respuesta incluye el retraso del proyector y de la botonera.
+
+La única tarea de la biblioteca con respuestas calificadas es **Decisión de rima**. El par «COCHE · LECHE» no se califica porque sólo comparte la terminación. En tus paradigmas, marca **El paciente contesta con un botón** en una lista y elige el botón correcto de cada elemento. En tareas motoras o en silencio la app no puede saber si el paciente las hizo.
+
+Al terminar, la consola compara los triggers con las dinámicas esperadas y pregunta si el paciente hizo la tarea. Esa respuesta y los aciertos pasan al reporte.
 
 ## Planear un caso
 

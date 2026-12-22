@@ -45,6 +45,10 @@
   ];
   const LINEAS = ["/ / \\ · \\ / /", "\\ \\ / · / \\ \\", "/ \\ / · / \\ /", "\\ / \\ · \\ \\ /", "/ / / · \\ \\ \\"];
 
+  // Botón correcto: 1 = riman, 2 = no. COCHE · LECHE sólo comparte la terminación, así que no se califica (0).
+  const RIMAS_CLAVE = [[1, 2, 1, 2, 1], [2, 1, 1, 2, 1], [1, 0, 1, 2, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 2, 1, 1, 2]];
+  const LINEAS_CLAVE = LINEAS.map((l) => { const [a, b] = l.split(" · "); return a === b ? 1 : 2; });
+
   // ASFNR pediátrico: 10 palabras de 2 s por bloque, 4 bloques.
   const ANTONIMOS = [
     ["ALTO", "FRÍO", "DÍA", "LLENO", "RÁPIDO", "GRANDE", "ARRIBA", "NUEVO", "DURO", "FELIZ"],
@@ -135,12 +139,12 @@
       descripcion: "Cinco pares de palabras por bloque de 20 s frente a pares de líneas. Un control inicial y 6 ciclos duran 4 min 20 s. La botonera registra respuestas para revisar el desempeño en ambas condiciones.",
       instrucciones: "Verás dos palabras. Si riman, aprieta el botón 1. Si no riman, el botón 2.\nCuando veas líneas, aprieta el 1 si las dos mitades son iguales y el 2 si son distintas.",
       clinico: { dominio: "lenguaje", regiones: ["broca", "parietal_inf"], requiere: ["lee", "botones"], nivel_asfnr: 2, fuente: ASFNR_LENG },
-      secuencia: [{ condicion: "control_lineas", duracion: 20, estimulo: { clase: "secuencia", items: LINEAS, cada: 4 } },
+      secuencia: [{ condicion: "control_lineas", duracion: 20, estimulo: { clase: "secuencia", items: LINEAS, correctas: LINEAS_CLAVE, cada: 4 } },
         { repetir: 6, bloques: [
           { condicion: "rimas", duracion: 20, estimulo: { clase: "secuencia", items: RIMAS[0], cada: 4, sub: "1 = riman · 2 = no" } },
-          { condicion: "control_lineas", duracion: 20, estimulo: { clase: "secuencia", items: LINEAS, cada: 4 } }
+          { condicion: "control_lineas", duracion: 20, estimulo: { clase: "secuencia", items: LINEAS, correctas: LINEAS_CLAVE, cada: 4 } }
         ] }],
-      _porRep: RIMAS
+      _porRep: RIMAS, _claves: RIMAS_CLAVE
     },
     {
       id: "cl_leng_antonimos", nombre: "Lenguaje · generar antónimos (pediátrico)",
@@ -175,11 +179,11 @@
     // La secuencia no admite listas anidadas por repetición, así que se despliega el grupo.
     const reps = [];
     for (let r = 0; r < g.repetir; r++) {
-      reps.push({ ...tarea, estimulo: { ...tarea.estimulo, items: p._porRep[r % p._porRep.length] } });
+      reps.push({ ...tarea, estimulo: { ...tarea.estimulo, items: p._porRep[r % p._porRep.length], ...(p._claves ? { correctas: p._claves[r % p._claves.length] } : {}) } });
       reps.push(...g.bloques.filter((b) => b !== tarea));
     }
     p.secuencia = [p.secuencia[0], ...reps];
-    delete p._porRep;
+    delete p._porRep; delete p._claves;
   }
 
   window.PARADIGMAS_BASE = (window.PARADIGMAS_BASE || []).concat(window.PARADIGMAS_CLINICOS);

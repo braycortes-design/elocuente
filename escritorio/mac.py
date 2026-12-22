@@ -67,7 +67,7 @@ def construir(herramientas, firmador, salida, certificado=None):
                     "--platform=darwin", "--arch=arm64,x64", "--no-prune",
                     "--electron-version=" + VERSION, "--electron-zip-dir=" + str(herramientas),
                     "--app-bundle-id=" + ID, "--app-category-type=public.app-category.education",
-                    "--icon=" + str(icns), "--out=" + str(etapa / "dist")], check=True)
+                    "--icon=" + str(icns), "--tmpdir=" + str(etapa / "tmp"), "--out=" + str(etapa / "dist")], check=True)
     sumas = []
     for arch, modelo in [("arm64", "Apple-Silicon"), ("x64", "Intel")]:
         carpeta = etapa / "dist" / ("Elocuente-darwin-" + arch)

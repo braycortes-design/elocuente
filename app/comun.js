@@ -6,7 +6,7 @@ window.PF = (function () {
     imagen: "Imagen", audio: "Audio", blanco: "Pantalla en negro"
   };
   // Campos que, si son lista, cambian con cada repetición del grupo.
-  const POR_REPETICION = ["texto", "sub", "src", "nombre"];
+  const POR_REPETICION = ["texto", "sub", "src", "nombre", "correcta"];
 
   // Convierte la plantilla (con grupos "repetir") en la lista plana de bloques con su inicio.
   function expandir(par) {
@@ -71,7 +71,14 @@ window.PF = (function () {
 
   // Lo que se muestra al paciente en el segundo tb dentro del bloque.
   // tipo: fijacion | letra | texto | imagen | blanco. «etiqueta» es lo que va a la bitácora.
+  // «correcta» es el botón esperado (1, 2…), 0 si se espera respuesta pero no se califica, o undefined.
   function contenido(est, tb) {
+    const c = loQueSeVe(est, tb);
+    const v = est.clase === "secuencia" ? est.correctas && est.correctas[c.item] : est.correcta;
+    if (v != null && v !== "") c.correcta = Number(v) || 0;
+    return c;
+  }
+  function loQueSeVe(est, tb) {
     switch (est.clase) {
       case "fijacion": return { grande: "+", sub: est.sub || "", tipo: "fijacion", etiqueta: "+" };
       case "letra": return { grande: est.texto || "", sub: est.sub || "", tipo: "letra", etiqueta: est.texto || "" };
@@ -161,12 +168,12 @@ window.PF = (function () {
     if (key.length !== 1) return null;
     const trig = String(aj.tecla_trigger || "s"), resp = String(aj.teclas_respuesta || "");
     if (key === trig) return { tipo: "trigger" };
-    if (key !== " " && resp.includes(key)) return { tipo: "respuesta", tecla: key };
+    if (key !== " " && resp.includes(key)) return { tipo: "respuesta", tecla: key, boton: [...resp].indexOf(key) + 1 };
     // Bloq Mayús: se acepta la otra forma sólo si no puede confundirse con otra tecla.
     const k = key.toLowerCase();
     if (k === trig.toLowerCase()) return { tipo: "trigger" };
     const otra = [...resp].find((c) => c !== " " && c.toLowerCase() === k);
-    return otra ? { tipo: "respuesta", tecla: otra } : null;
+    return otra ? { tipo: "respuesta", tecla: otra, boton: [...resp].indexOf(otra) + 1 } : null;
   }
 
   // Pulsos perdidos y dobles según el TR. Los inicios manuales no son pulsos del resonador.
@@ -181,5 +188,57 @@ window.PF = (function () {
       dobles: tr > 0 ? iv.filter((d) => d < tr * 0.5).length : 0 };
   }
 
-  return { EQUIPOS, clasificar, boton, revisarPulsos, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
+  // Pulsos de una corrida completa frente a las dinámicas programadas. Los tiempos son desde el inicio.
+  function compararPulsos(r) {
+    const tr = Number(r.ajustes.tr), manual = r.triggers.length && String(r.triggers[0].origen).startsWith("manual_");
+    const p = revisarPulsos(r.triggers.filter((x) => !String(x.origen).startsWith("manual_")).map((x) => x.t), tr);
+    const esperados = tr > 0 ? Math.ceil(r.duracion_programada / tr - 1e-9) : 0, n = p.n;
+    const de = `Llegaron ${n} triggers de ${esperados}. `;
+    const res = (bien, texto) => ({ n, esperados, bien, texto });
+    if (!n) return res(false, "No llegó ningún trigger. El tiempo cero es el de tu pulsación, así que el inicio puede estar corrido respecto a las imágenes.");
+    if (p.media && p.media < tr * 0.9 && n > esperados * 1.1) return res(false, de + `Llega uno cada ${p.media.toFixed(3)} s y el TR está en ${tr} s. Revisa el TR, o si el resonador manda un pulso por corte.`);
+    if (p.perdidos || p.dobles) return res(false, de + [p.perdidos && `${p.perdidos === 1 ? "Se perdió 1" : `Se perdieron ${p.perdidos}`} a media corrida.`, p.dobles && `Hubo ${p.dobles} ${p.dobles === 1 ? "doble" : "dobles"}.`].filter(Boolean).join(" ") + " El inicio sigue siendo válido si el primero llegó a tiempo.");
+    if (p.tr_medido && Math.abs(p.tr_medido - tr) > 0.02) return res(false, de + `El TR medido es ${p.tr_medido.toFixed(3)} s y el programado ${tr} s.`);
+    if (n < esperados - (manual ? 1 : 0)) return res(false, de + `No hay huecos: la secuencia terminó antes o faltó el principio. Si se perdió el primero, la tarea va ${tr} s tarde.`);
+    if (n > esperados) return res(false, de + "Sobran pulsos. Revisa el TR y el número de dinámicas.");
+    return res(true, de + (manual ? "Iniciaste a mano: el primero pudo caer antes de tu pulsación." : "Compara con las dinámicas que muestra el Philips."));
+  }
+
+  // ---------- desempeño ----------
+  const botonesQuePide = (par) => [...new Set(expandir(par).flatMap(({ estimulo: e }) => (e.clase === "secuencia" ? e.correctas || [] : [e.correcta])).map(Number).filter((n) => n > 0))].sort();
+  const MIN_RT = 0.15; // antes de 150 ms la pulsación es del estímulo anterior, no de éste
+  const mediana = (l) => { if (!l.length) return null; const o = [...l].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
+  // ensayos: { onset, fin, condicion, correcta }. Cuenta la primera respuesta de cada uno. «hasta» deja fuera los que siguen abiertos.
+  function desempeno(ensayos, respuestas, hasta = Infinity) {
+    const lista = ensayos.map((e) => ({ ...e, boton: null, rt: null }));
+    for (const r of [...respuestas].sort((a, b) => a.t - b.t)) {
+      const e = lista.find((x) => r.t - MIN_RT >= x.onset && r.t - MIN_RT < x.fin);
+      if (e && e.rt === null) { e.boton = r.boton ?? null; e.rt = +(r.t - e.onset).toFixed(4); }
+    }
+    const vistos = lista.filter((e) => e.rt !== null || hasta >= e.fin + MIN_RT);
+    for (const e of vistos) e.resultado = e.rt === null ? "omitida" : !e.correcta ? "sin_calificar" : e.boton === e.correcta ? "acierto" : "error";
+    const contar = (l) => {
+      const c = (x) => l.filter((e) => e.resultado === x).length;
+      return { ensayos: l.length, contestados: l.length - c("omitida"), omitidos: c("omitida"), aciertos: c("acierto"), errores: c("error"),
+        calificados: c("acierto") + c("error"), rt_mediana: mediana(l.filter((e) => e.rt !== null).map((e) => e.rt)) };
+    };
+    const res = contar(vistos), cond = {};
+    for (const c of new Set(vistos.map((e) => e.condicion))) cond[c] = contar(vistos.filter((e) => e.condicion === c));
+    let racha = 0; for (let i = vistos.length - 1; i >= 0 && vistos[i].resultado === "omitida"; i--) racha++;
+    const cal = vistos.filter((e) => e.boton && e.correcta), usados = new Set(cal.map((e) => e.boton)), claves = new Set(cal.map((e) => e.correcta));
+    let aviso = "";
+    if (racha >= 3) aviso = `Lleva ${racha} sin contestar. Revisa si está despierto y si le funciona la botonera.`;
+    else if (cal.length >= 8 && usados.size === 1 && claves.size > 1) aviso = "Siempre pulsa el mismo botón. Puede no haber entendido la tarea.";
+    else if (res.calificados >= 10 && claves.size === 2 && res.aciertos / res.calificados <= 0.6) aviso = "Acierta casi como si adivinara. Revisa que haya entendido la tarea y qué botón es cuál.";
+    return { ...res, por_condicion: cond, aviso, ensayo: vistos.map(({ onset, bloque, condicion, estimulo, correcta, boton, rt, resultado }) => ({ onset, bloque, condicion, estimulo, correcta: correcta || null, boton, rt, resultado })) };
+  }
+  function resumenDesempeno(d) {
+    const s = [];
+    if (d.calificados) s.push(`${d.aciertos} de ${d.calificados} aciertos`);
+    s.push(d.omitidos ? `${d.omitidos} sin contestar` : `${d.contestados} contestados, ninguno omitido`);
+    if (d.rt_mediana != null) s.push(`responde en ${d.rt_mediana.toFixed(2)} s`);
+    return s.join(", ");
+  }
+
+  return { compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
 })();

@@ -51,7 +51,7 @@ def construir(herramientas, salida, certificado=None):
                     "--app-bundle-id=" + ID, "--icon=" + str(ico),
                     "--win32metadata.CompanyName=RadCortex", "--win32metadata.ProductName=Elocuente",
                     "--win32metadata.FileDescription=Elocuente",
-                    "--out=" + str(etapa / "dist")], check=True)
+                    "--tmpdir=" + str(etapa / "tmp"), "--out=" + str(etapa / "dist")], check=True)
     sumas = []
     for arch, nombre in [("x64", "Windows"), ("arm64", "Windows-ARM")]:
         carpeta = etapa / "dist" / ("Elocuente-win32-" + arch)

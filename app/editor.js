@@ -240,7 +240,12 @@ window.Editor = (function () {
       const chip = h(PF.esImagen(it)
         ? `<span class="item img" title="${esc(it.nombre)}"><img src="${it.imagen}" alt=""><span>${esc(it.nombre)}</span><button class="ico" title="Quitar">✕</button></span>`
         : `<span class="item">${esc(it)}<button class="ico" title="Quitar">✕</button></span>`);
-      chip.querySelector("button").onclick = () => { est.items.splice(k, 1); cambio(true); };
+      chip.querySelector("button").onclick = () => { est.items.splice(k, 1); if (est.correctas) est.correctas.splice(k, 1); cambio(true); };
+      if (est.correctas) {
+        const s = h(`<select title="Botón correcto" aria-label="Botón correcto de ${esc(PF.nombreItem(it))}">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === (est.correctas[k] || 0) ? "selected" : ""}>${n || "sin calificar"}</option>`).join("")}</select>`);
+        s.addEventListener("change", () => { est.correctas = est.items.map((_, j) => est.correctas[j] || 0); est.correctas[k] = Number(s.value); cambio(false); });
+        chip.insertBefore(s, chip.querySelector("button"));
+      }
       items.appendChild(chip);
     });
     w.querySelector(".cada").addEventListener("change", (e) => { const v = parseFloat(e.target.value); if (v > 0) { est.cada = v; cambio(true); } });
@@ -253,6 +258,9 @@ window.Editor = (function () {
       for (const f of fs) est.items.push({ imagen: await reducirImagen(f), nombre: sinExtension(f.name) });
       if (fs.length) cambio(true);
     };
+    const pide = h(`<label class="chk chico"><input type="checkbox" ${est.correctas ? "checked" : ""}> El paciente contesta con un botón</label>`);
+    pide.querySelector("input").addEventListener("change", (e) => { if (e.target.checked) est.correctas = est.items.map(() => 0); else delete est.correctas; cambio(true); });
+    w.appendChild(pide);
     cont.appendChild(w);
     campoTexto(cont, est, "sub", "Texto pequeño debajo (opcional)", false, 0);
   }
