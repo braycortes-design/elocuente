@@ -49,6 +49,7 @@ PASOS = [("3dToutcount", "buscando volúmenes fuera de equilibrio"), ("3dTshift"
          ("3dDeconvolve", "armando la matriz de diseño"), ("3dREMLfit", "ajustando el GLM con REML"),
          ("apqc", "generando el control de calidad de AFNI"), ("figuras", "dibujando figuras"),
          ("dcm2niix", "convirtiendo DICOM"), ("bet", "quitando el cráneo"), ("fast", "segmentando sustancia gris y blanca"),
+         ("p9_fsl", "repitiendo el análisis con FSL FEAT"),
          ("flirt", "registro lineal al MNI"), ("fnirt", "registro no lineal al MNI"), ("invwarp", "invirtiendo la deformación"),
          ("Tensor", "ajustando el tensor"), ("CSD", "deconvolución esférica"), ("semillas", "siguiendo fibras")]
 

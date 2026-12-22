@@ -9,7 +9,7 @@ La descripción general y la instalación están en el [README](../README.md).
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `SUITE_AFNI` | `~/abin` | `afni_proc.py`, `3dREMLfit`, `3dTproject`, `3dAFNItoNIFTI` |
-| `SUITE_FSL` | `~/fsl` | `bet`, `fast`, `flirt`, `fnirt`, `applywarp` |
+| `SUITE_FSL` | `~/fsl` | `fast`, `flirt`, `fnirt`, `applywarp`, `feat` |
 | `SUITE_PYA` | `~/miniconda/envs/hippunfold24/bin/python` | Python con nilearn y AFNI en el PATH (tarea y preprocesamiento del reposo) |
 | `SUITE_PYD` | `~/venvs/dipy/bin/python` | DIPY, nibabel y scipy (parénquima, lateralidad, mapas de reposo, tractos, bisturí, reporte) |
 | `SUITE_PYH` | `~/venvs/hdlab/bin/python` | pydicom y Pillow (series DICOM) |
@@ -41,7 +41,7 @@ La consola queda en `https://<máquina>.<red>.ts.net:8791/app/`. Sin HTTPS, se s
 | Carpeta | Contenido |
 |---|---|
 | [`app/`](../app/) | Interfaz web: consola (`index.html`), ventana del paciente, copiloto, página de análisis, `servir.py` y el manual (`LEEME.txt`). |
-| [`pipeline/`](../pipeline/) | Servidor de análisis, `suite.py` y sus etapas: `qc_bold`, `enmascarar`, `p2_lateralidad`, `p3_tractos`, `p4_dicom`, `p5_reporte`, `p6_bisturi`, `p7_reposo`. |
+| [`pipeline/`](../pipeline/) | Servidor de análisis, `suite.py` y sus etapas: `qc_bold`, `enmascarar`, `p2_lateralidad`, `p3_tractos`, `p4_dicom`, `p5_reporte`, `p6_bisturi`, `p7_reposo`, `p9_fsl` (segunda vía con FSL FEAT). |
 | [`tareas/`](../tareas/) | GLM de tareas con AFNI, figuras, visor y reporte de nilearn. |
 | [`caja_trigger/`](../caja_trigger/) | Esquema, lista de piezas y firmware de la caja de sincronía. |
 | [`validacion/`](../validacion/) | Comparación con FSL: `feat_vs_afni.py` (tareas contra FEAT) y `melodic_vs_semillas.py` (reposo contra MELODIC). |

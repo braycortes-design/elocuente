@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Paso 2 de la suite: índice de lateralidad (LI) del lenguaje sobre un mapa t de tarea en espacio nativo.
 
-  1. T1 -> MNI152 (FSL bet + flirt + fnirt) y su inversa.
+  1. T1 -> MNI152 (FSL flirt + fnirt) y su inversa. Si el T1 aún trae cráneo, antes pasa por bet; con --sin_craneo
+     se usa tal cual, porque un segundo recorte se come la corteza.
   2. ROIs de Harvard-Oxford (probabilidad máxima, umbral 25 %) partidas en izquierda/derecha por x MNI y
      llevadas al espacio del paciente: frontal (IFG opercular + triangular) y temporoparietal (STG y MTG
      posteriores, supramarginal, angular).
@@ -19,6 +20,7 @@ Con --lesion (máscara en el espacio del T1), la lesión dilatada 4 mm se excluy
 (-inweight) y FNIRT (--inmask), para que el tumor no arrastre el atlas.
 
 Uso: python p2_lateralidad.py --tmap stat_t.nii.gz --t1 T1.nii.gz --salida DIR [--umbral 3.35] [--lesion L.nii.gz]
+       [--sin_craneo]
 """
 import argparse
 import json
@@ -97,7 +99,7 @@ def fila(t, izq, der, u, coef=None):
     return f
 
 
-def registrar(t1, S, lesion=None):
+def registrar(t1, S, lesion=None, sin_craneo=False):
     """T1 -> MNI152 y su inversa. Con lesión, la excluye (dilatada 4 mm) de la función de costo."""
     peso = ""
     if lesion:
@@ -111,8 +113,11 @@ def registrar(t1, S, lesion=None):
         lejos = distance_transform_edt(~les, sampling=ti.header.get_zooms()[:3]) > 4
         nib.save(nib.Nifti1Image(lejos.astype(np.uint8), ti.affine), S("costo_sin_lesion.nii.gz"))
         peso = S("costo_sin_lesion.nii.gz")
-    sh(f"bet {t1} {S('t1_brain')} -R -f 0.35")
-    sh(f"flirt -in {S('t1_brain')} -ref {MNI} -omat {S('t12mni.mat')} -dof 12" + (f" -inweight {peso}" if peso else ""))
+    cerebro = t1
+    if not sin_craneo:
+        cerebro = S("t1_brain")
+        sh(f"bet {t1} {cerebro} -R -f 0.35")
+    sh(f"flirt -in {cerebro} -ref {MNI} -omat {S('t12mni.mat')} -dof 12" + (f" -inweight {peso}" if peso else ""))
     sh(f"fnirt --in={t1} --aff={S('t12mni.mat')} --config=T1_2_MNI152_2mm --cout={S('t12mni_warp')}"
        + (f" --inmask={peso}" if peso else ""))
     sh(f"invwarp -w {S('t12mni_warp')} -o {S('mni2t1_warp')} -r {t1}")
@@ -124,12 +129,13 @@ def main():
     ap.add_argument("--salida", required=True); ap.add_argument("--umbral", type=float, default=3.35)
     ap.add_argument("--lesion", help="máscara de la lesión en el espacio del T1, para el registro")
     ap.add_argument("--coef", help="coeficiente de la misma tarea (% de cambio, AFNI con scale), para el LI por magnitud")
+    ap.add_argument("--sin_craneo", action="store_true", help="el T1 ya viene sin cráneo (el anat de afni_proc)")
     a = ap.parse_args()
     os.makedirs(a.salida, exist_ok=True)
     S = lambda n: os.path.join(a.salida, n)  # noqa: E731
 
     if not os.path.exists(S("mni2t1_warp.nii.gz")):
-        registrar(a.t1, S, a.lesion)
+        registrar(a.t1, S, a.lesion, a.sin_craneo)
     # Atlas partido en L/R en MNI (x < 0 = izquierda), luego al T1. Códigos: ROIS primero, luego cada región de
     # las vías (2k+1 izquierda, 2k+2 derecha).
     hoi = nib.load(HO)

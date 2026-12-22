@@ -188,8 +188,9 @@ lateralidad, y sin difusión no hay tractos.
 | 2 | Control de calidad | `qc_bold.py` | Mide el BOLD crudo. Bloquea un reposo sin fluctuaciones fisiológicas. |
 | 3 | fMRI por corrida | `tareas/fmri_tareas.py` | GLM de cada tarea en el espacio del T1 del paciente. |
 | 3′ | Reposo | `p7_reposo.py` | Preprocesamiento propio y mapas motor y de lenguaje por conectividad de semilla. |
-| 4 | Parénquima | FSL `bet` y `fast` | Máscara de sustancia gris y blanca; todos los mapas se recortan a ella. |
+| 4 | Parénquima | FSL `fast` | Máscara de sustancia gris y blanca sobre el T1 que AFNI ya dejó sin cráneo; todos los mapas se recortan a ella. |
 | 5 | Lateralidad | FLIRT, FNIRT y `p2_lateralidad.py` | LI del lenguaje en ROIs de Harvard-Oxford llevadas al paciente. |
+| 5′ | Segunda vía | FSL FEAT y `p9_fsl.py` | Repite el análisis de cada tarea con otro programa y marca en qué coincide con AFNI. No cambia el mapa oficial. |
 | 6 | Tractos | FSL `eddy`, DIPY y `p3_tractos.py` | Corrige corrientes de Foucault y movimiento; CST y arqueado de los dos lados con CSD probabilística. |
 | 7 | Bisturí virtual | `p6_bisturi.py` | Distancia de la lesión a cada activación, red y haz. |
 | 8 | DICOM | `p4_dicom.py` | Serie a color para PACS y serie de 12 bit para neuronavegación. |
@@ -235,7 +236,7 @@ hizo la tarea, como piden la ACR, la OHBM y el dictado de la ASFNR; si no se reg
 Después multiplicamos el mapa por la máscara de sustancia gris y blanca de FAST para quitar venas piales y
 LCR de los surcos, y el reporte dice cuánto se quitó. Junto a la lesión no usamos FAST, porque clasifica el edema y
 el tumor como LCR o fondo y borraría la corteza perilesional: dentro de la lesión y a 15 mm de su borde la máscara es
-el cerebro entero de BET, y ningún clúster que toque esa zona se quita por tamaño. De cada mapa reportamos el pico, el volumen sobre el umbral,
+el cerebro entero, y ningún clúster que toque esa zona se quita por tamaño. De cada mapa reportamos el pico, el volumen sobre el umbral,
 el LI y la distancia del pico al haz que le corresponde: el arqueado del hemisferio dominante para lenguaje y el CST
 del lado del pico para mano y pie. La cara va por la vía corticobulbar, que no se reconstruye.
 
@@ -282,7 +283,7 @@ tarea.
 
 ## Lateralidad del lenguaje
 
-Registramos el T1 al MNI152 con FSL (BET, FLIRT de 12 grados y FNIRT) y guardamos la inversa. Se calcula una vez
+Registramos al MNI152 el T1 sin cráneo que deja AFNI, con FSL (FLIRT de 12 grados y FNIRT), y guardamos la inversa. Se calcula una vez
 por T1 y la comparten la lateralidad y el reposo. Si el caso trae la máscara de la lesión, la lesión dilatada 4 mm
 sale de la función de costo (`-inweight` en FLIRT, `--inmask` en FNIRT; Brett 2001), para que el tumor no deforme el
 atlas a su alrededor, y ese registro se guarda aparte. Las ROIs salen de Harvard-Oxford (probabilidad máxima, umbral de
@@ -383,6 +384,17 @@ registro de la corrida oficial y copia el modelo de su `proc.afni`, así que sir
 minuto y medio por corrida. Cada variante se umbraliza con sus propios grados de libertad. La capa del visor dice en
 cuántas variantes aparece cada vóxel, y la tabla da el volumen y el LI por conteo de cada una. La OHBM pide comparar
 el mapa con y sin cada corrección porque la censura y la regresión cambian los falsos negativos.
+
+**Segunda vía con FSL** (`p9_fsl.py`). FEAT repite el análisis de cada corrida de tarea desde el BOLD original, con los
+mismos volúmenes descartados y censurados, el mismo suavizado, los mismos contrastes y el mismo umbral que AFNI. Lo
+demás es propio de FSL: MCFLIRT, FILM y registro BBR al T1. El reporte pinta tres colores (ambos, sólo AFNI, sólo FSL),
+da los mililitros de cada uno, enlista los clústeres que ve un solo programa con su distancia a la lesión y compara la
+lateralidad de los dos. El mapa oficial, el bisturí y el DICOM siguen saliendo de AFNI. No nos quedamos sólo con la
+coincidencia, porque eso borraría posible función junto a la lesión, y tampoco ponderamos los programas, porque
+no tenemos con qué justificar un peso. Si los dos registros al T1 difieren más de 4 mm en promedio, la corrida no se
+compara; ese límite es criterio nuestro. En los dos casos con que la probamos la etapa tardó 2 y 6 minutos. Las corridas con fase invertida todavía no pasan por FEAT. Los dos programas
+parten de los mismos datos: que coincidan habla del procesamiento, no demuestra función. Se apaga con
+`"segunda_via": false` en `caso.json`.
 
 **Hoja de cumplimiento** (`cumplimiento.py`). Evalúa 36 exigencias de ACR, OHBM, ASFNR, dictado ASFNR, AAN, ESNR y
 COBIDAS (detalle en `docs/investigacion_bold/NORMAS_BOLD.md`). Cada una queda como cumple, no cumple, dispensada,

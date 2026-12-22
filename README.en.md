@@ -175,8 +175,9 @@ lateralization, and no diffusion means no tracts.
 | 2 | Quality control | `qc_bold.py` | Measures the raw BOLD. Blocks a resting-state run without physiological fluctuations. |
 | 3 | fMRI per run | `tareas/fmri_tareas.py` | GLM of each task in the patient's T1 space. |
 | 3′ | Resting state | `p7_reposo.py` | Its own preprocessing, and motor and language maps by seed connectivity. |
-| 4 | Parenchyma | FSL `bet` and `fast` | Gray and white matter mask; every map is clipped to it. |
+| 4 | Parenchyma | FSL `fast` | Gray and white matter mask on the T1 that AFNI already skull-stripped; every map is clipped to it. |
 | 5 | Lateralization | FLIRT, FNIRT and `p2_lateralidad.py` | Language LI in Harvard-Oxford ROIs brought into the patient. |
+| 5′ | Second pipeline | FSL FEAT and `p9_fsl.py` | Repeats each task analysis with another package and marks where it agrees with AFNI. The official map does not change. |
 | 6 | Tracts | FSL `eddy`, DIPY and `p3_tractos.py` | Corrects eddy currents and motion; CST and arcuate on both sides with probabilistic CSD. |
 | 7 | Virtual scalpel | `p6_bisturi.py` | Distance from the lesion to every activation, network and bundle. |
 | 8 | DICOM | `p4_dicom.py` | Color series for PACS and 12-bit series for neuronavigation. |
@@ -254,7 +255,7 @@ lateralization reports the resting-state LI, but only as a guide and not in plac
 
 ## Language lateralization
 
-We register the T1 to MNI152 with FSL (BET, 12-DOF FLIRT and FNIRT) and keep the inverse. It is computed once per T1
+We register the skull-stripped T1 that AFNI leaves to MNI152 with FSL (12-DOF FLIRT and FNIRT) and keep the inverse. It is computed once per T1
 and shared by lateralization and resting state. The ROIs come from Harvard-Oxford (maximum probability, 25 %
 threshold), are split into left and right by MNI x, and are brought into the patient. The frontal ROI includes pars
 opercularis and pars triangularis; the temporoparietal ROI, the posterior superior and middle temporal gyri, the

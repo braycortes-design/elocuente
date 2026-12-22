@@ -5,8 +5,8 @@ Lee CASO/caso.json, corre las etapas en orden y escribe CASO/estado.json despué
 que es lo que la consola consulta para pintar el avance.
 
 Etapas: convertir (DICOM a NIfTI) → calidad (BOLD crudo) → fMRI por corrida (AFNI) → parénquima
-(FSL FAST) → lateralidad (FNIRT + LI bootstrap) → tractos (DIPY) → bisturí virtual (distancias a la lesión)
-→ DICOM → reporte.
+(FSL FAST) → lateralidad (FNIRT + LI bootstrap) → segunda vía (FSL FEAT, acuerdo con AFNI) → tractos (DIPY)
+→ bisturí virtual (distancias a la lesión) → DICOM → reporte.
 
 Caché: lo caro (GLM, FAST + FNIRT, tractografía) se guarda en ~/casos/suite_cache por huella de la
 entrada. Si llega la misma serie otra vez se reutiliza y la etapa lo dice («misma entrada»).
@@ -30,6 +30,7 @@ caso.json:
    corridas[i].physlog: "entradas/SCANPHYSLOG.log"  opcional: registro fisiológico de Philips -> RETROICOR (retroicor.py)
    "mppca": true,                             opcional: MP-PCA sobre el BOLD crudo antes de AFNI (mppca.py)
    "robustez": false,                         opcional: apaga el mapa de robustez (variantes del análisis)           exigencias de las guías que no se cumplen a propósito (cumplimiento.py)
+   "segunda_via": false,                      opcional: apaga la segunda vía con FSL FEAT (p9_fsl.py)
    "lesion": "entradas/lesion.nii.gz" | "simulada" | "auto",  opcional: máscara de la lesión en el espacio del T1;
                                               "auto" la estima del FLAIR como borrador (p8_lesion.py)
    "flair": "entradas/flair",                 opcional: FLAIR 3D, necesario con "lesion": "auto"
@@ -223,8 +224,33 @@ def t1_sin_saturar(t1, carpeta):
 REG_MNI = ["mni2t1_warp.nii.gz", "t12mni.mat", "t12mni_warp.nii.gz"]
 
 
+def carpeta_anat(anat):
+    """Caché de lo que sale del T1 (FAST y registro al MNI). El sufijo cambia cuando cambia el método: hasta la 0.8.1
+    se pasaba BET a un T1 que AFNI ya entrega sin cráneo y se perdía corteza, así que esas máscaras no se reutilizan."""
+    CA = os.path.join(CACHE, "anat", huella_volumen(anat) + "-v2")
+    os.makedirs(CA, exist_ok=True)
+    return CA
+
+
+def segmentar(anat, CA, log):
+    """Sustancia gris y blanca con FAST. El anat de afni_proc ya viene sin cráneo: no se le vuelve a pasar BET."""
+    par = os.path.join(CA, "parenquima.nii.gz")
+    if os.path.exists(par):
+        return par
+    shutil.copyfile(anat, os.path.join(CA, "t1_brain.nii.gz"))
+    correr(f"fast -t 1 -n 3 -o '{CA}/fast' '{CA}/t1_brain.nii.gz'", log, env_fsl())
+    correr([PYD, "-c", f"""
+import nibabel as nib, numpy as np
+from scipy.ndimage import binary_opening, label
+g=nib.load('{CA}/fast_pve_1.nii.gz'); m=(g.get_fdata()+nib.load('{CA}/fast_pve_2.nii.gz').get_fdata())>0.5
+m=binary_opening(m); l,n=label(m); m=l==np.argmax(np.bincount(l.ravel())[1:])+1
+nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
+    return par
+
+
 def registro_mni(anat, CA, log, lesion=None):
-    """T1 -> MNI152 (BET + FLIRT + FNIRT) y su inversa, en la caché del T1; la comparten lateralidad y reposo.
+    """T1 -> MNI152 (FLIRT + FNIRT) y su inversa, en la caché del T1; la comparten lateralidad y reposo.
+    El T1 es el de afni_proc, que ya viene sin cráneo.
 
     Con lesión, la lesión dilatada 4 mm sale de la función de costo (FLIRT -inweight, FNIRT --inmask) para que el
     tumor no deforme el atlas a su alrededor. Ese registro se guarda aparte, con la huella de la lesión.
@@ -245,8 +271,7 @@ ijk=np.indices(t.shape[:3]).reshape(3,-1).T
 les=map_coordinates(d,nib.affines.apply_affine(np.linalg.inv(l.affine)@t.affine,ijk).T,order=0,mode='constant').reshape(t.shape[:3])>0
 nib.save(nib.Nifti1Image((distance_transform_edt(~les,sampling=t.header.get_zooms()[:3])>4).astype(np.uint8),t.affine),'{peso}')
 print('lesión excluida del costo del registro:', round(float(les.sum())*float(np.prod(t.header.get_zooms()[:3]))/1000,1), 'mL')"""], log)
-    correr(f"bet '{anat}' '{CR}/t1_brain_mni' -R -f 0.35 && "
-           f"flirt -in '{CR}/t1_brain_mni' -ref {mni} -omat '{CR}/t12mni.mat' -dof 12" + (f" -inweight '{peso}'" if peso else "") + " && "
+    correr(f"flirt -in '{anat}' -ref {mni} -omat '{CR}/t12mni.mat' -dof 12" + (f" -inweight '{peso}'" if peso else "") + " && "
            f"fnirt --in='{anat}' --aff='{CR}/t12mni.mat' --config=T1_2_MNI152_2mm --cout='{CR}/t12mni_warp'"
            + (f" --inmask='{peso}'" if peso else "") + " && "
            f"invwarp -w '{CR}/t12mni_warp' -o '{CR}/mni2t1_warp' -r '{anat}'", log, env_fsl())
@@ -307,6 +332,7 @@ def plan(m):
     etapas += [{"id": "inferencia", "nombre": "Inferencia estadística de tarea"},
                {"id": "parenquima", "nombre": "Parénquima y recorte de mapas"},
                {"id": "lateralidad", "nombre": "Lateralidad del lenguaje"},
+               {"id": "fsl", "nombre": "Segunda vía: FSL FEAT"},
                {"id": "tractos", "nombre": "Tractografía"},
                {"id": "bisturi", "nombre": "Bisturí virtual: distancias a la lesión"},
                {"id": "dicom", "nombre": "Series DICOM para PACS y navegación"},
@@ -331,6 +357,48 @@ def mapas_de(c, i):
         mp.update(lab=f"c{i + 1:02d}_{mp['lab']}", corrida=i + 1,
                   nombre=(c.get("nombres") or {}).get(mp["cond"]) or bonito(mp["cond"]))
     return plan
+
+
+def segunda_via(caso, m, mapas, anat, par, CA, lesion, blur, rois, log):
+    """FEAT sobre las mismas corridas de tarea y acuerdo con AFNI (p9_fsl.py). Devuelve el resumen, o None si no hay
+    ninguna corrida que comparar. Cada corrida se guarda en caché con la huella de todo lo que entra en FEAT."""
+    import nibabel as nib
+    corridas, omitidas = [], []
+    for i, c in enumerate(m["corridas"]):
+        propios = [mp for mp in mapas if mp.get("corrida") == i + 1 and mp.get("fuente") != "reposo"]
+        if not propios:
+            continue
+        if c.get("blip_inverso"):   # la segunda vía no corrige distorsión: los milímetros de diferencia parecerían desacuerdo
+            omitidas.append({"serie": c["nombre"], "motivo": "AFNI corrigió la distorsión con la fase invertida y FEAT no lo hace todavía"})
+            continue
+        A = os.path.dirname(propios[0]["stats"])
+        with open(os.path.join(os.path.dirname(A), "resumen.json")) as f:
+            ndelete = json.load(f)["volumenes_quitados_inicio"]
+        censura = glob.glob(os.path.join(A, "censor_*_combined_2.1D"))[0]
+        ev = diseno.leer_eventos(c["events_nii"], c["protocolo"]["volumenes"] * c["meta"]["RepetitionTime"])
+        conds = diseno.condiciones(ev, c.get("nombres") or {})
+        lista = [{k: mp[k] for k in ("lab", "nombre", "pesos", "par", "umbral", "gl", "dominio")} for mp in propios]
+        tiempos = diseno.cortes_afni(nib.load(c["bold_nii"]), c["meta"], c["meta"]["RepetitionTime"])   # el mismo orden que usa AFNI
+        clave = huella("fsl-v1", c["bold_nii"], c["events_nii"], huella_volumen(anat), blur, c["meta"]["RepetitionTime"], tiempos,
+                       ndelete, censura, c.get("retroicor") or "", conds, [[mp["lab"], mp["pesos"]] for mp in lista])
+        corridas.append({"clave": clave, "serie": c["nombre"], "bold": c["bold_nii"], "events": c["events_nii"],
+                         "tr": c["meta"]["RepetitionTime"], "tiempos": tiempos, "blur": blur, "ndelete": ndelete, "censura": censura,
+                         "retroicor": c.get("retroicor"), "condiciones": conds, "mapas": lista,
+                         "mascara_afni": os.path.join(A, "mascara.nii.gz"),
+                         "epi_afni": glob.glob(os.path.join(A, "final_epi_vr_base*+orig.HEAD"))[0],
+                         "cache": os.path.join(CACHE, "fsl", clave)})
+    if not corridas:
+        return {"corridas": [], "mapas": {}, "omitidas": omitidas} if omitidas else None
+    SV = os.path.join(caso, "segunda_via")
+    shutil.rmtree(SV, ignore_errors=True); os.makedirs(SV)
+    entrada = os.path.join(SV, "entrada.json")
+    with open(entrada, "w") as f:
+        json.dump({"anat": anat, "parenquima": par, "cerebro": os.path.join(CA, "t1_brain.nii.gz"), "lesion": lesion, "rois": rois,
+                   "sustancia_blanca": os.path.join(CA, "fast_pve_2.nii.gz"),
+                   "corridas": corridas, "omitidas": omitidas}, f, indent=1, ensure_ascii=False)
+    correr([PYD, os.path.join(AQUI, "p9_fsl.py"), entrada, SV], log, env_fsl())
+    with open(os.path.join(SV, "segunda_via.json")) as f:
+        return json.load(f)
 
 
 def nombres_unicos(mapas):
@@ -688,7 +756,7 @@ def procesar(caso):
                 lesion = mascara_registrada_afni(t1, anat, lesion, N)
                 revisar_previa = False
             E.poner(eid, detalle="Semillas MNI llevadas al paciente (FNIRT inverso); conectividad motor y lenguaje")
-            CA = os.path.join(CACHE, "anat", huella_volumen(anat)); os.makedirs(CA, exist_ok=True)
+            CA = carpeta_anat(anat)
             CR = registro_mni(anat, CA, log, lesion)
             MR = os.path.join(caso, "mapas", f"reposo{i}")
             correr([PYD, "-W", "ignore", os.path.join(AQUI, "p7_reposo.py"), "mapas", "--dir", dest,
@@ -744,19 +812,12 @@ def procesar(caso):
 
         # 4) parénquima ------------------------------------------------------------
         log = etapa("parenquima")
-        CA = os.path.join(CACHE, "anat", huella_volumen(anat)); os.makedirs(CA, exist_ok=True)
-        par = os.path.join(CA, "parenquima.nii.gz")
-        if os.path.exists(par):
+        CA = carpeta_anat(anat)
+        if os.path.exists(os.path.join(CA, "parenquima.nii.gz")):
             E.poner("parenquima", reutilizado=True)
         else:
-            E.poner("parenquima", detalle="FSL BET + FAST: sustancia gris y blanca")
-            correr(f"bet '{anat}' '{CA}/t1_brain' -R -f 0.35 && fast -t 1 -n 3 -o '{CA}/fast' '{CA}/t1_brain.nii.gz'", log, env_fsl())
-            correr([PYD, "-c", f"""
-import nibabel as nib, numpy as np
-from scipy.ndimage import binary_opening, label
-g=nib.load('{CA}/fast_pve_1.nii.gz'); m=(g.get_fdata()+nib.load('{CA}/fast_pve_2.nii.gz').get_fdata())>0.5
-m=binary_opening(m); l,n=label(m); m=l==np.argmax(np.bincount(l.ravel())[1:])+1
-nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
+            E.poner("parenquima", detalle="FSL FAST: sustancia gris y blanca")
+        par = segmentar(anat, CA, log)
         rescatado = 0.0
         cerebro = os.path.join(CA, "t1_brain.nii.gz")
         for mp in mapas:
@@ -801,7 +862,7 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
             correr([f"{AFNI}/3dAFNItoNIFTI", "-overwrite", "-prefix", coef,
                     f"{leng['stats']}[{leng['subbrick'].replace('_Tstat', '_Coef')}]"], log)
             correr([PYD, os.path.join(AQUI, "p2_lateralidad.py"), "--tmap", leng["par"], "--t1", anat, "--salida", LD,
-                    "--umbral", str(leng["umbral"]), "--coef", coef] + (["--lesion", lesion] if lesion else []), log)
+                    "--umbral", str(leng["umbral"]), "--coef", coef, "--sin_craneo"] + (["--lesion", lesion] if lesion else []), log)
             lat = os.path.join(LD, "lateralidad.json")
             LJ = json.load(open(lat))
             LJ.update(serie=leng["serie"], mapa=leng["nombre"], umbral=leng["umbral"])
@@ -812,6 +873,40 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
             E.poner("lateralidad", estado="aviso" if g.get("aviso") or g["lado"] == "no evaluable" else "listo",
                     detalle=(f"LI {g['li_bootstrap']:+.2f} · " if g["li_bootstrap"] is not None and g["lado"] != "no evaluable" else "")
                     + g["lado"] + (f" ({g['aviso']})" if g.get("aviso") else "") + (f" · vías: {vias}" if vias else ""))
+
+        # Segunda vía con FSL: capa aparte. El mapa oficial, el bisturí y el DICOM siguen saliendo de AFNI.
+        sv = None
+        if not m.get("segunda_via", True):
+            E.poner("fsl", estado="omitida", detalle="Apagada en el caso.")
+        elif not any(mp.get("fuente") != "reposo" for mp in mapas):
+            E.poner("fsl", estado="omitida", detalle="No hay corridas de tarea.")
+        else:
+            log = etapa("fsl")
+            E.poner("fsl", detalle="FEAT: MCFLIRT, FILM y registro BBR al T1; después, acuerdo con AFNI")
+            try:
+                sv = segunda_via(caso, m, mapas, anat, par, CA, lesion, blur,
+                                 os.path.join(caso, "lateralidad", "rois_t1.nii.gz") if lat else None, log)
+            except Exception as e:  # noqa: BLE001  si FEAT falla, el reporte sale con AFNI y lo dice
+                with open(log, "a") as f:
+                    f.write(f"\nsegunda vía sin resultado: {e}\n")
+                sv = {"error": True, "corridas": [], "mapas": {}, "omitidas": []}
+            comp = {k: v for k, v in (sv or {}).get("mapas", {}).items() if v.get("comparable")}
+            if sv is None:
+                E.poner("fsl", estado="omitida", detalle="Ninguna corrida de tarea dejó un mapa que comparar.")
+            elif sv.get("error"):
+                E.poner("fsl", estado="aviso", detalle="FEAT no terminó. El reporte usa sólo AFNI.")
+            elif not comp:
+                E.poner("fsl", estado="aviso", detalle="Sin corridas comparables: " + "; ".join(
+                    [o["motivo"] for o in sv["omitidas"]] + [f"{c['serie']}: los registros difieren {c['desfase_mm']:g} mm"
+                                                             for c in sv["corridas"] if not c["comparable"]]))
+            else:
+                parcial = len(comp) < len(sv["mapas"]) or sv["omitidas"]
+                discorde = [v["nombre"] for v in comp.values() if v.get("li") and not v["li"]["coinciden"]]
+                E.poner("fsl", estado="aviso" if parcial or discorde else "listo",
+                        detalle=("Mismas corridas ya analizadas. " if all(c["reutilizada"] for c in sv["corridas"]) else "")
+                        + " · ".join(f"{v['nombre']}: ambos {v['ambos_ml']:g} mL, sólo AFNI {v['solo_afni_ml']:g}, sólo FSL {v['solo_fsl_ml']:g}"
+                                     for v in comp.values())
+                        + (f". Lateralidad distinta en {', '.join(discorde)}" if discorde else ""))
 
         # 6) tractos ---------------------------------------------------------------
         trac = None
@@ -906,6 +1001,10 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
                 "--caso", m.get("descripcion") or f"Caso {m.get('etiqueta', '')}".strip()]
         if lesion_auto and lesion:
             args += ["--lesion_borrador"]
+        if sv:
+            with open(os.path.join(caso, "segunda_via.json"), "w") as f:
+                json.dump(sv, f, indent=1, ensure_ascii=False)
+            args += ["--segunda", os.path.join(caso, "segunda_via.json")]
         # Zonas ciegas: dónde la ausencia de activación no significa nada (caída de señal, tSNR bajo, cavidad).
         dirs_afni = list(dict.fromkeys(os.path.dirname(mp["stats"]) for mp in mapas if mp.get("stats")))
         if dirs_afni:

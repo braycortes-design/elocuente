@@ -10,7 +10,7 @@
   --fondo: #101417; --panel: #161b1f; --campo: #1c2227; --linea: #2b343a; --texto: #e4e8ea; --tenue: #8e989e;
   --acento: #3a9ea3; --texto-acento: #071416; --alerta: #e88a5f; --ok: #72c06c; --medio: #d6b350;
   --leng: #f0a23c; --mano: #6cc46a; --vis: #c9a0ff; --cst: #40d678; --af: #e05ac8; --lesion: #ff4d4d; --reposo: #3fd2c2;
-  --p1: #ff5a4a; --p2: #4a8cff; --p3: #f0c23c;
+  --p1: #ff5a4a; --p2: #4a8cff; --p3: #f0c23c; --ambos: #2fd0a8; --solo-afni: #ff9d3c; --solo-fsl: #b58cff;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: dark;
@@ -91,6 +91,10 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 #estruct { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; line-height: 1.5; background: var(--campo); border: 1px solid var(--linea); border-radius: 6px; padding: 12px 14px; max-height: 520px; overflow: auto; }
 .fila-botones { margin: 8px 0; }
 #cumple tr.grupo td { font-weight: 700; color: var(--tenue); font-size: 12px; padding-top: 12px; }
+#segunda th .chip { margin-right: 4px; } #segunda th.n { white-space: nowrap; font-family: var(--sans); }
+#segundaNotas h3 { font-size: 12.5px; font-weight: 600; margin: 10px 0 2px; }
+#segundaNotas ul { margin: 0; padding-left: 18px; } #segundaNotas li { margin: 3px 0; }
+#segundaNotas button { font-size: 12px; padding: 0 2px; margin-left: 4px; border: 0; background: none; color: var(--acento); text-decoration: underline; }
 #robustez .det, #cumple .det, #cumple .guias { font-size: 12px; color: var(--tenue); }
 #bInferencia { margin-top: 14px; }
 #bInferencia .tabla { overflow-x: auto; }
@@ -246,6 +250,13 @@ a { color: var(--acento); }
         <h2>Tractos · CSD probabilística guiada por atlas</h2>
         <table id="tractos"><thead><tr><th>Haz</th><th class="n">Fibras</th><th class="n">FA</th><th class="n">Largo mm</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
         <p class="nota" id="distancias"></p>
+      </section>
+
+      <section class="bloque" id="bSegunda" hidden>
+        <h2>AFNI y FSL sobre los mismos datos</h2>
+        <p class="nota" id="segundaIntro"></p>
+        <table id="segunda"><thead><tr><th>Mapa</th><th class="n"><span class="chip" style="background:var(--ambos)"></span>Ambos</th><th class="n"><span class="chip" style="background:var(--solo-afni)"></span>Sólo AFNI</th><th class="n"><span class="chip" style="background:var(--solo-fsl)"></span>Sólo FSL</th><th class="n" title="Correlación entre los dos mapas antes de aplicar el umbral">r</th></tr></thead><tbody></tbody></table>
+        <div class="nota" id="segundaNotas"></div>
       </section>
 
       <section class="bloque">
@@ -419,6 +430,36 @@ a { color: var(--acento); }
       const li = v.li_rango ? `${fmt(v.li_rango[0])} a ${fmt(v.li_rango[1])}` : "–";
       tr.insertAdjacentHTML("beforeend", `<tr><td>${n}</td><td class="n">${v.estable_pct != null ? v.estable_pct.toFixed(0) + " %" : "–"}</td><td class="n det">${vols}</td><td class="n">${li}</td></tr>`);
     }
+  }
+  const SV = R.segunda_via;
+  if (SV) {
+    $("bSegunda").hidden = false;
+    const comp = Object.values(SV.mapas || {}).filter((v) => v.comparable);
+    $("segunda").hidden = !comp.length;
+    $("segundaIntro").textContent = SV.error ? "FSL FEAT no terminó en este caso. El reporte usa sólo AFNI." :
+      comp.length ? "El mapa oficial, las distancias y el DICOM salen de AFNI. FSL FEAT repite el análisis con el mismo umbral (p < 0.001 bilateral, sin corregir). Lo que marca un solo programa no se descarta. Que coincidan apoya el procesamiento, no demuestra función. Volúmenes en mL; r es la correlación de los dos mapas sin umbral."
+        : "Sin corridas que se puedan comparar.";
+    const zona = $("segundaNotas");
+    for (const v of comp) {
+      const f = $("segunda").tBodies[0].insertRow();
+      f.insertCell().textContent = v.nombre;
+      for (const x of [v.ambos_ml.toFixed(1), v.solo_afni_ml.toFixed(1), v.solo_fsl_ml.toFixed(1), v.r_sin_umbral == null ? "–" : v.r_sin_umbral.toFixed(2)]) {
+        const c = f.insertCell(); c.className = "n"; c.textContent = x;
+      }
+      if (!v.notas?.length) continue;
+      const h = document.createElement("h3"), ul = document.createElement("ul");
+      h.textContent = v.nombre;
+      for (const n of v.notas) {
+        const li = document.createElement("li"); li.textContent = n.texto;
+        if (n.mm) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Ver"; b.setAttribute("aria-label", "Ver en el visor: " + n.texto); b.onclick = () => ir(n.mm); li.append(b); }
+        ul.append(li);
+      }
+      zona.append(h, ul);
+    }
+    const reg = [...(SV.corridas || []).map((c) => c.comparable ? `${c.serie}: los registros de los dos programas difieren ${c.desfase_mm.toFixed(1)} mm en promedio.`
+      : `${c.serie}: no se compara. Los registros difieren ${c.desfase_mm.toFixed(1)} mm (máximo ${SV.desfase_max_mm} mm); revisar los dos.`),
+      ...(SV.omitidas || []).map((o) => `${o.serie}: sin segunda vía. ${o.motivo}.`)];
+    if (reg.length) { const p = document.createElement("p"); p.style.marginTop = "10px"; p.textContent = reg.join(" "); zona.append(p); }
   }
   if (R.zonas) {
     $("bZonas").hidden = false;
@@ -625,6 +666,13 @@ a { color: var(--acento); }
     porLab.set(m.lab, {indice: vols.length, nombre: m.nombre});
     vols.push({url: await blob(m.by), name: m.by, colormap: "by", cal_min: 0, cal_max: 3, opacity: 0});
   }
+  // Acuerdo: 1 sólo AFNI, 2 sólo FSL, 3 ambos. Va en la rejilla del T1, así que los bordes no mezclan categorías.
+  nv.addColormap("acuerdo", { R: [0, 255, 181, 47], G: [0, 157, 140, 208], B: [0, 60, 255, 168], A: [0, 255, 255, 255], I: [0, 85, 170, 255] });
+  const iAcuerdo = new Map();
+  for (const [j, m] of R.mapas.entries()) if (m.acuerdo) {
+    iAcuerdo.set(j, vols.length);
+    vols.push({ url: await blob(m.acuerdo), name: m.acuerdo, colormap: "acuerdo", cal_min: 0, cal_max: 3, opacity: 0 });
+  }
   try { await nv.loadVolumes(vols); }
   catch (e) { $("cargando").textContent = "No se pudieron cargar los volúmenes."; return; }
   const fibras = [];
@@ -643,6 +691,9 @@ a { color: var(--acento); }
   R.tractos.forEach((t, i) => agregarCapa(t.nombre, t.var, true, (on) => { nv.setMeshProperty(nv.meshes[i].id, "opacity", on ? 1 : 0); nv.drawScene(); }));
   if (R.mapas.some((m) => m.robustez)) agregarCapa("Robustez (% de variantes)", "--vis", false, (on) => {
     let k = 0; R.mapas.forEach((m, j) => { if (m.robustez) { nv.setOpacity(iRob + k, on && nv.volumes[j + 1].opacity > 0 ? 0.85 : 0); k++; } });
+  });
+  if (iAcuerdo.size) agregarCapa("Acuerdo AFNI y FSL", "--ambos", false, (on) => {
+    for (const [j, i] of iAcuerdo) nv.setOpacity(i, on && nv.volumes[j + 1].opacity > 0 ? 0.95 : 0);
   });
   if (R.zonas) agregarCapa("Zonas ciegas (rayado)", "--tenue", true, (on) => nv.setOpacity(iZonas, on ? 0.75 : 0));
   if (R.mapas.some((m) => m.sub)) agregarCapa("Subumbral, atenuado", "--tenue", false, (on) => {

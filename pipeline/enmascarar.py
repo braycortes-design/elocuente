@@ -8,7 +8,7 @@ voxeles sueltos en el borde.
 
 Junto a la lesión FAST no sirve: clasifica el edema y el tumor como LCR o fondo, y el recorte borraría justo la
 corteza perilesional, donde un falso negativo es más caro. Si se da --lesion, dentro de la lesión y de un margen
-alrededor (--margen_mm, 15 por omisión) la máscara es el cerebro entero de BET (--cerebro), y los clústeres que
+alrededor (--margen_mm, 15 por omisión) la máscara es el cerebro entero (--cerebro, el T1 sin cráneo), y los clústeres que
 tocan esa zona se conservan aunque sean menores que el mínimo.
 
 Uso: python enmascarar.py --tmap t.nii.gz --mascara parenquima.nii.gz --salida t_par.nii.gz [--umbral 3.35]
@@ -35,7 +35,7 @@ def a_rejilla(ruta, ref, orden):
 
 
 def zona_perilesional(lesion, cerebro, ref, margen_mm):
-    """Lesión más un margen en mm, dentro del cerebro de BET (y la lesión completa aunque BET la haya recortado)."""
+    """Lesión más un margen en mm, dentro del cerebro (y la lesión completa aunque el recorte la haya tocado)."""
     les = a_rejilla(lesion, ref, 0) > 0
     if not les.any():
         return les

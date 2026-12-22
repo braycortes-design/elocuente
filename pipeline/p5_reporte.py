@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--manifiesto", help="caso.json, para la hoja de cumplimiento")
     ap.add_argument("--atlas", help="Harvard-Oxford en el T1 (atlas_sujeto.py), para nombrar giros")
     ap.add_argument("--robustez", nargs="*", help="carpetas de robustez.py, una por corrida")
+    ap.add_argument("--segunda", help="segunda_via.json de p9_fsl.py (acuerdo AFNI-FSL)")
     ap.add_argument("--mriqc", help="salidas de MRIQC; por defecto, mriqc junto a para_reporte.json")
     a = ap.parse_args()
     D = os.path.join(a.salida, "datos")
@@ -171,6 +172,26 @@ def main():
                 nib.save(nib.Nifti1Image(np.where(fr >= 10, fr, 0).astype(np.float32), anat_i.affine), os.path.join(D, arch))
                 mm["robustez"] = arch
                 robustez["mapas"][mm["nombre"]] = {k: v for k, v in info.items() if k != "archivo"}
+
+    # Segunda vía: acuerdo por vóxel entre AFNI y FSL. No cambia el mapa oficial ni las distancias.
+    segunda = json.load(open(a.segunda)) if a.segunda else None
+    if segunda:
+        import p9_fsl
+
+        def giro(ijk, radio=4):
+            if atlas is None:
+                return None
+            z = atlas[tuple(slice(max(0, k - radio), k + radio + 1) for k in ijk)]
+            z = z[z > 0]
+            return atlas_sujeto.nombre(int(np.bincount(z).argmax())) if z.size else None
+        for mm in mapas:
+            info = segunda["mapas"].get(mm["lab"])
+            if not info or not info.get("comparable"):
+                continue
+            mm["acuerdo"] = info["archivo"]
+            shutil.copy(os.path.join(os.path.dirname(a.segunda), "segunda_via", info["archivo"]), D)
+            info["nombre"] = mm["nombre"]
+            info["notas"] = p9_fsl.notas(info, giro)
 
     tractos, haz = [], {}
     if a.tractos:
@@ -297,7 +318,7 @@ def main():
          "qc_notas": notas_calidad,
          "margen_aviso": "Las distancias dependen del registro EPI–T1, la distorsión y el suavizado; tómense como aproximadas "
                          "(la OHBM advierte que los márgenes de distancia probablemente no son exactos).",
-         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "zonas": zonas, "robustez": robustez, "reposo": ent.get("reposo") or [],
+         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "zonas": zonas, "robustez": robustez, "segunda_via": segunda, "reposo": ent.get("reposo") or [],
          "inicio_mm": (bisturi or {}).get("centro_mm") or
                       [round(float(c), 1) for c in nib.affines.apply_affine(anat_i.affine, picos[primero["lab"]][0])]}
     R["mriqc"] = preparar_mriqc(
@@ -316,6 +337,8 @@ def main():
         if inf:
             import estadistica
             R["estructurado"] += "\n\n" + estadistica.texto(inf) + "\n"
+        if segunda and p9_fsl.texto(segunda):
+            R["estructurado"] += "\n\n" + p9_fsl.texto(segunda) + "\n"
         open(os.path.join(D, "reporte_estructurado.txt"), "w").write(R["estructurado"])
     json.dump(R, open(os.path.join(D, "resumen.json"), "w"), indent=1, ensure_ascii=False)
     # Copia en base64 de cada binario: el visor publicado como artifact sólo recibe texto y lo decodifica a blob.
