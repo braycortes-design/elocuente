@@ -188,6 +188,49 @@ window.PF = (function () {
       dobles: tr > 0 ? iv.filter((d) => d < tr * 0.5).length : 0 };
   }
 
+  // TR que marca el resonador, medido con los triggers que van llegando (basta con tres seguidos).
+  //   igual   coincide con el programado
+  //   cambio  es otro TR: se puede usar «valor»
+  //   duda    es un múltiplo o una fracción del programado: pueden ser pulsos perdidos o de más
+  //   null    todavía son pocos o llegan irregulares
+  function trEnVivo(tiempos, programado) {
+    const nada = { tipo: null, n: tiempos.length, medido: null, valor: null, error: null };
+    if (tiempos.length < 3 || !(programado > 0)) return nada;
+    const iv = tiempos.slice(1).map((t, i) => t - tiempos[i]), paso = mediana(iv);
+    if (!(paso > 0.02)) return nada;
+    const margen = Math.max(0.03, paso * 0.015), seguidos = iv.filter((d) => Math.abs(d - paso) <= margen).length;
+    if (seguidos < 2 || seguidos < iv.length * 0.8) return nada;
+    // Cada pulso recibe su número de dinámica, así un hueco no estira la medida. La pendiente es el TR.
+    const x = [0], y = [0]; let k = 0;
+    iv.forEach((d, i) => { const v = Math.max(0, Math.round(d / paso)); k += v; if (v) { x.push(k); y.push(tiempos[i + 1] - tiempos[0]); } });
+    const n = x.length, mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+    const sxx = x.reduce((a, b) => a + (b - mx) ** 2, 0), medido = x.reduce((a, b, i) => a + (b - mx) * (y[i] - my), 0) / sxx;
+    const resto = n > 2 ? Math.sqrt(x.reduce((a, b, i) => a + (y[i] - my - medido * (b - mx)) ** 2, 0) / (n - 2) / sxx) : 0;
+    const error = Math.max(0.0005, 3 * resto, 0.015 / k); // 15 ms: lo peor que atrasa a un pulso el teclado USB
+    // Se toma el valor más redondo que cabe en el error; con más pulsos el error baja y el valor se afina.
+    const redondo = [0.1, 0.05, 0.01, 0.005, 0.001].map((q) => +(Math.round(medido / q) * q).toFixed(3)).find((v) => v > 0 && Math.abs(v - medido) <= error) ?? +medido.toFixed(3);
+    const res = (tipo, motivo) => ({ tipo, motivo, n: tiempos.length, medido, valor: tipo === "igual" ? programado : redondo, error });
+    if (Math.abs(medido - programado) <= Math.max(0.003, 2 * error)) return res("igual");
+    const veces = medido / programado, entero = Math.round(veces);
+    if (veces < 0.4) return res("duda", "corte");
+    if (Math.abs(veces - 0.5) < 0.01) return res("duda", "mitad");
+    if (entero > 1 && Math.abs(veces - entero) < 0.01 * entero) return res("duda", "multiplo");
+    return res("cambio");
+  }
+  // Lo que se le dice al técnico. «usado» es el TR con el que cuenta la corrida en este momento.
+  function avisoTr({ tipo, motivo, valor, programado, usado }, duracion) {
+    if (tipo !== "cambio" && tipo !== "duda") return "";
+    const din = (tr) => Math.ceil(duracion / tr - 1e-9), antes = din(programado), ahora = din(valor);
+    const llega = `Llega un trigger cada ${valor} s y el TR estaba en ${programado} s. `;
+    if (usado !== valor) {
+      if (tipo === "cambio" || usado !== programado) return llega + `La corrida sigue contando con ${usado} s.`;
+      return llega + { corte: "Parece un pulso por corte. Debe ser uno por dinámica.", mitad: "Es la mitad: o cambió el TR, o llegan dos pulsos por dinámica. Mira el TR en el Philips.",
+        multiplo: `Es ${Math.round(valor / programado) === 2 ? "el doble" : Math.round(valor / programado) + " veces ese valor"}: o cambió el TR, o se están perdiendo pulsos. Mira el TR en el Philips.` }[motivo];
+    }
+    const base = llega + `Elocuente ya cuenta con ${valor} s: la tarea necesita ${ahora} dinámicas. `;
+    return base + (ahora > antes ? `Si en el Philips siguen ${antes}, la secuencia termina en ${mmss(antes * valor)} y la tarea dura ${mmss(duracion)}: detén y pide ${ahora}.` : `Con las ${antes} de antes alcanza.`);
+  }
+
   // Pulsos de una corrida completa frente a las dinámicas programadas. Los tiempos son desde el inicio.
   function compararPulsos(r) {
     const tr = Number(r.ajustes.tr), manual = r.triggers.length && String(r.triggers[0].origen).startsWith("manual_");
@@ -248,5 +291,5 @@ window.PF = (function () {
     return /leng|palabra|verbo|rima|oraci|ant[oó]nim|fluencia|sem[aá]ntic|fonol/i.test(n) ? "lenguaje" : /reposo|resting/i.test(n) ? "reposo" : /visual|tablero/i.test(n) ? "visual" : "motor";
   }
 
-  return { DOMINIOS, dominio, compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
+  return { DOMINIOS, dominio, compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, trEnVivo, avisoTr, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
 })();

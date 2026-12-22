@@ -102,7 +102,7 @@ def revisar_pulsos(sinc, n, tr):
         return resultado("no cumple", "simulación, sin sincronía verificada con el equipo")
     if any(str(p.get("origen")).startswith("manual") for p in pulsos):
         return resultado("no cumple", "inicio manual, verificar el cero de events.tsv")
-    if not pulsos or any(p.get("origen") not in ("teclado", "consola") for p in pulsos):
+    if not pulsos or any(p.get("origen") not in ("teclado", "consola", "lumina_usb") for p in pulsos):
         return resultado("sin dato", "sin registro de tiempos y procedencia del trigger")
     if len(pulsos) != n or sinc.get("triggers", n) != n:
         return resultado("no cumple", f"{len(pulsos)} pulsos para {n} volúmenes, revisar dummies y pulsos perdidos")
@@ -112,7 +112,7 @@ def revisar_pulsos(sinc, n, tr):
     error = max(abs(t - i * tr) for i, t in enumerate(tiempos))
     # Tolerancia operativa, no criterio de consenso ni medición de latencia óptica.
     return resultado("cumple" if error <= 0.1 else "no cumple",
-                     f"{n} pulsos HID, desviación máxima respecto a i × TR de {error:.3f} s (tolerancia local 0.1 s)",
+                     f"{n} pulsos{'' if any(p['origen'] == 'lumina_usb' for p in pulsos) else ' HID'}, desviación máxima respecto a i × TR de {error:.3f} s (tolerancia local 0.1 s)",
                      desviacion_max_s=round(error, 5))
 
 

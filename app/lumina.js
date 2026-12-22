@@ -83,7 +83,7 @@ window.Lumina = (() => {
 
   let datos = {};
   const textoListo = (err) => `${datos.nombre} conectada, firmware ${datos.firmware}${datos.aislada == null ? "" : datos.aislada ? ", aislamiento óptico activado" : ", aislamiento óptico desactivado"}. ` +
-    `Hora de cada pulso con ±${Math.max(1, err || 0).toFixed(0)} ms.`;
+    `Hora de cada pulso con ±${Math.max(1, err || 0).toFixed(0)} ms.` + (datos.menor < 30 ? " Si no ve el trigger, actualiza el firmware: Cedrus mejoró cómo lo detecta en la 2.3.0." : "");
 
   async function abrir(p) {
     puerto = p;
@@ -115,7 +115,7 @@ window.Lumina = (() => {
       if (!(await abrir(p))) return avisar({ texto: "El dispositivo no contestó como una Lumina. En su panel elige Standard y vuelve a conectar." });
       const producto = await preguntar("_d2"), mayor = await preguntar("_d4"), menor = await preguntar("_d5"), aisl = await preguntar("_fo");
       if (mayor.slice(-1) !== "2") { await soltar(); return avisar({ texto: "Es un modelo anterior (XID 1) y la conexión por USB directo sólo admite la Lumina 3G." }); }
-      datos = { nombre: producto.slice(-1) === "0" ? "Lumina 3G" : "Botonera Cedrus", firmware: "2." + (menor ? firmwareMenor(menor.slice(-1)) : "?"),
+      datos = { nombre: producto.slice(-1) === "0" ? "Lumina 3G" : "Botonera Cedrus", menor: menor ? menor.charCodeAt(menor.length - 1) - 48 : null, firmware: "2." + (menor ? firmwareMenor(menor.slice(-1)) : "?"),
         aislada: /[01]$/.test(aisl) ? aisl.slice(-1) === "1" : null };
       for (let i = 0; i < 12; i++) { await reloj(); await espera(23); } // 23 ms: recorre las fases del temporizador USB
       latido = setInterval(reloj, 1500);

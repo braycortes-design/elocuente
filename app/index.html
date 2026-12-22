@@ -149,6 +149,9 @@
   .orienta .pregunta { margin-top: 12px; }
   .orienta .pregunta p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
   #avisoFoco { color: var(--alerta); font-size: 14px; line-height: 1.4; margin-top: 6px; }
+  #avisoTr { font-size: 14px; line-height: 1.45; margin: 10px 0 0; padding: 10px 0 12px; border-top: 2px solid var(--alerta); border-bottom: 1px solid var(--linea); }
+  #avisoTr[hidden] { display: none; }
+  #avisoTr p { margin: 0; } #avisoTr p + p { margin-top: 6px; } #avisoTr .fila { margin-top: 8px; }
   /* desempeño en vivo */
   #desemp { margin: 12px 0; padding: 10px 0 12px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); font-size: 14px; line-height: 1.45; }
   #desemp .marcas { display: flex; gap: 3px; margin: 0 0 8px; height: 22px; }
@@ -354,6 +357,7 @@
     <div id="estadoSub"></div>
     <div id="avisoFoco" role="status" hidden>Las teclas están llegando a otro programa. Haz clic en esta ventana para que Espacio, el trigger y los botones funcionen.</div>
     <div id="avisoPac"></div>
+    <div id="avisoTr" role="status" hidden></div>
     <div class="fila">
       <button class="b prim" id="bArmar">Preparar</button>
       <button class="b" id="bManual">Iniciar ya <kbd>espacio</kbd></button>
@@ -440,7 +444,7 @@
     <div><div class="v" id="pUlt">—</div><div class="e">última pulsación</div></div>
   </div>
   <p id="pVeredicto" role="status"></p>
-  <div class="fila"><button class="b prim" id="pCerrar" type="button">Cerrar</button><button class="b" id="pLimpiar" type="button">Empezar de nuevo</button></div>
+  <div class="fila"><button class="b prim" id="pUsarTr" type="button" hidden></button><button class="b prim" id="pCerrar" type="button">Cerrar</button><button class="b" id="pLimpiar" type="button">Empezar de nuevo</button></div>
 </dialog>
 
 <script src="comun.js"></script>
@@ -511,6 +515,7 @@ for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener("change", (
   if (e.isTrusted && $(id).tagName === "SELECT") $(id).blur();
   if (id === "aSujeto") { corridaDeRutina(actual().id); pintarRutina(); }
   if (!conectada) return;
+  if (id === "aTr" && corriendo) { enviar({ t: "tr", valor: leerAjustes().tr }); return; }
   if (DE_IMAGEN.has(k)) enviar({ t: "ajustes", ajustes: soloImagen() });
   else if (!corriendo) { const armada = ultimoEstado?.estado === "armado"; cargarEnPantalla(); if (armada) enviar({ t: "armar" }); }
 });
@@ -957,7 +962,7 @@ function recibir(m) {
   if (m.t === "lista") { conectada = true; cargarEnPantalla(); }
   else if (m.t === "estado") { ultimoPong = performance.now(); conectada = true; ultimoEstado = m; pintarEstado(m); }
   else if (m.t === "cerrada") { conectada = false; pintarConexion(); }
-  else if (m.t === "inicio") { volverARevision = false; revisionGuardada = puntosRevision().map(({ id, estado, q }) => ({ punto: id, estado, detalle: q })); $("descargas").hidden = true; $("pregunta").hidden = true; }
+  else if (m.t === "inicio") { trVisto = null; volverARevision = false; revisionGuardada = puntosRevision().map(({ id, estado, q }) => ({ punto: id, estado, detalle: q })); $("descargas").hidden = true; $("pregunta").hidden = true; }
   else if (m.t === "pulsacion") { anotarPrueba(m.entrada, m.epoca); }
   else if (m.t === "aviso") { $("avisoPac").textContent = m.texto; }
   else if (m.t === "resultados") { guardarResultados(m.datos, m.abortado); }
@@ -988,8 +993,37 @@ function pintarConexion() {
   $("bNuevo").disabled = corriendo;
 }
 
+// El TR que miden los triggers durante la corrida pasa a Ajustes, así la siguiente tarea ya sale con él.
+const CLAVE_TR = "pf_tr_medido"; // el último TR que salió de los pulsos y no de la secuencia
+let trVisto = null, avisoTrAnterior = "";
+function seguirTr(m) {
+  const v = m.estado === "corriendo" ? m.tr?.usado : null;
+  if (!v || v === trVisto) return;
+  trVisto = v; if (typeof m.tr.elegido !== "number" && v !== m.tr.programado) localStorage.setItem(CLAVE_TR, v);
+  if (v === leerAjustes().tr) return;
+  $("aTr").value = v; localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes())); pintarResumen();
+}
+function pintarTr(m) {
+  const t = m.estado === "corriendo" ? m.tr : null, L = [], B = [];
+  const texto = t ? PF.avisoTr(t, m.total) : "";
+  if (texto) {
+    L.push(texto);
+    if (t.usado === t.valor) B.push([`Volver a ${t.programado} s`, t.programado]);
+    else { B.push([`Usar ${t.valor} s`, "medido"]); if (t.tipo === "duda" && t.elegido === null) B.push([`Sigue en ${t.programado} s`, t.programado]); }
+  }
+  if (m.sin_pulsos_desde != null) L.push(`El último trigger llegó en ${PF.mmss(m.sin_pulsos_desde)} y la tarea dura ${PF.mmss(m.total)}. Revisa si la secuencia ya terminó.`);
+  const c = $("avisoTr"), clave = JSON.stringify([L, B]);
+  if (clave === avisoTrAnterior) return; // sin repintar: un botón no debe cambiar bajo el dedo
+  avisoTrAnterior = clave; c.hidden = !L.length; c.replaceChildren(...L.map((x) => { const p = document.createElement("p"); p.textContent = x; return p; }));
+  if (!B.length) return;
+  const f = document.createElement("div"); f.className = "fila";
+  for (const [n, v] of B) { const b = document.createElement("button"); b.type = "button"; b.className = "b chico"; b.textContent = n; b.onclick = (e) => { enviar({ t: "tr", valor: v }); if (e.detail) b.blur(); }; f.append(b); }
+  c.append(f);
+}
+
 const NOMBRES = { sin_paradigma: "Cargando…", listo: "Lista", armado: "Esperando trigger", corriendo: "Corriendo", terminado: "Terminó" };
 function pintarEstado(m) {
+  seguirTr(m); pintarTr(m);
   const aj = leerAjustes();
   corriendo = m.estado === "corriendo";
   $("estadoTxt").textContent = m.estado === "armado" && aj.inicio === "manual" ? "Preparada (inicio manual)" : NOMBRES[m.estado] || m.estado;
@@ -1206,15 +1240,18 @@ function pintarPrueba() {
   const a = leerAjustes(), r = PF.revisarPulsos(prTrig, a.tr), v = $("pVeredicto");
   document.querySelector(".manos").hidden = a.equipo === "teclado";
   $("pEquipo").textContent = PF.EQUIPOS[a.equipo] + (a.equipo === "teclado" ? `: trigger «${a.tecla_trigger}», respuestas «${a.teclas_respuesta}».` : ". Pide al paciente que pulse cada botón y corre una dinámica corta.") ;
-  $("pN").textContent = r.n + (r.perdidos ? ` (${r.perdidos} perdidos)` : "");
   $("pTr").textContent = r.media != null ? r.media.toFixed(4) + " s" : "—"; $("pDe").textContent = r.de != null ? (r.de * 1000).toFixed(1) + " ms" : "—";
-  v.className = "";
-  if (r.n < 4) v.textContent = `TR esperado: ${a.tr} s. Se necesitan al menos 4 triggers para opinar.`;
+  const tv = PF.trEnVivo(prTrig, a.tr), otro = r.n >= 4 && (tv.tipo === "cambio" || tv.tipo === "duda");
+  $("pN").textContent = r.n + (r.perdidos && tv.tipo !== "cambio" ? ` (${r.perdidos} perdidos)` : ""); // con otro TR, los huecos no son pulsos perdidos
+  v.className = ""; $("pUsarTr").hidden = !otro; $("pUsarTr").textContent = otro ? `Usar ${tv.valor} s` : ""; $("pUsarTr").value = tv.valor ?? ""; $("pCerrar").classList.toggle("prim", !otro);
+  if (otro) { v.className = "mal"; v.textContent = tv.tipo === "duda" ? PF.avisoTr({ ...tv, programado: a.tr, usado: a.tr }, 0) : `Llega un trigger cada ${tv.valor} s y el TR está en ${a.tr} s. Si la secuencia quedó así, usa el medido.`; }
+  else if (r.n < 4) v.textContent = `TR esperado: ${a.tr} s. Se necesitan al menos 4 triggers para opinar.`;
   else if (r.perdidos || r.dobles) { v.className = "mal"; v.textContent = `Se perdieron ${r.perdidos} pulsos y hubo ${r.dobles} dobles. Revisa el cable, el ancho del pulso y que mande un pulso por dinámica, no por corte.`; }
   else if (Math.abs(r.media - a.tr) > 0.02) { v.className = "mal"; v.textContent = `Llega un pulso cada ${r.media.toFixed(3)} s y el TR está en ${a.tr} s. Corrige el TR o la secuencia.`; }
   else { v.className = "ok"; v.textContent = `Bien: ${r.n} triggers seguidos, sin perder ninguno. Compara el total con las dinámicas del resonador, porque un primer pulso perdido no se nota aquí.`; }
 }
 $("bPrueba").onclick = () => { if (corriendo) return; limpiarPrueba(); $("dPrueba").showModal(); $("bPrueba").blur(); };
+$("pUsarTr").onclick = () => { localStorage.setItem(CLAVE_TR, $("pUsarTr").value); $("aTr").value = $("pUsarTr").value; $("aTr").dispatchEvent(new Event("change")); pintarPrueba(); $("pCerrar").focus(); };
 $("pLimpiar").onclick = limpiarPrueba; $("pCerrar").onclick = () => $("dPrueba").close();
 $("dPrueba").addEventListener("close", () => { anotarEvidencia(); if (volverARevision) abrirRevision(); });
 pintarEquipo(); pintarVolteo();
@@ -1249,6 +1286,8 @@ function guardarResultados(r, abortado) {
     `<p><a href="analisis.html" target="analisis" style="display:inline;font-weight:600">Analizar en el servidor</a> <span class="nota">(la corrida ya quedó en la lista)</span></p>` +
     `<p class="nota">${r.triggers.length} triggers · intervalo medio ${r.intervalo_trigger_medio ?? "—"} s${r.pulsos_perdidos ? ` · <span class="malo">${r.pulsos_perdidos} pulsos perdidos</span>` : ""} · ${r.respuestas.length} respuestas · cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos</p>`;
   if (!abortado) d.insertAdjacentHTML("beforeend", `<p class="cierre${pulsos.bien ? "" : " mal"}">${esc(pulsos.texto)}${r.ajustes.simular ? " Eran pulsos simulados." : ""}</p>`);
+  const tv = r.tr_en_vivo;
+  if (tv && tv.usado !== tv.programado) d.insertAdjacentHTML("beforeend", `<p class="cierre">La corrida quedó guardada con TR de ${tv.usado} s, ${tv.origen}. Estaba en ${tv.programado} s.</p>`);
   if (r.desempeno) d.insertAdjacentHTML("beforeend", `<p class="cierre">Desempeño: ${esc(PF.resumenDesempeno(r.desempeno))}.</p>`);
   if (r.paradigma.plantilla?.clinico?.dominio !== "reposo") {
     d.insertAdjacentHTML("beforeend", `<div class="hizo"><span>¿Hizo la tarea?</span>${[["si", "Sí"], ["parcial", "A medias"], ["no", "No"]].map(([v, x]) => `<button class="b chico" type="button" data-hizo="${v}" aria-pressed="false">${x}</button>`).join("")}<span class="nota" id="hizoNota" role="status"></span></div>`);
@@ -1281,7 +1320,7 @@ function recordarCorrida(r, abortado, eventsTsv) {
   const dominio = PF.dominio({ nombre, clinico: pl.clinico });
   const lista = JSON.parse(localStorage.getItem("pf_corridas") || "[]");
   fechaCorrida = Date.now();
-  lista.unshift({ fecha: fechaCorrida, desempeno: r.desempeno ? PF.resumenDesempeno(r.desempeno) : "", nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, sujeto: r.ajustes.sujeto || "",
+  lista.unshift({ fecha: fechaCorrida, desempeno: r.desempeno ? PF.resumenDesempeno(r.desempeno) : "", nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, tr_medido: String(r.ajustes.tr) === localStorage.getItem(CLAVE_TR), sujeto: r.ajustes.sujeto || "",
     run: r.ajustes.run || 1, triggers: r.triggers.length, pulsos: r.triggers, simulada: !!r.ajustes.simular, abortado: !!abortado, events_tsv: eventsTsv });
   try { localStorage.setItem("pf_corridas", JSON.stringify(lista.slice(0, 12))); } catch (e) { /* almacenamiento lleno */ }
 }

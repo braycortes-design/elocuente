@@ -22,6 +22,15 @@ ENV = dict(os.environ, PATH=os.pathsep.join((str(AFNI), str(Path(sys.executable)
            AFNI_ENVIRON_WARNINGS="NO", OMP_NUM_THREADS="1")
 
 
+class Pulsos(unittest.TestCase):
+    def test_hora_de_los_pulsos_contra_el_tr_del_nifti(self):
+        def estado(paso, origen="lumina_usb", n=80):
+            pulsos = [{"t": i * paso, "origen": origen} for i in range(n)]
+            return glm.diseno.revisar_pulsos({"triggers": n, "pulsos": pulsos}, 80, 2.5)["estado"]
+        self.assertEqual([estado(2.5), estado(2.5, "teclado"), estado(2.51), estado(3), estado(2.5, "otro")],
+                         ["cumple", "cumple", "no cumple", "no cumple", "sin dato"])
+
+
 class Derivada(unittest.TestCase):
     def test_alternativa_quita_solo_la_derivada_de_tarea(self):
         base = ("3dDeconvolve -ortvec stimuli/retroicor.1D retroicor "

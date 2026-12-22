@@ -1,6 +1,6 @@
 # Elocuente para Mac y Windows
 
-La versión 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Prequirúrgico** a **Paradigmas**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
+La versión 0.9.2 mide el TR con los triggers durante la corrida y ajusta las dinámicas. La 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Prequirúrgico** a **Paradigmas**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
 
 ## Instalación
 
@@ -34,6 +34,8 @@ La conexión de la Cedrus Lumina está en [docs/LUMINA.md](../docs/LUMINA.md).
 En las tareas que piden botones aparece una marca por ensayo, los aciertos, los que quedaron sin contestar y la mediana del tiempo de respuesta. Hay un aviso si el paciente deja de contestar tres seguidos, si pulsa siempre el mismo botón o si acierta casi al azar. Son reglas simples para orientar al operador, sin validación clínica. El tiempo de respuesta incluye el retraso del proyector y de la botonera.
 
 La única tarea de la biblioteca con respuestas calificadas es **Decisión de rima**. El par «COCHE · LECHE» no se califica porque sólo comparte la terminación. En tus paradigmas, marca **El paciente contesta con un botón** en una lista y elige el botón correcto de cada elemento. En tareas motoras o en silencio la app no puede saber si el paciente las hizo.
+
+Con tres triggers seguidos la consola mide el TR. Si no es el de Ajustes, cuenta con el medido, recalcula las dinámicas y dice en qué minuto se cortaría la secuencia si en el Philips siguen las de antes. **Volver a…** regresa al TR programado. Si el intervalo es la mitad, el doble o una fracción pequeña del TR, pregunta antes de cambiarlo, porque también puede haber pulsos perdidos o de más. Si dejan de llegar triggers a media tarea, avisa cuándo llegó el último. Los bloques van por reloj y no se mueven. Esto se comprobó con pulsos simulados, falta hacerlo con el resonador.
 
 Al terminar, la consola compara los triggers con las dinámicas esperadas y pregunta si el paciente hizo la tarea. Esa respuesta y los aciertos pasan al reporte.
 
@@ -97,7 +99,7 @@ Para que un paradigma tuyo entre solo, ábrelo en el editor y marca en **Qué ev
 
 ### Tiempos y parámetros del resonador
 
-Elocuente no se conecta al resonador. La duración de cada tarea sale de sus bloques, y las dinámicas salen de dividirla entre el TR. Lo demás está en **Tiempos y parámetros de tu equipo**, debajo del orden de la sesión, y cada valor dice de dónde sale. Los marcados con ≈ son estimados que venían en la app.
+Elocuente no se conecta al resonador; lo único que recibe de él en vivo es el trigger. La duración de cada tarea sale de sus bloques, y las dinámicas salen de dividirla entre el TR. Lo demás está en **Tiempos y parámetros de tu equipo**, debajo del orden de la sesión, y cada valor dice de dónde sale. Los marcados con ≈ son estimados que venían en la app.
 
 Puedes corregirlos a mano, pulsar **Leer una ExamCard** y elegir el archivo `.ExamCard` exportado de la consola, o pulsar **Leer de un estudio** y elegir una carpeta DICOM de ese mismo equipo. La app lee las cabeceras en tu computadora, propone a qué corresponde cada serie y espera tu confirmación. Toma el TR, el TE, el vóxel, los cortes y la duración real. No guarda el nombre, el expediente ni la fecha. El arranque del BOLD se calcula restando a la duración de la serie sus dinámicas por el TR.
 

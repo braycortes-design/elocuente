@@ -224,6 +224,7 @@ function iniciar(tInicio, origen) {
   if (estado !== "armado" && estado !== "listo") return;
   figura(false);
   t0 = tInicio; estado = "corriendo"; idxMostrado = -1; ultimoCuadro = null;
+  trProgramado = Number(aj.tr); trElegido = null; trVivo = null;
   document.body.classList.add("corriendo");
   enviar({ t: "inicio", origen, epoca: aEpoca(t0) });
   requestAnimationFrame(cuadro);
@@ -315,8 +316,26 @@ function trigger(t, origen) {
   if (estado === "armado" && aj.inicio !== "manual") iniciar(t, origen);
   if (estado === "corriendo" || estado === "terminado") {
     triggers.push({ t: +((t - t0) / 1000).toFixed(4), origen });
-    reportar(true);
+    seguirTr(); reportar(true);
   }
+}
+
+// El TR lo pone el resonador: si los triggers marcan otro, la corrida cuenta con el medido. Los bloques van
+// por reloj y no se mueven. «trElegido» es lo que decidió el técnico: «medido», un valor fijo o nada.
+let trProgramado = null, trElegido = null, trVivo = null;
+function seguirTr() {
+  if (estado !== "corriendo" || !(trProgramado > 0)) return;
+  trVivo = PF.trEnVivo(porHora(triggers).filter((x) => !String(x.origen).startsWith("manual_")).map((x) => x.t), trProgramado);
+  const usar = typeof trElegido === "number" ? trElegido : trVivo.tipo === "cambio" || (trElegido === "medido" && trVivo.valor) ? trVivo.valor : trProgramado;
+  if (usar !== Number(aj.tr)) aj = { ...aj, tr: usar };
+}
+function elegirTr(v) { if (estado !== "corriendo" || !(v === "medido" || v > 0)) return; trElegido = v; seguirTr(); reportar(true); }
+const estadoTr = () => (trVivo ? { ...trVivo, programado: trProgramado, usado: Number(aj.tr), elegido: trElegido } : null);
+// Con la secuencia andando, un hueco de más de dos TR y medio al final quiere decir que ya no hay adquisición.
+function ultimoPulso() {
+  const l = pulsos(); if (estado !== "corriendo" || l.length < 3) return null;
+  const u = Math.max(...l), t = (ahora() - t0) / 1000, tr = Number(aj.tr);
+  return t - u > 2.5 * tr && total - u > 1.5 * tr ? u : null;
 }
 
 // Resonador simulado: un pulso cada TR, sin deriva acumulada.
@@ -361,6 +380,9 @@ function resultados() {
     duracion_programada: total, eventos, items, triggers: porHora(triggers), respuestas: porHora(respuestas),
     desempeno: desempenoHasta(estado === "terminado" ? Infinity : (ahora() - t0) / 1000),
     intervalo_trigger_medio: rp.media != null ? +rp.media.toFixed(4) : null,
+    // ajustes.tr es el que se usó. Aquí queda de dónde salió.
+    tr_en_vivo: trVivo?.medido ? { programado: trProgramado, usado: Number(aj.tr), medido: +trVivo.medido.toFixed(4), error: +trVivo.error.toFixed(4), pulsos: trVivo.n,
+      origen: typeof trElegido === "number" ? "elegido por el técnico" : Number(aj.tr) !== trProgramado ? "medido con los triggers" : "programado" } : null,
     pulsos_perdidos: rp.perdidos, pulsos_dobles: rp.dobles, tr_medido: rp.tr_medido != null ? +rp.tr_medido.toFixed(4) : null,
     cuadros: estadisticaCuadros(), pantalla: { ancho: screen.width, alto: screen.height, escala: devicePixelRatio, completa: ocupaTodo(), transmision: esCast },
     navegador: navigator.userAgent
@@ -384,6 +406,7 @@ function reportar(forzar) {
     condicion: b ? b.condicion : null, item: itemMostrado, tb: b && t0 !== null ? (n - t0) / 1000 - b.inicio : 0,
     instrucciones: estado === "listo" || estado === "armado",
     triggers: triggers.length, ultimo_intervalo: iv.length ? iv[iv.length - 1] : null, perdidos: rp.perdidos, dobles: rp.dobles,
+    tr: estadoTr(), sin_pulsos_desde: ultimoPulso(),
     foco: document.hasFocus(), medios: mediosListos,
     desempeno: resumirDesempeno(),
     respuestas: respuestas.length, ultima_respuesta: respuestas[respuestas.length - 1] || null,
@@ -402,6 +425,7 @@ function alMensaje(m) {
   else if (m.t === "armar") armar();
   else if (m.t === "iniciar") inicioManual(m.epoca != null ? deEpoca(m.epoca) : ahora(), m.origen || "boton");
   else if (m.t === "detener") detener();
+  else if (m.t === "tr") elegirTr(m.valor);
   else if (m.t === "entrada") entrada(m.entrada, deEpoca(m.epoca), m.origen || "consola");
   else if (m.t === "ping") reportar(true);
 }

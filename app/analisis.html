@@ -211,7 +211,7 @@ function pintarCorridas() {
     d.className = "serie" + (r.usar === false ? " off" : "");
     const fecha = new Date(r.fecha).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     d.innerHTML = `<div class="cab"><input type="checkbox" ${r.usar === false ? "" : "checked"} aria-label="Usar esta corrida"><b></b><select class="dom ${r.dominio}" aria-label="Tipo de tarea">${["lenguaje", "motor", "visual", "reposo"].map((x) => `<option ${x === r.dominio ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-      <div class="sub">${fecha} · TR ${r.tr} s · ${r.triggers} triggers${r.simulada ? " · simulación" : ""}${r.abortado ? " · detenida" : ""}</div><div class="sub botonera" hidden></div>
+      <div class="sub">${fecha} · TR ${r.tr} s${r.tr_medido ? " (medido)" : ""} · ${r.triggers} triggers${r.simulada ? " · simulación" : ""}${r.abortado ? " · detenida" : ""}</div><div class="sub botonera" hidden></div>
       <div class="desemp"${r.dominio === "reposo" ? " hidden" : ""}><label><input type="checkbox" class="entr" ${r.entrenado ? "checked" : ""}> entrenado antes</label>
         <label>¿Hizo la tarea? <select class="hizo"><option value="">sin registrar</option>${[["si", "sí"], ["parcial", "parcial"], ["no", "no"]].map(([v, t]) => `<option value="${v}" ${r.hizo_tarea === v ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
       <div class="elegir" data-rol="bold${i}"></div>${r.dominio === "reposo" ? "" : `
@@ -267,9 +267,11 @@ $("bAnalizar").onclick = async () => {
   ocupado = true; revisar();
   try {
     const us = usadas();
+    // Un TR medido con los pulsos trae décimas de milisegundo de error y el análisis pide que sea idéntico al del
+    // NIfTI. En esas corridas no se manda: vale el del NIfTI y el servidor lo compara con la hora de cada pulso.
     const cuerpo = { etiqueta: $("etiqueta").value, orden_cortes: $("ordenCortes").value, multibanda: +$("multibanda").value || 1,
       indicacion: $("indicacion").value, mano_dominante: $("mano").value, estimulos_comprobados: $("estimulos").checked,
-      corridas: us.map(({ r }) => ({ nombre: r.nombre, dominio: r.dominio, paradigma: r.paradigma, tr: r.tr, events_tsv: r.events_tsv,
+      corridas: us.map(({ r }) => ({ nombre: r.nombre, dominio: r.dominio, paradigma: r.paradigma, tr: r.tr_medido ? null : r.tr, events_tsv: r.events_tsv,
         desempeno: r.hizo_tarea ? { entrenado: !!r.entrenado, hizo_tarea: r.hizo_tarea, fuente: r.desempeno ? "botonera" : "observación del técnico", nota: r.desempeno || "" } : null,
         sincronia: { triggers: r.triggers || 0, pulsos: r.pulsos, simulada: !!r.simulada, detenida: !!r.abortado } })) };
     caso = (await (await api("/api/casos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })).json()).id;

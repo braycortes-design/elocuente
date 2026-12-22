@@ -77,7 +77,7 @@ with sync_playwright() as p:
     # USB
     con.evaluate(PUERTO); con.evaluate("() => { const s = $('aEquipo'); s.value = 'lumina_usb'; s.dispatchEvent(new Event('change')); return Lumina.usar(falso.puerto); }")
     i = con.evaluate("[Lumina.info(), falso.c10]")
-    revisar("USB: reconoce la Lumina, la pasa a XID y lee firmware y aislamiento", i[0]["conectada"] and i[0]["firmware"] == "2.2.9" and i[0]["aislada"] is True and i[1] == 1, i[0].get("texto"))
+    revisar("USB: reconoce la Lumina, la pasa a XID y lee firmware y aislamiento", i[0]["conectada"] and i[0]["firmware"] == "2.2.9" and "2.3.0" in i[0]["texto"] and i[0]["aislada"] is True and i[1] == 1, i[0].get("texto"))
     pac.wait_for_function("estado === 'listo'")
     con.evaluate("document.getElementById('bArmar').click()"); pac.wait_for_function("estado === 'armado'")
     con.evaluate("""() => { falso.reales = []; let n = 0; const un = () => { falso.evento(2, 4, n % 2 === 0); setTimeout(() => falso.evento(2, 4, n % 2 !== 0), 6);
