@@ -2,13 +2,14 @@
 import sys, json, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from navegador import abrir
 APP = Path(sys.argv[1]).resolve()
 CORTO = {"id": "propio_prueba", "nombre": "Prueba corta", "instrucciones": "Prueba",
   "secuencia": [{"condicion": "reposo", "duracion": 1, "estimulo": {"clase": "fijacion"}},
                 {"repetir": 2, "bloques": [{"condicion": "tarea", "duracion": 1, "estimulo": {"clase": "texto", "texto": "MANO"}},
                                            {"condicion": "reposo", "duracion": 1, "estimulo": {"clase": "fijacion"}}]}]}
 with sync_playwright() as p:
-    b = p.chromium.launch(); ctx = b.new_context()
+    b = abrir(p); ctx = b.new_context()
     con = ctx.new_page(); con.goto((APP / "index.html").as_uri())
     con.evaluate("""(p) => { localStorage.setItem('pf_paradigmas_propios', JSON.stringify([p]));
       localStorage.setItem('pf_ajustes', JSON.stringify({sujeto:'m', run:1, tr:2, inicio:'manual', tecla_trigger:'s', teclas_respuesta:'1234', escala:1, simular:false})); }""", CORTO)

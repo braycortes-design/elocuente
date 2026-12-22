@@ -87,6 +87,7 @@
     #hoja .salto { page-break-before: always; }
   }
 </style>
+<link rel="stylesheet" href="atlas.css">
 </head>
 <body>
 <header>
@@ -123,6 +124,46 @@
   </section>
 
   <section id="centro">
+    <div id="atlas" hidden>
+      <div class="atlasBarra">
+        <h2>Atlas cerebral 3D</h2>
+        <select id="atlasLado" aria-label="Hemisferio visible en el atlas">
+          <option value="izq">Izquierdo</option><option value="der">Derecho</option>
+        </select>
+        <select id="atlasVista" aria-label="Vista del hemisferio">
+          <option value="lateral">Lateral</option><option value="medial">Medial</option>
+          <option value="superior">Superior</option><option value="inferior">Inferior</option>
+          <option value="libre" disabled>Libre</option>
+        </select>
+        <button id="atlasInflar" type="button" aria-pressed="false" title="Desplegar los surcos para explorar la ínsula">Inflar</button>
+        <button id="atlasAmpliar" type="button" aria-label="Ampliar atlas" aria-pressed="false" title="Ampliar atlas">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 6V1H6M10 1H15V6M15 10V15H10M6 15H1V10"/></svg>
+        </button>
+      </div>
+      <div class="atlasEscena">
+        <canvas id="atlasLienzo" tabindex="0" aria-label="Atlas cortical de referencia. Gira con las flechas y pulsa Intro para marcar el centro. También puedes usar la lista de regiones."></canvas>
+        <div id="atlasMarca" hidden></div>
+        <div class="atlasRotulo" id="atlasHover"></div>
+        <div class="atlasPie">FreeSurfer · fsaverage6<br>Destrieux</div>
+        <div class="atlasZoom">
+          <button id="atlasMenos" aria-label="Alejar">−</button>
+          <button id="atlasMas" aria-label="Acercar">+</button>
+          <button id="atlasInicio" aria-label="Restablecer la vista" title="Restablecer la vista">↺</button>
+        </div>
+      </div>
+      <div class="atlasLectura">
+        <div aria-live="polite"><strong id="atlasZona"></strong><div id="atlasPista"></div></div>
+        <button id="atlasBorrar" hidden>Quitar marca</button>
+      </div>
+      <div id="atlasElegir"></div>
+      <details id="atlasInfo">
+        <summary>Atlas de referencia · Solo para investigación</summary>
+        <p>El punto identifica una parcela de la superficie visible de fsaverage6. El color indica la parcela, sin medir la lesión ni su extensión. La superficie inflada separa los pliegues y cambia la forma aparente.</p>
+        <p>Las etiquetas anatómicas proceden de Destrieux (FreeSurfer, aparc.a2009s). Las correspondencias con las regiones del formulario son orientativas. Confirma la topografía en la RM individual. La plantilla no permite establecer dominancia, activación ni trayectos del paciente.</p>
+        <p>Cada clic añade un punto. Puedes pasar de un hemisferio a otro y volver a cualquier marca desde la lista. Si hay puntos en ambos lados, el plan pasa a bilateral. Las casillas permiten incluir regiones adicionales.</p>
+      </details>
+    </div>
+    <p id="atlasFallo" class="nota" hidden>El atlas no está disponible. Selecciona las regiones en el formulario.</p>
     <div class="cifras">
       <div class="cifra"><div class="v" id="cSesion">—</div><div class="e">minutos de sesión</div></div>
       <div class="cifra"><div class="v" id="cCorridas">—</div><div class="e">corridas de fMRI</div></div>
@@ -140,6 +181,14 @@
   </section>
 
   <section id="derecha">
+    <div id="atlasPlan" hidden>
+      <h2>Paradigmas sugeridos</h2>
+      <div id="atlasTareas"></div>
+      <h2>Tractos de interés</h2>
+      <div id="atlasHaces"></div>
+      <p class="nota" id="atlasNota"></p>
+      <button class="b chico" id="atlasRevisar">Revisar sesión y avisos ↓</button>
+    </div>
     <h2>Prueba de sincronía con el Philips</h2>
     <p class="nota">Con la caja conectada, corra una dinámica BOLD corta (o el generador de prueba). Cada pulso llega como la tecla <kbd id="kTecla">s</kbd>. Si además conecta la caja por USB serie, compara el tiempo del hardware (µs) con el del teclado.</p>
     <label class="c">TR esperado (s) <input type="number" id="sTr" step="0.001" value="2"></label>
@@ -175,6 +224,9 @@
 <script src="almacen.js"></script>
 <script src="motor_diseno.js"></script>
 <script src="copiloto_reglas.js"></script>
+<script src="atlas_datos.js"></script>
+<script src="atlas_visor.js"></script>
+<script src="atlas.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -184,16 +236,28 @@ const CAMPOS = ["equipo", "indicacion", "hemisferio", "mano", "edad", "colabora"
 
 // ---------- formulario ----------
 $("regiones").innerHTML = Object.entries(Copiloto.REGIONES).map(([k, v]) => `<label><input type="checkbox" value="${k}"> ${esc(v)}</label>`).join("");
+let atlas, topografiaRevisada;
+try {
+  atlas = window.iniciarAtlas(abrirConsola);
+} catch {
+  $("atlas").hidden = $("atlasPlan").hidden = true;
+  $("atlasFallo").hidden = false;
+}
 function leerCaso() {
   const c = {}; for (const k of CAMPOS) c[k] = $(k).value;
   c.regiones = [...document.querySelectorAll("#regiones input:checked")].map((i) => i.value);
+  const marcas = atlas?.estado();
+  if (marcas) c.atlas = marcas;
+  if (topografiaRevisada) c.topografia = topografiaRevisada;
   return c;
 }
 function ponerCaso(c) {
+  topografiaRevisada = c.topografia?.revision_humana ? c.topografia : null;
   for (const k of CAMPOS) if (c[k] !== undefined) $(k).value = c[k];
   document.querySelectorAll("#regiones input").forEach((i) => (i.checked = (c.regiones || []).includes(i.value)));
+  atlas?.cargar(c.atlas);
 }
-ponerCaso(JSON.parse(localStorage.getItem(CLAVE) || '{"regiones":["motor","broca"]}'));
+ponerCaso(JSON.parse(localStorage.getItem(CLAVE) || '{"regiones":[]}'));
 $("caso").addEventListener("change", () => { localStorage.setItem(CLAVE, JSON.stringify(leerCaso())); pintar(); });
 
 // ---------- plan ----------
@@ -204,6 +268,7 @@ function colorPot(p) { return p >= 0.9 ? "var(--ok)" : p >= 0.7 ? "var(--medio)"
 function pintar() {
   const caso = leerCaso();
   plan = Copiloto.planear(caso);
+  atlas?.resumir(caso, plan);
   const eq = plan.equipo, activas = plan.fmri.filter((f) => !f.omitida);
   $("cSesion").textContent = Math.round(plan.totalMin);
   $("cCorridas").textContent = activas.length;

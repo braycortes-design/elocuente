@@ -1,0 +1,114 @@
+/* El fondo del visor permanece oscuro en ambos temas para conservar el contraste de la malla. */
+#atlas { container-type: inline-size; margin-bottom: 18px; border-bottom: 1px solid var(--linea); }
+#atlas :is(select, button) {
+  min-height: 30px; border: 1px solid var(--linea); border-radius: 2px; background: var(--campo);
+  color: var(--texto); font: inherit; font-size: 14px; cursor: pointer; padding: 4px 8px;
+}
+#atlas button:is(:hover,[aria-pressed=true]), #atlas select:hover {
+  border-color: var(--acento); color: var(--contraste);
+}
+#atlas button[aria-pressed=true] { background: var(--acento); color: var(--texto-acento); }
+.atlasBarra, .atlasLectura, #atlasElegir { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.atlasBarra { margin-bottom: 12px; }
+.atlasBarra h2, #atlasPlan h2 { font-size: 17px; color: var(--texto); margin: 0 auto 0 0; }
+.atlasEscena {
+  height: clamp(315px, min(49vh, 75cqw), 570px); position: relative; isolation: isolate;
+  background: radial-gradient(ellipse at 48% 42%, #293a40 0, #132026 47%, #0a1319 75%, #091016 100%);
+  border: 1px solid #26373d; overflow: hidden; user-select: none;
+}
+.atlasEscena::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(#8cc5d008 1px,transparent 1px),linear-gradient(90deg,#8cc5d008 1px,transparent 1px);
+  background-size: 10% 16.6667%; background-position: center;
+}
+#atlasLienzo { width: 100%; height: 100%; display: block; position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+#atlasLienzo:focus-visible { outline-offset: -2px; }
+.atlasEscena:has(canvas:focus-visible)::after {
+  content: "+"; font-size: 25px; color: #fff; text-shadow: 0 1px 3px #000;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+}
+.atlasRotulo, .atlasPie, .atlasZoom, #atlasMarca { position: absolute; }
+.atlasRotulo, .atlasPie, #atlasMarca { pointer-events: none; }
+.atlasRotulo {
+  top: 12px; right: 13px; font-size: 15px; color: #ade8e5; max-width: calc(100% - 92px);
+  padding: 4px 8px; background: #061014da; text-align: right;
+}
+.atlasRotulo:empty { display: none; }
+.atlasPie { bottom: 13px; left: 15px; color: #97b1b8; font-size: 12px; text-shadow: 0 1px 4px #060a0d; }
+.atlasZoom { right: 12px; bottom: 12px; display: flex; }
+#atlas .atlasZoom button { border-color: #314349; background: #142128; color: #e6eced; font-size: 19px; width: 34px; padding: 2px; }
+#atlas .atlasZoom button:hover { background: #263a41; }
+#atlasMarca {
+  width: 17px; height: 17px; transform: translate(-50%, -50%); border: 2px solid white; border-radius: 50%;
+  background: #201308; box-shadow: 0 0 0 2px #25170780, 0 0 0 7px #ffbf5638, 0 2px 6px #29160299;
+}
+#atlasMarca::after { content:""; position: absolute; inset: 4px; border-radius: 50%; background: #ffc875; }
+.atlasMarcaSecundaria {
+  position: absolute; pointer-events: none; width: 9px; height: 9px;
+  transform: translate(-50%, -50%); border: 1px solid #fff0c4;
+  background: #b77925; box-shadow: 0 0 0 2px #151b20b3;
+}
+.atlasGestion { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; margin: 14px 0 8px; }
+.atlasGestion > div { display: flex; flex-wrap: wrap; gap: 5px; }
+#atlasCuenta { color: var(--tenue); font-size: 14px; }
+#atlas button:disabled { cursor: default; opacity: .45; }
+#atlasPuntos { margin: 0 0 16px; padding: 0; list-style: none; max-height: 190px; overflow-y: auto; }
+#atlasPuntos li { display: flex; gap: 8px; border-top: 1px solid var(--linea); padding: 5px 0; align-items: center; }
+#atlasPuntos button[data-punto] { flex: 1; border: 0; background: transparent; text-align: left; }
+#atlasPuntos button[data-punto][aria-pressed=true] { color: var(--acento-osc); box-shadow: inset 3px 0 var(--acento); background: var(--hover); }
+#atlasPuntos button[data-quitar] { flex-shrink: 0; border-color: transparent; color: var(--tenue); }
+.atlasLectura { margin-top: 14px; justify-content: space-between; }
+.atlasLectura strong { color: var(--texto); font-size: 17px; font-weight: 600; }
+.atlasLectura:has(#atlasBorrar:not([hidden])) strong { color: var(--marca-nodo); }
+#atlasPista, #atlasInfo, #atlasPlan .nota { color: var(--tenue); font-size: 14px; line-height: 1.34; }
+#atlasPista { margin-top: 3px; }
+#atlasInfo { font-size: 13px; margin: 9px 0 14px; }
+#atlasInfo summary { width: fit-content; cursor: pointer; }
+#atlasInfo p { max-width: 70ch; }
+#atlasElegir:not(:empty) { margin-top: 8px; }
+#atlas.bilateral :is(.atlasEscena, #atlasVista, #atlasInflar) { display: none; }
+#atlasPlan { margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--linea); }
+#atlasTareas, #atlasHaces { font-size: 14px; line-height: 1.3; margin: 10px 0 20px; }
+#atlasTareas > div, #atlasHaces > div {
+  display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: start;
+  padding: 10px 0; border-top: 1px solid var(--linea);
+}
+#atlasTareas button { padding: 0; color: var(--acento-osc); font: inherit; font-size: 13px; background: none; border: 0; }
+#atlasTareas button:not(:disabled), #atlasTareas summary { cursor: pointer; }
+#atlasTareas summary::marker { color: var(--tenue); font-size: 11px; }
+#atlasTareas details[open] summary { font-weight: bold; }
+#atlasTareas details p { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--tenue); }
+#atlasTareas button:disabled { color: var(--tenue); }
+#atlasTareas button:not(:disabled):hover, #atlasTareas summary:hover { color: var(--acento-osc); text-decoration: underline; }
+#atlasHaces > div { grid-template-columns: 38px auto; }
+#atlasHaces b { font-weight: 600; color: var(--marca-haz); grid-row: 1 / 3; }
+#atlasPlan small { display: block; font-size: 13px; color: var(--tenue); margin-top: 2px; }
+#atlasPlan .nota { font-size: 13px; }
+#atlasAmpliar svg { display: block; }
+@media screen and (min-width: 851px) {
+  body main:has(#atlas.ampliado) { grid-template-columns: minmax(0,1fr) clamp(260px,24vw,380px); }
+  main:has(#atlas.ampliado) #caso { display: none; }
+  #atlas.ampliado .atlasEscena { height: clamp(340px,min(68vh,70cqw),865px); }
+}
+@container (max-width: 475px) {
+  .atlasBarra h2 { flex-basis: 100%; }
+  #atlas .atlasBarra :is(select, button) { font-size: 13px; padding: 3px; }
+}
+@media screen and (max-width: 1199px) {
+  main:has(#atlas) { grid-template-columns: 250px minmax(345px,1fr) 250px; }
+  #caso label.c { grid-template-columns: minmax(70px,1fr) minmax(100px,1.18fr); }
+  #atlasPlan { max-width: 100%; }
+  #derecha:has(#atlasPlan) label.c { grid-template-columns: 1fr 1fr; }
+  #derecha:has(#atlasPlan) #grafSync { max-width: 100%; }
+}
+@media screen and (max-width: 850px) {
+  #atlasAmpliar { display: none; }
+  main:has(#atlas) { width: 100%; display: flex; flex-direction: column; }
+  main:has(#atlas) section { max-height: none; overflow: visible; }
+  #centro:has(#atlas) { display: contents; }
+  #atlas, #atlasPlan { padding: 14px; }
+  #atlas { order: -3; }
+  #derecha:has(#atlasPlan) { display: contents; }
+  #atlasPlan { order: -2; }
+  header:has(#bHoja), header:has(#bHoja) .der { flex-wrap: wrap; }
+}

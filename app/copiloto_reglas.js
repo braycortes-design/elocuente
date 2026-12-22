@@ -72,7 +72,10 @@ window.Copiloto = (function () {
         if ((medial && lateral) || (medial && reg.has("motor")) || (lateral && reg.has("motor"))) {
           agregar("cl_motor_somatotopia", "La lesión abarca más de un segmento del homúnculo: mano, pie y cara en una sola corrida.", 1);
         } else {
-          if (reg.has("motor") || reg.has("sensitivo")) agregar(manoContra, `Mano contralateral a la lesión ${lado === "der" ? "derecha" : "izquierda"}: localiza el knob de la mano y su distancia al borde lesional.`, 1);
+          if (reg.has("motor") || reg.has("sensitivo")) {
+            if (lado === "medial") avisos.push({ nivel: "alto", txt: "En línea media o con afectación bilateral, revisa qué mano evaluar. El Copiloto no ha elegido una tarea de mano unilateral." });
+            else agregar(manoContra, `La tarea explora el movimiento de la mano contralateral al hemisferio ${lado === "der" ? "derecho" : "izquierdo"} seleccionado. Comprueba la localización en las imágenes individuales.`, 1);
+          }
           if (medial) agregar("cl_motor_pie", "Lesión medial (paracentral / AMS): representación del pie.", 1);
           if (lateral) agregar("cl_motor_labios", "Lesión precentral inferior: representación de labios y lengua, vecina a Broca.", 1);
         }

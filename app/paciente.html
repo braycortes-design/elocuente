@@ -2,24 +2,59 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Pantalla del paciente</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>Paciente · Elocuente</title>
+<link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fuentes/atkinson.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { font-family: "Atkinson", system-ui, sans-serif; color: #f2f2f2; cursor: default; user-select: none; }
-  body.corriendo { cursor: none; }
+  body.corriendo, body.completa.con-paradigma { cursor: none; }
   #escena { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transform-origin: 50% 50%; }
-  #grande { font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; white-space: pre-line; }
-  #grande.texto { font-size: calc(9vh * var(--escala, 1)); }
-  #grande.letra { font-size: calc(30vh * var(--escala, 1)); }
-  #grande.fijacion { font-size: calc(14vh * var(--escala, 1)); font-weight: 400; }
-  #img { display: none; max-width: 82vw; max-height: calc(70vh * var(--escala, 1)); object-fit: contain; }
-  #img.ver { display: block; }
-  #sub { margin-top: 3.5vh; font-size: calc(4.6vh * var(--escala, 1)); color: #bdbdbd; font-weight: 400; white-space: pre-line; }
+  /* Lo principal queda siempre en el centro; el texto de apoyo cuelga debajo y no lo mueve. */
+  #contenido { position: relative; display: flex; align-items: center; justify-content: center; width: 86vw; }
+  #grande { font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; white-space: pre-line; max-width: 100%; text-wrap: balance; }
+  #grande.texto { font-size: calc(9vh * var(--escala, 1) * var(--ajuste, 1)); }
+  #grande.letra { font-size: calc(30vh * var(--escala, 1) * var(--ajuste, 1)); }
+  #grande.fijacion { width: calc(8vh * var(--escala, 1)); height: calc(8vh * var(--escala, 1)); font-size: 0;
+    background: linear-gradient(currentColor, currentColor) center / 100% 11% no-repeat, linear-gradient(currentColor, currentColor) center / 11% 100% no-repeat; }
+  #imagenes { display: none; }
+  #imagenes.ver { display: block; }
+  #imagenes img { display: block; max-width: 86vw; max-height: min(calc(70vh * var(--escala, 1)), 80vh); object-fit: contain; }
+  #sub { position: absolute; top: 100%; left: 0; right: 0; margin-top: 3.5vh; font-size: calc(4.6vh * var(--escala, 1)); line-height: 1.15; color: #bdbdbd; font-weight: 400; white-space: pre-line; text-wrap: balance; }
   #instr { max-width: 78vw; font-size: calc(4.4vh * var(--escala, 1)); line-height: 1.45; color: #e8e8e8; white-space: pre-line; }
-  #aviso { position: fixed; left: 50%; bottom: 3vh; transform: translateX(-50%); font-size: 15px; color: #8a8a8a; font-family: system-ui, sans-serif; text-align: center; }
-  #aviso button { margin-top: 10px; font: 600 16px system-ui, sans-serif; color: #111; background: #d8dde0; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; }
-  body.completa #aviso, body.corriendo #aviso { display: none; }
+  [hidden] { display: none !important; }
+  .preparacion { font-family: system-ui, sans-serif; }
+  #cabecera { position: fixed; inset: 0 0 auto; padding: 22px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 2px solid #4fb3b8; }
+  #cabecera .nombre { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+  #cabecera img { width: 27px; height: 27px; }
+  #cabecera small { color: #a7afb3; font-size: 13px; font-weight: 400; }
+  #bienvenida { max-width: 680px; padding: 32px; }
+  #bienvenida h1 { margin: 0 0 20px; font: 400 clamp(28px, 4.5vw, 52px)/1.18 "Atkinson", system-ui, sans-serif; letter-spacing: -.025em; }
+  #bienvenida p { margin: 0; color: #adb5b9; font-size: clamp(16px, 2vw, 21px); line-height: 1.6; }
+  #aviso { position: fixed; inset: auto 0 0; padding: 18px 28px max(18px, env(safe-area-inset-bottom)); background: #0c1012; border-top: 1px solid #293135; color: #bbc4c8; font-size: 14px; }
+  #aviso .barra { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  #estadoConexion { display: block; margin-bottom: 5px; font-size: 14px; font-weight: 500; color: #f2f2f2; }
+  #ayudaPantalla { line-height: 1.45; }
+  #acciones { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+  #aviso button, #abrirConsola { display: inline-flex; min-height: 44px; box-sizing: border-box; align-items: center; justify-content: center; font: 600 14px system-ui, sans-serif; color: #071416; background: #62bcc0; border: 1px solid #62bcc0; border-radius: 0; padding: 10px 16px; cursor: pointer; text-decoration: none; }
+  #aviso button:hover, #abrirConsola:hover { background: #8ad1d4; border-color: #8ad1d4; }
+  #aviso button:active, #abrirConsola:active { background: #4fa8ad; }
+  #aviso :focus-visible { outline: 2px solid #f2f2f2; outline-offset: 4px; }
+  #bFS:disabled { cursor: default; opacity: .55; }
+  #errorPantalla { margin: 12px 0 0; color: #f0b480; line-height: 1.5; }
+  body.completa .preparacion, body.corriendo .preparacion, body.calibrando .preparacion { display: none; }
+  body.con-paradigma #cabecera { display: none; }
+  @media (max-width: 640px), (max-height: 480px) {
+    #cabecera { padding: 16px 18px; }
+    #cabecera small { display: none; }
+    #aviso { padding: 14px 18px; }
+    #aviso .barra { flex-wrap: wrap; gap: 12px; }
+    #acciones { flex-wrap: wrap; }
+    #bienvenida { padding: 20px; margin-bottom: 100px; }
+  }
   /* Cuadrícula de alineación: marca el borde del recuadro para ajustarlo a la pantalla del bore. */
   #calib { position: absolute; inset: 0; pointer-events: none; outline: 0.5vh solid #fff; outline-offset: -0.5vh; font-family: system-ui, sans-serif; font-weight: 700; color: #fff;
     background-image: linear-gradient(#ffffff38 2px, transparent 2px), linear-gradient(90deg, #ffffff38 2px, transparent 2px); background-size: 10% 10%; background-position: center; }
@@ -32,11 +67,22 @@
   #calib .izq { left: 2vw; top: 50%; transform: translateY(-50%); color: #5aaaff; }
   #calib .der { right: 2vw; top: 50%; transform: translateY(-50%); color: #6cc46a; }
   body.corriendo #calib { display: none; }
+  /* Figura para saber cómo llega la imagen al paciente: la F se distingue en las cuatro orientaciones. */
+  #figura { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; }
+  #figura b { font-size: 62vh; line-height: .85; font-weight: 700; }
+  #figura span { font-size: 6vh; color: #bdbdbd; }
 </style>
 </head>
 <body>
-<div id="escena"><div id="calib" hidden><i class="circ"></i><i class="cruz"></i><b class="arr">ARRIBA</b><b class="abj">ABAJO</b><b class="izq">IZQ</b><b class="der">DER</b></div><div id="instr"></div><img id="img" alt=""><div id="grande"></div><div id="sub"></div></div>
-<div id="aviso">Pantalla del paciente. Arrastra esta ventana al monitor del paciente y ponla en pantalla completa.<br><button type="button" id="bFS">Pantalla completa</button></div>
+<header id="cabecera" class="preparacion"><div class="nombre"><img src="marca/favicon.svg" alt="">Elocuente</div><small>Pantalla del paciente</small></header>
+<main id="escena"><div id="calib" hidden><i class="circ"></i><i class="cruz"></i><b class="arr">ARRIBA</b><b class="abj">ABAJO</b><b class="izq">IZQ</b><b class="der">DER</b></div><div id="bienvenida"><h1>Espera las indicaciones</h1><p>La tarea aparecerá aquí cuando el equipo la prepare.</p></div><div id="instr"></div><div id="contenido"><div id="imagenes"></div><div id="grande"></div><div id="sub"></div></div><div id="figura" hidden><b>F</b><span>¿Cómo ves esta letra?</span></div></main>
+<aside id="aviso" class="preparacion" aria-label="Preparación de la pantalla">
+  <div class="barra">
+    <div><strong id="estadoConexion" role="status">Abriendo pantalla</strong><span id="ayudaPantalla">Mueve esta ventana al monitor del paciente. Después, activa la pantalla completa.</span></div>
+    <div id="acciones"><a id="abrirConsola" href="index.html" hidden>Abrir consola</a><button type="button" id="bFS">Pantalla completa</button></div>
+  </div>
+  <p id="errorPantalla" role="status" hidden></p>
+</aside>
 <script src="comun.js"></script>
 <script>
 "use strict";
@@ -78,7 +124,8 @@ function pedirCompleta() {
   try { return Promise.resolve(f.call(el)); } catch (e) { return Promise.reject(e); }
 }
 const salirCompleta = () => (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
-const ocupaTodo = () => enCompleta() || esCast || (innerWidth >= screen.width - 2 && innerHeight >= screen.height - 2);
+let proyectada = false; // la app de escritorio avisa cuando ella puso la ventana en pantalla completa
+const ocupaTodo = () => enCompleta() || esCast || proyectada || (innerWidth >= screen.width - 2 && innerHeight >= screen.height - 2);
 
 function aplicarAjustes() {
   const e = $("escena");
@@ -86,29 +133,63 @@ function aplicarAjustes() {
   const t = (aj.area || 100) / 100;
   e.style.transform = `translate(${aj.dx || 0}%, ${aj.dy || 0}%) scale(${(aj.espejo_h ? -1 : 1) * t}, ${(aj.espejo_v ? -1 : 1) * t})`;
   $("calib").hidden = !aj.cuadricula;
+  document.body.classList.toggle("calibrando", !!aj.cuadricula);
+  $("bienvenida").hidden = !!par || !!aj.cuadricula;
   e.style.setProperty("--escala", aj.escala || 1);
 }
 
+// Si el texto no cabe, se reduce lo necesario. Se mide antes de pintar, en el mismo cuadro.
+function ajustarTexto(c) {
+  const g = $("grande"); g.style.removeProperty("--ajuste");
+  if (c.tipo !== "texto" && c.tipo !== "letra") return;
+  const alto = innerHeight * (c.sub ? 0.62 : 0.86), ancho = innerWidth * 0.86;
+  let k = 1;
+  for (let i = 0; i < 12 && (g.offsetHeight > alto || g.scrollWidth > ancho + 1); i++) { k *= 0.88; g.style.setProperty("--ajuste", k); }
+}
+let contenidoActual = null;
 function mostrar(c) {
+  contenidoActual = c;
   $("instr").textContent = "";
-  const img = $("img");
-  if (c.tipo === "imagen") { img.src = c.src; img.classList.add("ver"); $("grande").textContent = ""; $("grande").className = ""; }
-  else { img.classList.remove("ver"); img.removeAttribute("src"); $("grande").className = c.tipo; $("grande").textContent = c.grande; }
+  const capa = $("imagenes"), g = $("grande");
+  if (c.tipo === "imagen") {
+    // El elemento ya está decodificado: se cambia entero y no hay un cuadro vacío intermedio.
+    let im = cacheImg.get(c.src);
+    if (!im) { im = new Image(); im.decoding = "sync"; im.src = c.src; cacheImg.set(c.src, im); }
+    if (capa.firstChild !== im) capa.replaceChildren(im);
+    capa.classList.add("ver"); g.textContent = ""; g.className = "";
+  } else { capa.classList.remove("ver"); g.className = c.tipo; g.textContent = c.grande; }
   $("sub").textContent = c.sub || "";
+  ajustarTexto(c);
 }
 function mostrarInstrucciones() {
-  $("img").classList.remove("ver");
-  $("grande").textContent = ""; $("sub").textContent = "";
+  contenidoActual = null;
+  $("imagenes").classList.remove("ver");
+  $("grande").textContent = ""; $("grande").className = ""; $("sub").textContent = "";
   $("instr").textContent = (par && par.instrucciones) || "";
 }
 
 // ---------- medios: se precargan al cargar el paradigma para que no haya retraso al mostrarlos ----------
-let cacheImg = [], cacheAudio = new Map(), audioActual = null;
-function precargar() {
-  const m = PF.medios(par);
-  cacheImg = m.imagenes.map((src) => { const im = new Image(); im.src = src; im.decode().catch(() => {}); return im; });
-  for (const a of cacheAudio.values()) a.pause();
-  cacheAudio = new Map(m.audios.map((src) => { const a = new Audio(src); a.preload = "auto"; return [src, a]; }));
+let cacheImg = new Map(), cacheAudio = new Map(), audioActual = null, mediosListos = true, turnoMedios = 0;
+async function precargar() {
+  const m = PF.medios(par), turno = ++turnoMedios, fallas = [];
+  const antes = cacheImg;
+  cacheImg = new Map(m.imagenes.map((src) => { const im = antes.get(src) || new Image(); if (!im.src) { im.decoding = "sync"; im.src = src; } return [src, im]; }));
+  const sonaban = cacheAudio;
+  for (const a of sonaban.values()) a.pause();
+  cacheAudio = new Map(m.audios.map((src) => { const a = sonaban.get(src) || new Audio(src); a.preload = "auto"; return [src, a]; }));
+  mediosListos = false;
+  await Promise.all([document.fonts.load('700 40px "Atkinson"').catch(() => {}), document.fonts.load('400 40px "Atkinson"').catch(() => {}),
+    ...[...cacheImg.values()].map((im) => im.decode().catch(() => fallas.push("una imagen"))),
+    ...[...cacheAudio.values()].map((a) => new Promise((ok) => {
+      if (a.readyState >= 4) return ok();
+      a.addEventListener("canplaythrough", ok, { once: true });
+      a.addEventListener("error", () => { fallas.push("un audio"); ok(); }, { once: true });
+      setTimeout(ok, 8000);
+    }))]);
+  if (turno !== turnoMedios) return;
+  mediosListos = true;
+  if (fallas.length) enviar({ t: "aviso", texto: `No se pudo abrir ${fallas.length === 1 ? fallas[0] : fallas.length + " archivos"} de este paradigma. Vuelve a cargarlo en el editor antes de empezar.` });
+  reportar(true);
 }
 function detenerAudio() { if (audioActual) { audioActual.pause(); audioActual.currentTime = 0; audioActual = null; } }
 function reproducir(src, evento) {
@@ -124,7 +205,10 @@ function cargar(p, ajustes) {
   par = p; aj = ajustes || {}; bloques = PF.expandir(par); total = PF.total(bloques);
   estado = "listo"; t0 = null; idxMostrado = -1; itemMostrado = -1;
   eventos = []; items = []; triggers = []; respuestas = []; cuadros = [];
+  ultimoCuadro = null; _medN = 0; // la pausa entre corridas no es un cuadro perdido
+  figura(false);
   document.body.classList.remove("corriendo");
+  document.body.classList.add("con-paradigma");
   precargar(); aplicarAjustes(); mostrarInstrucciones(); reportar(true);
 }
 
@@ -138,18 +222,24 @@ function armar() {
 
 function iniciar(tInicio, origen) {
   if (estado !== "armado" && estado !== "listo") return;
-  t0 = tInicio; estado = "corriendo"; idxMostrado = -1;
+  figura(false);
+  t0 = tInicio; estado = "corriendo"; idxMostrado = -1; ultimoCuadro = null;
   document.body.classList.add("corriendo");
   enviar({ t: "inicio", origen, epoca: aEpoca(t0) });
   requestAnimationFrame(cuadro);
 }
 
-// Inicio manual: botón o barra espaciadora. El tiempo cero es el instante de la pulsación.
+// Inicio manual: botón o barra espaciadora. El tiempo cero es el instante de la pulsación, no el del
+// cuadro en que se pinta. Funciona con la tarea lista, preparada (aunque espere el trigger) o terminada.
+const consolaConectada = () => !!((conexionCast && conexionCast.state === "connected") || (window.opener && !window.opener.closed));
 function inicioManual(t, origen) {
-  if (estado !== "listo" && estado !== "armado") return;
-  if (estado === "listo") armar();
+  if (!par || estado === "corriendo" || estado === "sin_paradigma") return;
+  if (origen === "espacio" && !consolaConectada()) return;
+  if (estado !== "armado") armar();
+  detenerSimulacion(); // un inicio a mano no se mezcla con el pulso simulado que venía en camino
   iniciar(t, "manual_" + origen);
   triggers.push({ t: 0, origen: "manual_" + origen });
+  if (aj.simular) iniciarSimulacion(t0);
 }
 
 function terminar() {
@@ -205,15 +295,14 @@ function cuadro(ts) {
   requestAnimationFrame(cuadro);
 }
 
-function tecla(key, t, origen) {
-  const k = String(key).toLowerCase();
-  if (k === String(aj.tecla_trigger || "s").toLowerCase()) return trigger(t, origen);
-  if ((aj.teclas_respuesta || "").toLowerCase().includes(k) && k.length === 1) {
-    if (estado !== "corriendo") return;
-    const b = bloques[idxMostrado] || {};
-    respuestas.push({ t: +((t - t0) / 1000).toFixed(4), tecla: k, condicion: b.condicion, bloque: idxMostrado + 1 });
-    reportar(true);
-  }
+// Pulsaciones ya clasificadas por PF.clasificar (teclado) o por lumina.js (USB).
+function entrada(c, t, origen) {
+  if (!c) return;
+  if (c.tipo === "trigger") return trigger(t, origen);
+  if (estado !== "corriendo") return;
+  const b = bloques[idxMostrado] || {};
+  respuestas.push({ t: +((t - t0) / 1000).toFixed(4), tecla: c.tecla, mano: c.mano, boton: c.boton, condicion: b.condicion, bloque: idxMostrado + 1 });
+  reportar(true);
 }
 
 function trigger(t, origen) {
@@ -225,14 +314,18 @@ function trigger(t, origen) {
 }
 
 // Resonador simulado: un pulso cada TR, sin deriva acumulada.
-function iniciarSimulacion() {
+function iniciarSimulacion(desde) {
   detenerSimulacion();
-  const tr = Number(aj.tr) * 1000; simN = 0; simInicio = ahora() + 1500;
+  const tr = Number(aj.tr) * 1000; simN = desde == null ? 0 : 1; simInicio = desde == null ? ahora() + 1500 : desde;
+  if (!(tr > 0) || !Number.isFinite(tr)) return;
+  const esperados = Math.ceil(total * 1000 / tr - 1e-9);
   const paso = () => {
     trigger(ahora(), "simulado"); simN++;
+    // El pulso del límite final ya pertenecería a otra dinámica, aunque falte el último cuadro.
+    if (simN >= esperados) { simTimer = null; return; }
     simTimer = setTimeout(paso, Math.max(0, simInicio + simN * tr - ahora()));
   };
-  simTimer = setTimeout(paso, 1500);
+  if (simN < esperados) simTimer = setTimeout(paso, Math.max(0, simInicio + simN * tr - ahora()));
 }
 function detenerSimulacion() { if (simTimer) clearTimeout(simTimer); simTimer = null; }
 
@@ -247,18 +340,20 @@ function estadisticaCuadros() {
   return { mediana_ms: +med.toFixed(2), max_ms: +s[s.length - 1].toFixed(2), perdidos: cuadros.filter((d) => d > med * 1.5).length, n: cuadros.length };
 }
 
-function intervalos() {
-  const iv = []; for (let i = 1; i < triggers.length; i++) iv.push(triggers[i].t - triggers[i - 1].t);
-  return iv;
-}
+// Sólo pulsos: el inicio con Espacio no llega del resonador y falsearía el intervalo.
+const pulsos = () => triggers.filter((x) => !String(x.origen).startsWith("manual_")).map((x) => x.t);
+const revision = () => PF.revisarPulsos(pulsos(), Number(aj.tr));
 
+const porHora = (l) => [...l].sort((a, b) => a.t - b.t);
 function resultados() {
-  const iv = intervalos();
+  const rp = revision();
   return {
     paradigma: { id: par.id, nombre: par.nombre, plantilla: JSON.parse(JSON.stringify(par, (k, v) => (typeof v === "string" && v.startsWith("data:") ? "[archivo incrustado]" : v))) },
     ajustes: aj, inicio_epoca: new Date(aEpoca(t0)).toISOString(),
-    duracion_programada: total, eventos, items, triggers, respuestas,
-    intervalo_trigger_medio: iv.length ? +(iv.reduce((a, b) => a + b, 0) / iv.length).toFixed(4) : null,
+    // Pueden llegar por dos ventanas; el orden que vale es el de su hora, no el de llegada.
+    duracion_programada: total, eventos, items, triggers: porHora(triggers), respuestas: porHora(respuestas),
+    intervalo_trigger_medio: rp.media != null ? +rp.media.toFixed(4) : null,
+    pulsos_perdidos: rp.perdidos, pulsos_dobles: rp.dobles, tr_medido: rp.tr_medido != null ? +rp.tr_medido.toFixed(4) : null,
     cuadros: estadisticaCuadros(), pantalla: { ancho: screen.width, alto: screen.height, escala: devicePixelRatio, completa: ocupaTodo(), transmision: esCast },
     navegador: navigator.userAgent
   };
@@ -268,12 +363,13 @@ let ultimoReporte = 0;
 function reportar(forzar) {
   const n = ahora(); if (!forzar && n - ultimoReporte < 100) return; ultimoReporte = n;
   const b = bloques[idxMostrado];
-  const iv = intervalos();
+  const rp = revision(), iv = rp.intervalos;
   enviar({ t: "estado", estado, idx: idxMostrado, total, n_bloques: bloques.length,
     t_seg: t0 !== null && estado === "corriendo" ? (n - t0) / 1000 : (estado === "terminado" ? total : 0),
     condicion: b ? b.condicion : null, item: itemMostrado, tb: b && t0 !== null ? (n - t0) / 1000 - b.inicio : 0,
     instrucciones: estado === "listo" || estado === "armado",
-    triggers: triggers.length, ultimo_intervalo: iv.length ? iv[iv.length - 1] : null,
+    triggers: triggers.length, ultimo_intervalo: iv.length ? iv[iv.length - 1] : null, perdidos: rp.perdidos, dobles: rp.dobles,
+    foco: document.hasFocus(), medios: mediosListos,
     respuestas: respuestas.length, ultima_respuesta: respuestas[respuestas.length - 1] || null,
     cuadros: estadisticaCuadros(), completa: ocupaTodo(), transmision: esCast, pantalla: `${screen.width}×${screen.height}` });
 }
@@ -282,37 +378,88 @@ setInterval(() => reportar(false), 250);
 window.addEventListener("message", (ev) => alMensaje(ev.data || {}));
 function alMensaje(m) {
   if (m.t === "completa") { pantallaCompleta(); return; }
-  if (m.t === "ajustes") { aj = { ...aj, ...m.ajustes }; aplicarAjustes(); return; }
+  if (m.t === "ajustes") { aj = { ...aj, ...m.ajustes }; aplicarAjustes(); if (contenidoActual) ajustarTexto(contenidoActual); return; }
+  if (m.t === "proyectada") { proyectada = !!m.valor; marcarCompleta(); return; }
+  if (m.t === "figura") { figura(m.ver); return; }
   if (m.t === "cargar") cargar(m.paradigma, m.ajustes);
   else if (m.t === "armar") armar();
   else if (m.t === "iniciar") inicioManual(m.epoca != null ? deEpoca(m.epoca) : ahora(), m.origen || "boton");
   else if (m.t === "detener") detener();
-  else if (m.t === "tecla") tecla(m.key, deEpoca(m.epoca), "consola");
+  else if (m.t === "entrada") entrada(m.entrada, deEpoca(m.epoca), m.origen || "consola");
   else if (m.t === "ping") reportar(true);
 }
+
+function figura(ver) { $("figura").hidden = !ver || estado === "corriendo"; }
 
 // La consola pide pantalla completa delegando su clic (Capability Delegation). Si el navegador no lo
 // permite, queda F11 o doble clic sobre esta ventana.
 function pantallaCompleta() {
   if (enCompleta()) return;
-  pedirCompleta().catch(() =>
-    enviar({ t: "aviso", texto: "Este navegador no deja ponerla en pantalla completa desde la consola: pulsa «Pantalla completa» o haz doble clic en la ventana del paciente." }));
+  $("errorPantalla").hidden = true;
+  pedirCompleta().catch(() => {
+    const texto = "Activa la pantalla completa desde esta ventana. Si el navegador no lo permite, usa la opción de pantalla completa de su menú.";
+    $("errorPantalla").textContent = texto;
+    $("errorPantalla").hidden = false;
+    enviar({ t: "aviso", texto });
+  });
 }
 
 window.addEventListener("keydown", (e) => {
-  if (e.repeat) return;
-  if (e.key === " ") { e.preventDefault(); if (estado === "armado") inicioManual(e.timeStamp, "espacio"); return; }
-  tecla(e.key, e.timeStamp, "teclado");
+  if (e.repeat || e.defaultPrevented) return;
+  if (e.key === " ") {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // Sólo se respeta un botón al que se llegó con Tab, y sólo mientras la tarea no esté preparada.
+    if (estado !== "armado" && e.target.closest?.("button:focus-visible, a[href]:focus-visible")) return;
+    if (estado === "corriendo" || estado === "sin_paradigma") return;
+    e.preventDefault(); inicioManual(e.timeStamp, "espacio"); return;
+  }
+  const c = PF.clasificar(e, aj);
+  if (!c) return;
+  e.preventDefault();
+  enviar({ t: "pulsacion", entrada: c, epoca: aEpoca(e.timeStamp) });
+  entrada(c, e.timeStamp, "teclado");
 });
 document.addEventListener("dblclick", () => {
   if (estado === "corriendo") return;
-  if (enCompleta()) salirCompleta(); else pedirCompleta().catch(() => {});
+  if (enCompleta()) salirCompleta(); else pantallaCompleta();
 });
-function marcarCompleta() { document.body.classList.toggle("completa", ocupaTodo()); reportar(true); }
+// El bloqueo de suspensión es opcional y solo dura mientras esta pantalla es visible y está completa.
+// No entra en el reloj del paradigma ni cambia la captura de pulsos o respuestas.
+let vigilia = null, solicitandoVigilia = false;
+async function mantenerPantalla() {
+  const activa = ocupaTodo() && document.visibilityState === "visible";
+  if (!activa) { if (vigilia) { const anterior = vigilia; vigilia = null; anterior.release().catch(() => {}); } return; }
+  if (vigilia || solicitandoVigilia || !navigator.wakeLock) return;
+  solicitandoVigilia = true;
+  try {
+    const nueva = await navigator.wakeLock.request("screen");
+    if (!ocupaTodo() || document.visibilityState !== "visible") { await nueva.release(); return; }
+    vigilia = nueva;
+    nueva.addEventListener("release", () => { if (vigilia === nueva) vigilia = null; });
+  } catch (e) { /* El equipo puede denegarlo; la consola y el paradigma siguen funcionando. */ }
+  finally { solicitandoVigilia = false; }
+}
+function marcarCompleta() { document.body.classList.toggle("completa", ocupaTodo()); mantenerPantalla(); reportar(true); }
 document.addEventListener("fullscreenchange", marcarCompleta);
 document.addEventListener("webkitfullscreenchange", marcarCompleta);
-$("bFS").addEventListener("click", (e) => { e.stopPropagation(); pedirCompleta().catch(() => {}); });
-window.addEventListener("resize", marcarCompleta);
+document.addEventListener("visibilitychange", mantenerPantalla);
+$("bFS").addEventListener("click", (e) => {
+  e.stopPropagation(); pantallaCompleta();
+  if (e.detail > 0) e.currentTarget.blur();
+});
+$("acciones").addEventListener("dblclick", (e) => e.stopPropagation());
+window.addEventListener("resize", () => { marcarCompleta(); if (contenidoActual) ajustarTexto(contenidoActual); });
+function revisarConexion() {
+  const conectada = (conexionCast && conexionCast.state === "connected") || (window.opener && !window.opener.closed);
+  const texto = conectada ? "Consola conectada" : "Abre esta pantalla desde la consola";
+  if ($("estadoConexion").textContent !== texto) $("estadoConexion").textContent = texto;
+  const ayuda = conectada ? "Mueve esta ventana al monitor del paciente. Después, activa la pantalla completa." : "Pulsa «Abrir consola» y después «Proyectar» para preparar la pantalla del paciente.";
+  if ($("ayudaPantalla").textContent !== ayuda) $("ayudaPantalla").textContent = ayuda;
+  $("abrirConsola").hidden = !!conectada;
+  $("bFS").hidden = !conectada;
+}
+revisarConexion();
+setInterval(revisarConexion, 1000);
 marcarCompleta();
 window.addEventListener("beforeunload", () => enviar({ t: "cerrada" }));
 enviar({ t: "lista" });

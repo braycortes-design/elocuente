@@ -5,6 +5,7 @@ Uso: python prueba_corrida.py <carpeta_app> <carpeta_salida>
 import sys, json, time, threading, http.server, functools, socketserver
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from navegador import abrir
 
 APP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
@@ -27,7 +28,7 @@ CORTO = {
             {"condicion": "reposo", "duracion": 2, "estimulo": {"clase": "fijacion"}}]}]}
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    b = abrir(p, args=["--autoplay-policy=no-user-gesture-required"])
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
     con = ctx.new_page()
     con.goto(URL0)

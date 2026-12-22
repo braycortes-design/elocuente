@@ -1,0 +1,126 @@
+# Elocuente para Mac y Windows
+
+La versión 0.7.0 añade la botonera Cedrus Lumina, la orientación de la imagen a la vista y el inicio con Espacio en cualquier momento. También permite preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
+
+## Instalación
+
+1. En el menú Apple, abre [Acerca de esta Mac](https://support.apple.com/es-mx/116943). El paquete requiere macOS 13 o posterior. Elige `Elocuente-Apple-Silicon.zip` si aparece «Chip Apple M…» o `Elocuente-Intel.zip` si aparece un procesador Intel.
+2. Copia el ZIP a la Mac y ábrelo en Finder. Arrastra **Elocuente.app** a **Aplicaciones**. Ábrela desde allí y, si quieres, consérvala en el Dock.
+3. Esta compilación tiene firma local y carece de notarización de Apple. Si macOS indica que desconoce al desarrollador, comprueba el origen y la suma SHA-256 del ZIP. Para una copia de confianza, sigue la [guía de Apple](https://support.apple.com/es-mx/guide/mac-help/mh40616/mac). Si se informa de daños o de software malicioso, detén la instalación.
+
+Para verificar la aplicación descomprimida en la Mac puedes ejecutar en Terminal `codesign --verify --deep --strict --verbose=2 /Applications/Elocuente.app`. Si falla, usa la consola web para el ensayo.
+
+En Windows, descomprime `Elocuente-Windows.zip` completo en una carpeta propia y abre **Elocuente.exe**. `Elocuente-Windows-ARM.zip` es sólo para equipos con procesador Snapdragon. El paquete no lleva firma de editor, así que Windows mostrará un aviso la primera vez: comprueba la suma SHA-256 y elige **Más información → Ejecutar de todas formas**. El servidor personal de la Spark está vinculado a una Mac; en Windows usa la dirección y la clave del servidor.
+
+## Primer ensayo con proyector
+
+1. Conecta el proyector por cable. En [Configuración del Sistema → Pantallas](https://support.apple.com/es-mx/guide/mac-help/mh40768/mac), elige el proyector y extiende el escritorio. Deja la consola en la Mac.
+2. Selecciona **Prueba de proyector · 30 s**. Elige el monitor de destino y pulsa **Proyectar**. Si sólo ves un monitor, prueba **Abrir en ventana**, arrastra esa ventana al proyector y pulsa **Pantalla completa**.
+3. Revisa la **Cuadrícula de alineación** en Ajustes. Desactívala antes de iniciar. Para la orientación, pulsa **Ajustar con el paciente** y elige cómo ve la F.
+4. Cuando aparezcan las instrucciones, pulsa **Espacio** con la consola o la ventana del paciente activa. Sólo se ignora mientras escribes en un campo de texto. La pantalla alterna entre cruz, mano derecha, cruz, mano izquierda y cruz. Cada bloque dura seis segundos. Para practicar con palabras elige **Verbos en silencio · 30 s**.
+5. **Esc** sale de pantalla completa. **Detener** interrumpe la corrida en la consola. Antes de cerrar, guarda los archivos que necesites desde **Archivos de la corrida**.
+6. Para probar el simulador, elige TR de 2 s, inicio con el primer trigger, activa **Simular el resonador** y pulsa **Preparar**. En el ensayo de proyector se esperan 15 pulsos, uno cada 2 s dentro de los 30 s. Desactiva la simulación al terminar. Los ajustes se conservan entre sesiones.
+
+La simulación sirve para comprobar el funcionamiento de la app. La latencia del proyector, las respuestas y los pulsos del equipo requieren medición en el montaje real. Las dos pruebas de 30 s son para ensayo fuera del resonador.
+
+Al pulsar **Preparar** con inicio por trigger, la tarea arranca sola con el primer pulso del resonador. Si el pulso no llega, **Espacio** la inicia en ese momento y queda registrado como `manual_espacio`. Los pulsos que lleguen después se siguen anotando. Con inicio manual, el tiempo cero depende de tu mano: para el análisis es mejor el trigger.
+
+La conexión de la Cedrus Lumina está en [docs/LUMINA.md](../docs/LUMINA.md).
+
+## Planear un caso
+
+### Antes del BOLD, con la RM previa
+
+En **Prequirúrgico → Nuevo → Planear desde la RM previa**, elige primero el método. Puedes preparar la sesión aunque aún no haya BOLD ni difusión.
+
+| Método | Series de la misma RM | Qué se puede revisar |
+| --- | --- | --- |
+| Hiperintensidad FLAIR | T1 sin contraste y FLAIR 3D | El foco unilateral dominante. Puede incluir edema u omitir otros focos. |
+| Glioma adulto antes del tratamiento | T1 sin contraste, T1 con contraste, T2 y FLAIR | [BAMF, BraTS 2021](https://zenodo.org/records/11582627). La app conserva los nombres Zona 1 y Zona 2 porque el descriptor del modelo y el [reto original](https://arxiv.org/abs/2107.02314) difieren. Revisa el componente con realce por separado. |
+| Glioma adulto después del tratamiento | Las mismas cuatro secuencias | [Faking_it, BraTS 2024](https://zenodo.org/records/14001262). Separa FLAIR periférico, núcleo sin realce, componente con realce y cavidad. La máscara global excluye la cavidad. |
+| Dibujar a mano | T1 sin contraste y FLAIR 3D | Máscara trazada corte por corte por el operador. |
+
+Elige el perfil de glioma sólo cuando conozcas la indicación y el antecedente de tratamiento. Elocuente no los deduce de las imágenes. Ambos perfiles usan nnU-Net v2, partición 0, sin espejado. Las predicciones son experimentales. Su resolución de revisión es de 2 mm. El remuestreo interno a 1 mm no recupera el detalle perdido.
+
+1. Elige una carpeta DICOM o un NIfTI por serie. Comprueba la identidad, la fecha y el contraste de cada entrada. Los nombres de las carpetas no determinan el tipo de serie. **Enviar a Spark** transmite los archivos originales con sus cabeceras. Usa sólo estudios autorizados.
+2. En **Extracción cerebral y corteza**, el modo automático intenta SynthStrip, HD-BET y finalmente BET. El control Dice compara dos máscaras cerebrales. La opción FastSurfer genera una malla sobre las etiquetas corticales individuales DKT. Es una aproximación volumétrica que puede demorar varios minutos en CPU. Si no la solicitas, verás el contorno de intensidad del T1.
+3. Abre **Revisar y editar en cortes**. Comprueba las series registradas en los planos axial, coronal y sagital. La rueda cambia de corte. Usa el pincel y el borrador para corregir la máscara global. Puedes deshacer y rehacer. **Recalcular en Spark** reenvía las series elegidas y la corrección. Al cambiar el contorno se retiran las subregiones previas y se calculan de nuevo el registro, las zonas de solapamiento y las sugerencias.
+4. En **Ver cerebro y lesión en 3D**, arrastra para girar y ajusta la opacidad y el recorte frontal. Activa las parcelas o subregiones por separado. **Datos y método** indica la procedencia de las capas.
+5. Abre cada propuesta para consultar su motivo. En **Revisar propuesta**, comprueba el hemisferio y selecciona las regiones. Si hay solapamiento precentral, revisa las opciones de mano y cara. Comprueba las limitaciones del paciente y la duración. Pulsa **Usar regiones revisadas en el plan** tras verificar el mosaico y el registro.
+
+Las parcelas del atlas cortical Harvard-Oxford se alinean mediante una transformación afín. El visor muestra hasta seis, ordenadas por su intersección con la máscara. El volumen en mL corresponde al recuento de vóxeles multiplicado por el volumen del vóxel en mm³ y dividido entre mil. El solapamiento orienta la elección de paradigmas. No permite establecer función, dominancia ni límites de resección.
+
+### Consultar cuánto tardó la segmentación
+
+Abre **Solapamiento anatómico y fuentes** en el resultado de la RM previa. Para nnU-Net verás el dispositivo y los segundos de ejecución, incluida la carga del modelo. Dentro de ese tiempo se indica cuánto ocupó la predicción con su remuestreo. Si la GPU falló y la Spark repitió el cálculo en CPU, la duración incluye ambos intentos.
+
+El registro de las series con FLIRT figura aparte. El total de la Spark incluye la preparación del resultado y excluye la transferencia de archivos y el tiempo que dedicas a la revisión. Al corregir el contorno y recalcular se utiliza la máscara que enviaste. Esa revisión no vuelve a ejecutar la red de glioma.
+
+### Conservar la revisión para la sesión BOLD
+
+Después de confirmar el plan puedes pulsar **Guardar RM revisada para otra sesión**. El archivo `.eloc` contiene el T1 de visualización sin cráneo, la geometría y la máscara global. Es información anatómica sensible sin cifrado propio. Guárdala sólo en almacenamiento autorizado y protegido. Conserva la correspondencia con el paciente fuera del nombre del archivo. El protocolo guardado por separado no contiene imágenes.
+
+En **Postproceso** elige el T1 de la sesión actual, selecciona el archivo `.eloc`, confirma la identidad y pulsa **Enviar y comparar los T1**. La Spark estima un registro rígido con FLIRT y remuestrea la máscara por vecino más próximo. Revisa el damero y alterna ambos T1 en los tres planos. Las pruebas de solapamiento e información mutua son controles técnicos. Si hay cambios entre sesiones, discrepancias de identidad o mala alineación, descarta el resultado. Una máscara sólo entra al análisis cuando aceptas el registro. Cambiar el T1 retira la máscara asociada.
+
+### Señalar una región en el atlas 3D
+
+1. En **Prequirúrgico → Nuevo**, selecciona el hemisferio. Arrastra el cerebro para girarlo o elige una vista. Usa **Inflar** para explorar los surcos. El botón de las cuatro esquinas amplía el visor y **Esc** recupera el formulario.
+2. Pasa el puntero para ver el nombre de la parcela. Un clic fija la marca naranja. En el giro precentral, por ejemplo, elige mano o cara para precisar la topografía. Si la parcela carece de regla directa, revisa las regiones del formulario.
+3. Pulsa el nombre de una tarea para leer el motivo. **Abrir** la carga en la consola. En la lista de tractos, **Evaluación externa** indica que esa vía requiere otra herramienta. **Revisar sesión y avisos** lleva a los detalles del plan.
+4. Cada clic añade un punto. Cambia el hemisferio visible para marcar el otro lado. Si hay marcas en ambos, el plan pasa a bilateral. Puedes recorrer la lista, quitar una marca o deshacer cambios. **Guardar como…** conserva todos los puntos y las selecciones manuales.
+
+La marca señala un vértice de la plantilla fsaverage6 con etiquetas de Destrieux. El color cubre la parcela y no representa la extensión de una lesión. El visor sirve para investigación y demostración. Comprueba la topografía en la RM del paciente antes de interpretar cualquier propuesta. La licencia de los datos está en `LICENSE-FreeSurfer.txt` junto a la aplicación.
+
+### Revisar el protocolo
+
+En **Prequirúrgico**, pulsa **Nuevo** para empezar sin regiones seleccionadas. Elige equipo, indicación, hemisferio y las regiones de **Topografía de la lesión**. Revisa las características del paciente y el tiempo disponible. El Copiloto muestra las tareas, sus motivos, los tiempos y las posibles adaptaciones según las reglas actuales de la suite. Las propuestas y las estimaciones del modelo requieren revisión profesional.
+
+**Guardar como…** conserva los ajustes del formulario en este equipo. Elige un nombre descriptivo sin identificadores. **Descargar plan** guarda el plan de procesamiento en JSON. **Abrir en la consola** carga el paradigma y el TR del equipo. También puedes **Crear ensayo corto**. Termina o detén la corrida antes de cambiar de sección.
+
+## Más paradigmas
+
+La biblioteca incluye 12 plantillas clínicas y 3 ejemplos, algunos con tareas similares. Usa **Duplicar y editar** o **+ Nuevo paradigma** para preparar otra versión con texto, imágenes o audio. **Exportar** guarda un JSON de Elocuente. **Importar** lo añade a «Mis paradigmas». Usa este método para pasar tus propios paradigmas del navegador a la app o de una computadora a otra.
+
+## Postproceso
+
+La edición personal intenta conectar al abrir con Tailscale activo. Si la Spark no estaba disponible, abre **Postproceso → Reconectar mi Spark**. La autorización corresponde a la Mac vinculada en Tailscale. Cualquiera que tenga acceso a esa sesión del equipo podría usarla. La edición personal no tiene envío al PACS.
+
+Para usar el servidor habitual, pulsa **Desconectar** e introduce su dirección y clave. La aplicación recuerda la dirección manual. La clave se mantiene en memoria durante la conexión y se elimina al desconectar o cerrar la consola. La API por IP usa el puerto 8790 y la conexión HTTPS usa el 8791.
+
+Antes de enviar, comprueba el código de cada corrida, el TR, el orden de cortes y la correspondencia con sus archivos BOLD. Revisa las corridas excluidas, en especial los ensayos y las simulaciones. Selecciona el T1 y las series opcionales disponibles en la Mac. **Analizar** envía los archivos elegidos a la Spark y muestra el avance. El reporte se abre en una ventana aislada. Para comprobar el servicio sin cargar estudios propios, usa **Caso de demostración** si el servidor lo ofrece.
+
+La prueba de sincronía del Copiloto usa la entrada de teclado; para la Lumina usa **Probar botones y trigger** en Ajustes. El registro USB serie adicional sigue disponible en la versión web compatible.
+
+### Ver las capas del estudio procesado
+
+Cuando termine el análisis en la Spark vinculada, pulsa **Ver estudio en 3D**. La anatomía, la máscara disponible, los mapas y las trayectorias proceden del mismo reporte, en coordenadas RAS del T1 en milímetros. El T1, las fibras y los mapas funcionales corresponden a la sesión actual. Si incorporas una máscara de la sesión anterior con el procedimiento descrito arriba, su origen se identifica en el visor y el reporte.
+
+En **Opciones de análisis en la Spark** puedes activar MRIQC, FastSurfer para el T1 actual y MP-PCA. Este último altera la serie antes del ajuste. Cuando se desconoce el orden de cortes, el GLM de tareas añade derivadas temporales como regresores de ajuste y señala que se omitió la corrección de tiempo de corte.
+
+Al abrir el visor aparece un mapa funcional a la vez. Puedes superponer otros. Cada tarea usa el umbral t de su reporte. El recuento de trayectorias indica cuántas se dibujan y cuántas contiene el archivo TCK. El visor puede mostrar una muestra para facilitar el giro. Comprueba en **Datos y método** si se omitió alguna capa. La ausencia de señal no descarta función. Consulta las [limitaciones de la fMRI prequirúrgica](https://pmc.ncbi.nlm.nih.gov/articles/PMC10698604/).
+
+**Demo 3D** abre el ejemplo público ds000114 con una lesión simulada, cuatro mapas de tareas y cuatro haces. Es independiente del caso en pantalla. Uso exclusivo de investigación y demostración.
+
+## Preparación de una compilación local
+
+La edición personal se prepara en la Spark con una única Mac conectada del mismo propietario. Ejecuta `python3 -B pipeline/servidor_personal.py --vincular` una sola vez y activa `pipeline/elocuente-personal.service` como servicio de usuario. Añade como cuarto argumento de `mac.py` el certificado público `~/.config/elocuente-personal/servidor.pem`. El certificado se genera con un año de vigencia. El vínculo y la clave privada se quedan en la Spark. Para retirar el acceso, detén y deshabilita el servicio de usuario. El instalador personal se distribuye exclusivamente en la red privada.
+
+En la máquina de desarrollo se usaron Python 3 con CairoSVG y Pillow, Node.js, ZIP con soporte de enlaces simbólicos, Electron 45.8.2, @electron/packager 20.3.1 y rcodesign 0.29.0. Para generar el ejemplo desde `demo/reporte/datos`, el empaquetador ejecuta `herramientas/demo_escena.py` con el Python de DIPY de la suite. El exportador `pipeline/escena_cerebral.py` usa el entorno de gráficos de la suite con VTK, NumPy, SciPy y NiBabel. La Mac de destino sólo necesita la aplicación. Para añadir la malla DKT al ejemplo, `ELOCUENTE_DKT_DEMO` debe apuntar al NIfTI de etiquetas de la ejecución verificada de FastSurfer sobre el sujeto público. El generador comprueba las huellas de la imagen y de las etiquetas. Sin esa variable se genera el ejemplo con la superficie de intensidad.
+
+Crea un directorio de herramientas fuera del repositorio. Instala allí el empaquetador con `npm install --ignore-scripts --save-exact @electron/packager@20.3.1`. Guarda en ese directorio los dos archivos de [Electron para Darwin](https://github.com/electron/electron/releases/tag/v45.8.2), `electron-v45.8.2-darwin-arm64.zip` y `electron-v45.8.2-darwin-x64.zip`. El script comprueba sus sumas SHA-256. Obtén [rcodesign](https://github.com/indygreg/apple-platform-rs/releases/tag/apple-codesign%2F0.29.0) para la máquina de compilación y comprueba la suma de la descarga antes de usarlo.
+
+Desde la raíz del proyecto, ejecuta lo siguiente con las rutas de las herramientas y una carpeta de entrega nueva fuera del repositorio.
+
+```sh
+python3 -B escritorio/mac.py "$HERRAMIENTAS" "$RCODESIGN" "$ENTREGA"
+```
+
+Para Windows, guarda además `electron-v45.8.2-win32-x64.zip` y `electron-v45.8.2-win32-arm64.zip` y ejecuta lo siguiente. No hace falta una PC.
+
+```sh
+python3 -B escritorio/windows.py "$HERRAMIENTAS" "$ENTREGA"
+```
+
+La compilación usa una lista explícita de recursos. Genera el icono del Dock a partir de la marca vectorial, integra el selector de monitores y empaqueta cada arquitectura por separado. La firma local permite probar el resultado. Para publicar de forma general hace falta preparar la [firma y la notarización](https://www.electronjs.org/docs/latest/tutorial/code-signing) en macOS.
+
+Para probar sólo la interfaz, usa `python3 escritorio/preparar.py "$TEMPORAL"` en una carpeta temporal nueva. `pruebas/correr_todo.sh "$ELECTRON" "$NODE_MODULES"` corre todas las pruebas automáticas a la vez en menos de un minuto; sin argumentos omite las de escritorio. En Linux necesita `xvfb-run` y `xfwm4`. También puedes pasar el archivo `Contents/Resources/app.asar` a cada prueba en lugar de la carpeta `app`. Los ensayos crean perfiles limpios y dejan las capturas en carpetas temporales. No sustituyen la prueba en la Mac o la PC con su proyector.

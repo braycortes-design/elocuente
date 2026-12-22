@@ -1,0 +1,84 @@
+/* Revisión topográfica: controles compactos y evidencia en filas, sin tarjetas. */
+#topografia { margin: 0 0 16px; min-width: 0; }
+#topografia [hidden] { display: none !important; }
+#topografia .tg-panel { border-top: 2px solid var(--acento); border-bottom: 1px solid var(--linea); }
+#topografia summary { cursor: pointer; padding: 10px 0; color: var(--texto); font-weight: 600; }
+#topografia .tg-panel > summary { font-size: 17px; padding: 14px 0; }
+#topografia .tg-panel > summary span { display: block; color: var(--tenue); font-size: 13px; font-weight: 400; margin: 3px 0 0 18px; }
+#topografia .tg-contenido { padding: 0 0 14px; font-size: 14px; line-height: 1.45; }
+#topografia p { margin: 0 0 10px; }
+#topografia .tg-nota, #topografia small, #topografia figcaption { color: var(--tenue); font-size: 12.5px; }
+#topografia .tg-serie { display: grid; grid-template-columns: 80px 1fr; align-items: baseline; gap: 10px; padding: 10px 0; border-top: 1px solid var(--linea); }
+#topografia .tg-selector { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+#topografia .tg-selector > span { flex-basis: 100%; }
+#topografia .tg-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+#topografia .b, #topografia select { border-radius: 0; }
+#topografia .tg-estado { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+#topografia .tg-error { color: var(--alerta); }
+#topografia progress { width: 100%; height: 5px; display: block; accent-color: var(--acento); }
+#topografia h3 { border-top: 1px solid var(--linea); padding-top: 16px; margin: 16px 0 8px; font-size: 16px; }
+#topografia h4 { font-size: 14px; margin: 16px 0 5px; }
+#topografia h5 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--tenue); margin: 0 0 7px; }
+#topografia .tg-vista-anatomica { display: flex; align-items: center; gap: 22px; padding: 14px 0; border-block: 1px solid var(--linea); }
+#topografia #tgEscena { flex: 0 1 220px; min-width: 0; }
+#topografia #tgEscena:empty { display: none; }
+#topografia #tgZonasResumen { flex: 1; min-width: 0; }
+#topografia #tgZonasResumen p:last-child { margin-bottom: 0; }
+#topografia .tg-zonas { font-size: 14px; font-weight: 600; }
+#topografia #tgPlanPrevio { padding: 0 0 14px; border-bottom: 1px solid var(--linea); }
+#topografia #tgTituloPlan { margin-top: 17px; font-size: 16px; }
+#topografia .tg-vistas { display: flex; flex-wrap: wrap; gap: 16px; margin: 10px 0; }
+#topografia .tg-vistas button { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 5px 0; font: inherit; font-size: 13px; color: var(--tenue); cursor: pointer; border-radius: 0; }
+#topografia .tg-vistas button[aria-pressed=true] { color: var(--texto); border-bottom-color: var(--acento); }
+#topografia .tg-plan-columnas { display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px; padding: 8px 0 12px; }
+#topografia .tg-plan-columnas > div { min-width: 0; }
+#topografia .tg-porque { border-bottom: 1px solid var(--linea); }
+#topografia .tg-porque summary { font-size: 13px; font-weight: 500; padding: 7px 0; overflow-wrap: anywhere; }
+#topografia .tg-porque p { font-size: 12.5px; margin: 0 0 9px; }
+#topografia .tg-plan-columnas > div > .tg-nota { margin-top: 10px; }
+#topografia .tg-avisos { font-size: 12.5px; margin-bottom: 8px; }
+#topografia .tg-avisos summary { font-size: 12.5px; padding: 5px 0; }
+#topografia #tgPrecentral { border-left: 2px solid var(--acento); padding: 0 0 0 12px; margin: 16px 0; }
+#topografia #tgPrecentral h4 { margin-top: 0; }
+#topografia .tg-sin-correspondencia { margin-top: 10px; }
+#topografia figure { margin: 12px 0; }
+#topografia figure img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: contain; background: #000; }
+#tgAmpliar { border: 0; background: #080a0c; color: #8ae0dd; padding: 0; cursor: zoom-in; width: 100%; font: inherit; }
+#tgAmpliar span { display: block; padding: 8px; text-align: right; }
+#tgDetalle { background: #090b0e; border: 1px solid var(--linea); padding: 8px; max-width: 98vw; max-height: 98vh; }
+#tgDetalle::backdrop { background: #020509e6; }
+#tgDetalle form { text-align: right; margin: 0 0 5px; }
+#tgGrande { width: auto; height: auto; max-width: 94vw; max-height: 86vh; display: block; }
+#tgResultado { scroll-margin-top: 18px; }
+#topografia figcaption { margin-top: 6px; }
+#topografia .tg-tabla-scroll { overflow-x: auto; }
+#topografia table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+#topografia caption { text-align: left; color: var(--tenue); padding: 4px 0 8px; }
+#topografia th, #topografia td { padding: 7px 8px; border-bottom: 1px solid var(--linea); vertical-align: top; text-align: left; }
+#topografia th { color: var(--tenue); font-weight: 600; }
+#topografia .tg-numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#topografia td:last-child { min-width: 150px; }
+#topografia ul { padding-left: 20px; margin: 8px 0; }
+#topografia li { margin: 5px 0; overflow-wrap: anywhere; }
+#topografia #tgLimites { font-size: 13px; }
+#topografia fieldset { border: 0; border-top: 1px solid var(--linea); padding: 12px 0 0; margin: 18px 0 0; min-width: 0; }
+#topografia legend { font-weight: 600; padding: 0 10px 0 0; }
+#topografia .tg-lado { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+#topografia .tg-lado select { width: auto; min-width: 170px; max-width: 100%; padding: 6px 8px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+#topografia .tg-region, #topografia .tg-confirmacion { display: flex; gap: 10px; align-items: flex-start; }
+#topografia .tg-region { padding: 10px 0; border-bottom: 1px solid var(--linea); }
+#topografia .tg-region input, #topografia .tg-confirmacion input { flex-shrink: 0; margin-top: 4px; accent-color: var(--acento); }
+#topografia .tg-region strong { font-size: 14px; font-weight: 600; }
+#topografia .tg-region:has(input:checked) strong { color: var(--acento); }
+#topografia .tg-motivo, #topografia .tg-region small { display: block; margin-top: 3px; }
+#topografia .tg-confirmacion { margin: 16px 0 12px; font-size: 13px; }
+#topografia #tgAplicar { max-width: 100%; white-space: normal; }
+#topografia button:focus-visible, #topografia summary:focus-visible, #topografia input:focus-visible, #topografia select:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+@media (max-width: 700px) {
+  #topografia .tg-serie { grid-template-columns: 1fr; gap: 5px; }
+  #topografia .tg-panel > summary span { display: block; margin: 2px 0 0 16px; }
+  #topografia .tg-vista-anatomica { flex-wrap: wrap; gap: 12px; }
+  #topografia #tgEscena { flex-basis: 100%; }
+  #topografia .tg-plan-columnas { grid-template-columns: 1fr; gap: 16px; }
+}
+@media print { #topografia { display: none !important; } }

@@ -5,6 +5,7 @@ Uso: python prueba_editor.py <carpeta_app> <carpeta_salida>
 import sys, json, time, math, wave, struct
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from navegador import abrir
 
 APP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
@@ -22,7 +23,7 @@ def ok(cond, msg):
     if not cond: raise SystemExit(1)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    b = abrir(p, args=["--autoplay-policy=no-user-gesture-required"])
     ctx = b.new_context(viewport={"width": 1500, "height": 1000}, accept_downloads=True)
     con = ctx.new_page()
     errores = []

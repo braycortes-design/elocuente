@@ -33,6 +33,7 @@ caso.json:
    "lesion": "entradas/lesion.nii.gz" | "simulada" | "auto",  opcional: máscara de la lesión en el espacio del T1;
                                               "auto" la estima del FLAIR como borrador (p8_lesion.py)
    "flair": "entradas/flair",                 opcional: FLAIR 3D, necesario con "lesion": "auto"
+   "corteza": true,                          opcional: corteza individual DKT con FastSurfer en el visor 3D
    "qc_extra": [{"serie": "…", "qc": "ruta a un json de qc_bold"}],   opcional
    "paciente": "ANON^VOL01", "limites": "texto"}                         opcionales
 
@@ -340,6 +341,102 @@ def nombres_unicos(mapas):
             mp["nombre"] += f" (corrida {mp['corrida']})"
 
 
+def etiquetas_en_anatomia(t1, referencia, etiquetas):
+    """Cambia las etiquetas de la rejilla nativa al T1 de AFNI sólo si conservan sus índices.
+
+    t1 y referencia son rutas. etiquetas es una imagen de nibabel en la rejilla
+    de t1. No registra sesiones ni estima una deformación. Los controles de
+    señal son salvaguardas de implementación, no umbrales de validación clínica.
+    """
+    import nibabel as nib
+    import numpy as np
+
+    nativa = nib.load(t1)
+    ref = nib.load(referencia)
+    if etiquetas.shape != nativa.shape or not np.allclose(etiquetas.affine, nativa.affine, rtol=0, atol=.001):
+        raise ValueError("La segmentación y el T1 no corresponden a la misma rejilla.")
+    # AFNI puede quitar la oblicuidad del encabezado sin interpolar los
+    # vóxeles del T1. Exigimos que se conserve la correspondencia por
+    # índice. Aplicar el cambio de afín sin comprobarlo desplazaría DKT.
+    cambio = nib.orientations.ornt_transform(nib.orientations.io_orientation(nativa.affine),
+                                              nib.orientations.io_orientation(ref.affine))
+    nativa = nativa.as_reoriented(cambio)
+    etiquetas = etiquetas.as_reoriented(cambio)
+    if (nativa.shape != ref.shape or not np.allclose(nib.affines.voxel_sizes(nativa.affine),
+                                                     nib.affines.voxel_sizes(ref.affine), atol=.001)):
+        raise ValueError("El T1 procesado tiene otra rejilla.")
+    d = ref.get_fdata(dtype=np.float32)
+    # Evaluar el intervalo no saturado, también cuando p5 escala a 8 bits.
+    idx = np.flatnonzero((d > 0) & (d < np.max(d)))
+    idx = idx[::max(1, len(idx) // 200000)]
+    valores = nativa.get_fdata(dtype=np.float32).flat[idx]
+    if len(idx) < 1000 or np.ptp(valores) == 0 or np.ptp(d.flat[idx]) == 0:
+        raise ValueError("Faltan vóxeles con contraste para comprobar los índices.")
+    correlacion = np.corrcoef(d.flat[idx], valores)[0, 1]
+    if not np.isfinite(correlacion) or correlacion < .98:
+        raise ValueError("No se pudo confirmar la correspondencia por índice entre ambos T1.")
+    resultado = nib.Nifti1Image(np.asanyarray(etiquetas.dataobj), ref.affine)
+    resultado.header.set_xyzt_units("mm")
+    return resultado
+
+
+def mascara_registrada_afni(t1, referencia, mascara, carpeta):
+    """Lleva la máscara revisada en la rejilla RAS de hoy al marco anatómico de AFNI."""
+    import nibabel as nib
+    import numpy as np
+    from nibabel.processing import resample_from_to
+    from nibabel.spaces import vox2out_vox
+
+    nativa = nib.load(t1)
+    previa = nib.load(mascara)
+    forma, affine = vox2out_vox((nativa.shape, nativa.affine), (2., 2., 2.))
+    if previa.shape != forma or not np.allclose(affine, previa.affine, rtol=0, atol=.001):
+        raise ValueError("La máscara revisada no corresponde al T1 seleccionado. Repite la comparación.")
+    valores = np.asanyarray(previa.dataobj)
+    if not valores.any() or not np.isin(valores, [0, 1]).all():
+        raise ValueError("La revisión requiere una máscara binaria no vacía.")
+    nativa_les = resample_from_to(previa, nativa, order=0)
+    ajustada = etiquetas_en_anatomia(t1, referencia, nativa_les)
+    volumen = np.sum(np.asanyarray(ajustada.dataobj)) * abs(np.linalg.det(ajustada.affine[:3,:3]))
+    if not .85 <= volumen / (8 * valores.sum()) <= 1.15:
+        raise ValueError("El volumen de la máscara cambió al pasar al marco de AFNI. Revisa el registro.")
+    destino = os.path.join(carpeta, "mascara_registrada_afni.nii.gz")
+    nib.save(ajustada, destino)
+    return destino
+
+
+def corteza_reporte(t1, datos, log):
+    """DKT del T1 actual, sin reutilizar modelos de una sesión anterior."""
+    import nibabel as nib
+
+    programa = os.path.join(AQUI, "anatomia_individual.py")
+    referencia = os.path.join(datos, "anat.nii.gz")
+    clave = huella("corteza-v1", programa, huella_volumen(t1), huella_volumen(referencia))
+    cache = os.path.join(CACHE, "corteza", clave)
+    os.makedirs(cache, exist_ok=True)
+    archivos = ("corteza.nii.gz", "anatomia.json")
+    reutilizado = all(os.path.isfile(os.path.join(cache, n)) for n in archivos)
+    if not reutilizado:
+        with tempfile.TemporaryDirectory(dir=cache) as temp:
+            correr([PYD, programa, "--t1", t1, "--salida", temp, "--metodo", "auto", "--corteza"], log)
+            meta = os.path.join(temp, "anatomia.json")
+            with open(meta) as f:
+                info = json.load(f)
+            if info.get("superficie") != "fastsurfer":
+                raise ValueError("Sin segmentación cortical.")
+            etiquetas = nib.load(os.path.join(temp, "corteza.nii.gz"))
+            corteza = etiquetas_en_anatomia(t1, referencia, etiquetas)
+            nib.save(corteza, os.path.join(temp, "corteza.nii.gz"))
+            info["alineacion"] = "Etiquetas corticales trasladadas por índice tras comprobar la orientación y la señal del T1 procesado."
+            with open(meta, "w") as f:
+                json.dump(info, f, ensure_ascii=False, allow_nan=False)
+            for nombre in archivos:
+                os.replace(os.path.join(temp, nombre), os.path.join(cache, nombre))
+    for nombre in archivos:
+        shutil.copyfile(os.path.join(cache, nombre), os.path.join(datos, nombre))
+    return reutilizado
+
+
 def procesar(caso):
     m = json.load(open(os.path.join(caso, "caso.json")))
     E = Estado(caso, plan(m))
@@ -550,7 +647,7 @@ def procesar(caso):
                 r["semaforo"] = "rojo"
             elif alertas and r.get("semaforo") == "verde":
                 r["semaforo"] = "ambar"
-            resumenes.append({"serie": c["nombre"], "resumen": r, "revision_pulsos": c["revision_pulsos"], "desempeno": c.get("desempeno"), "dominio": c["dominio"],
+            resumenes.append({"serie": c["nombre"], "bold": os.path.basename(f) + "_bold", "resumen": r, "revision_pulsos": c["revision_pulsos"], "desempeno": c.get("desempeno"), "dominio": c["dominio"],
                               "paradigma": c.get("paradigma"), "protocolo": c.get("protocolo"), "sincronia": c.get("sincronia"),
                               "mppca": c.get("mppca"), "retroicor": c.get("retroicor_info"),
                               "tipos": sorted({e["trial_type"] for e in __import__("csv").DictReader(open(c["events_nii"]), delimiter="\t")})})
@@ -567,6 +664,10 @@ def procesar(caso):
             E.poner(eid, estado="aviso" if alertas else "listo", detalle=E.etapa(eid)["detalle"] if E.etapa(eid)["reutilizado"] else
                     f"tSNR {r['tsnr']:.0f} · movimiento medio {r['movimiento_medio_mm']:.2f} mm · "
                     f"{r['volumenes_censurados']} {'volumen censurado' if r['volumenes_censurados'] == 1 else 'volúmenes censurados'}")
+        revisar_previa = m.get("origen_lesion") == "previa_registrada_revisada"
+        if revisar_previa and anat:
+            lesion = mascara_registrada_afni(t1, anat, lesion, N)
+            revisar_previa = False
         rep_info = []
         for i, c in reposos:
             eid = f"fmri{i}"
@@ -583,6 +684,9 @@ def procesar(caso):
                 correr([PYA, os.path.join(AQUI, "p7_reposo.py"), "preproc", "--bold", c["bold_nii"], "--t1", t1, "--salida", dest,
                         "--meta", mj, "--blur", f"{blur:g}", "--hilos", str(HILOS)], log)
             anat = anat or os.path.join(dest, "anat.nii.gz")
+            if revisar_previa:
+                lesion = mascara_registrada_afni(t1, anat, lesion, N)
+                revisar_previa = False
             E.poner(eid, detalle="Semillas MNI llevadas al paciente (FNIRT inverso); conectividad motor y lenguaje")
             CA = os.path.join(CACHE, "anat", huella_volumen(anat)); os.makedirs(CA, exist_ok=True)
             CR = registro_mni(anat, CA, log, lesion)
@@ -786,10 +890,19 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
         for c in m["corridas"]:
             if c["dominio"] == "reposo" and c.get("bloqueada"):
                 qc_extra.append({"serie": c["nombre"], **c["qc"]})
-        json.dump({"mapas": mapas, "resumenes": resumenes, "qc_extra": qc_extra, "reposo": rep_info, "inferencia": inferencia}, open(os.path.join(caso, "para_reporte.json"), "w"),
+        mriqc_incompleto = False
+        if m.get("mriqc") is True:
+            E.poner("reporte", detalle="Calculando métricas de calidad con MRIQC")
+            try:
+                correr([PYD, os.path.join(AQUI, "mriqc_caso.py"), caso, "--nprocs", "8"], log)
+            except RuntimeError:
+                mriqc_incompleto = True
+        json.dump({"mapas": mapas, "resumenes": resumenes, "qc_extra": qc_extra, "reposo": rep_info, "inferencia": inferencia,
+                   "mriqc_incompleto": mriqc_incompleto, "origen_lesion": m.get("origen_lesion")}, open(os.path.join(caso, "para_reporte.json"), "w"),
                   indent=1, ensure_ascii=False)
         args = [PYD, os.path.join(AQUI, "p5_reporte.py"), "--anat", anat, "--entradas", os.path.join(caso, "para_reporte.json"),
                 "--parenquima", par, "--dicom", D, "--salida", R, "--umbral", f"{umbral}",
+                "--mriqc", os.path.join(caso, "mriqc"),
                 "--caso", m.get("descripcion") or f"Caso {m.get('etiqueta', '')}".strip()]
         if lesion_auto and lesion:
             args += ["--lesion_borrador"]
@@ -835,7 +948,19 @@ nib.save(nib.Nifti1Image(m.astype(np.uint8),g.affine),'{par}')"""], log)
             args += ["--limites", m["limites"]]
         args += ["--bisturi", BI, "--manifiesto", os.path.join(caso, "caso.json")]
         correr(args, log)
-        E.poner("reporte", estado="listo", detalle="Visor 3D, bisturí virtual, lateralidad" + (", reposo" if rep_info else "") + " y control de calidad")
+        detalle = "Visor 3D, bisturí virtual, lateralidad" + (", reposo" if rep_info else "") + " y control de calidad"
+        estado_reporte = "aviso" if mriqc_incompleto else "listo"
+        if mriqc_incompleto:
+            detalle += ". MRIQC no terminó. Revisa el control de calidad de AFNI."
+        if m.get("corteza") is True:
+            E.poner("reporte", detalle="Preparando la corteza DKT del T1 de esta sesión con FastSurfer")
+            try:
+                reutilizada = corteza_reporte(t1, os.path.join(R, "datos"), log)
+                detalle += ". Corteza individual DKT" + (" recuperada de la caché" if reutilizada else " con FastSurfer")
+            except Exception:
+                estado_reporte = "aviso"
+                detalle += ". No se pudo verificar la corteza DKT. Se conserva la vista de intensidad T1."
+        E.poner("reporte", estado=estado_reporte, detalle=detalle)
         E.d.update(estado="listo", fin=time.time(), reporte="reporte/index.html")
         E.guardar()
     except Exception as ex:  # noqa: BLE001

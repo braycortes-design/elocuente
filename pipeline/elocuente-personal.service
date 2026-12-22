@@ -1,0 +1,16 @@
+[Unit]
+Description=Elocuente · Análisis para la Mac vinculada por Tailscale
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/venvs/dipy/bin/python -B %h/proyectos/paradigmas_fmri/pipeline/servidor_personal.py
+WorkingDirectory=%h/proyectos/paradigmas_fmri
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

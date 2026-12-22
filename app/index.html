@@ -8,7 +8,12 @@
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
 <link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#101417">
+<meta name="application-name" content="Elocuente">
+<link rel="apple-touch-icon" href="marca/app-192.png">
 <script src="marca.js" defer></script>
+<script src="instalacion.js" defer></script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
@@ -98,6 +103,7 @@
 
   /* corrida */
   label.c { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+  label.c.ancho { grid-template-columns: 1fr; gap: 5px; }
   label.c input[type=text], label.c input[type=number], label.c select { font-size: 14px; padding: 5px 7px; border: 1px solid var(--linea); border-radius: 5px; background: var(--campo); color: var(--texto); width: 100%; }
   .bloque { border-top: 1px solid var(--linea); padding-top: 14px; margin-top: 14px; }
   #vista { aspect-ratio: 16 / 9; background: #000; color: #f2f2f2; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; padding: 10px; position: relative; }
@@ -114,6 +120,30 @@
   .rango { display: flex; align-items: center; gap: 6px; }
   .rango input { flex: 1; min-width: 0; accent-color: var(--acento); }
   .rango output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--tenue); }
+  /* orientación de la imagen */
+  .orienta { margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+  .orienta .o-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .volteos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .volteos button { font-size: 12.5px; line-height: 1.2; padding: 7px 2px 6px; color: var(--tenue); background: var(--campo); border: 1px solid var(--linea); border-radius: 2px; cursor: pointer; }
+  .volteos button i { display: block; font: 700 25px/1.1 "Atkinson", system-ui, sans-serif; color: var(--texto); margin-bottom: 3px; }
+  .volteos button[aria-pressed=true] { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); color: var(--texto); }
+  .volteos button:hover { border-color: var(--borde-fuerte); }
+  .orienta .pregunta { margin-top: 12px; }
+  .orienta .pregunta p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
+  #avisoFoco { color: var(--alerta); font-size: 14px; line-height: 1.4; margin-top: 6px; }
+  /* prueba de botonera y trigger */
+  #dPrueba { width: min(680px, 94vw); border: 1px solid var(--linea); border-radius: 2px; background: var(--panel); color: var(--texto); padding: 22px 26px; }
+  #dPrueba::backdrop { background: #000a; }
+  #dPrueba h2 { font-size: 20px; color: var(--texto); margin: 0 0 4px; }
+  .manos { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 18px 0; }
+  .manos h3 { font-size: 14px; margin: 0 0 8px; }
+  .manos .bot { display: flex; gap: 6px; }
+  .manos .bot span { flex: 1; text-align: center; padding: 11px 0 9px; border: 1px solid var(--linea); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .manos .bot span.visto { border-color: var(--ok); color: var(--ok); }
+  .manos .bot span.ahora { background: var(--ok); color: var(--panel); }
+  .manos .bot small { display: block; font-weight: 400; font-size: 12px; color: var(--tenue); }
+  #pVeredicto { min-height: 42px; line-height: 1.45; font-size: 14px; }
+  #pVeredicto.ok { color: var(--ok); } #pVeredicto.mal { color: var(--alerta); }
   #estadoTxt { font-size: 20px; font-weight: 700; margin: 12px 0 2px; }
   #estadoSub { color: var(--tenue); font-size: 14px; min-height: 20px; }
   #avisoPac { color: var(--alerta); font-size: 14px; margin-top: 6px; }
@@ -123,6 +153,13 @@
   .malo { color: var(--alerta); }
   #descargas a { display: block; margin: 5px 0; color: var(--acento); font-size: 14px; }
   .nota { font-size: 13px; color: var(--tenue); line-height: 1.45; }
+  #ayudaInstalacion { border-top: 1px solid var(--linea); padding-top: 12px; margin-top: 18px; font-size: 13px; line-height: 1.5; }
+  #ayudaInstalacion summary { cursor: pointer; color: var(--texto); padding: 8px 0; }
+  #ayudaInstalacion p { margin: 8px 0; color: var(--tenue); }
+  #ayudaInstalacion ul { padding-left: 20px; color: var(--tenue); }
+  #ayudaInstalacion li { margin: 7px 0; }
+  #ayudaInstalacion button { border-radius: 0; min-height: 44px; }
+  #ayudaInstalacion :focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
   kbd { font-family: inherit; border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--campo); font-size: 13px; }
   /* monitores */
   .monitores { border: 1px solid var(--linea); border-radius: 8px; padding: 10px 12px; margin: 4px 0 10px; background: var(--campo); }
@@ -253,9 +290,30 @@
     </div>
     <div class="fila" id="filaCompleta" hidden><button class="b prim" id="bCompleta">Pantalla completa en el proyector</button></div>
     <div id="infoPantalla" class="nota"></div>
+    <div class="orienta">
+      <div class="o-cab"><span>Orientación de la imagen</span><button class="b chico" id="bOrientar" type="button" disabled>Ajustar con el paciente</button></div>
+      <div class="volteos" id="volteos" role="group" aria-label="Orientación de la imagen">
+        <button type="button" data-h="0" data-v="0"><i>F</i>Normal</button>
+        <button type="button" data-h="1" data-v="0"><i style="transform:scaleX(-1)">F</i>Espejo</button>
+        <button type="button" data-h="0" data-v="1"><i style="transform:scaleY(-1)">F</i>De cabeza</button>
+        <button type="button" data-h="1" data-v="1"><i style="transform:rotate(180deg)">F</i>Girada 180°</button>
+      </div>
+      <div class="pregunta" id="pregunta" hidden>
+        <p>El paciente tiene una F en su pantalla. Pregúntale cómo la ve y elige la misma. Elocuente la corrige.</p>
+        <div class="volteos" id="loVe" role="group" aria-label="Cómo ve la F el paciente">
+          <button type="button" data-h="0" data-v="0"><i>F</i>Así, bien</button>
+          <button type="button" data-h="1" data-v="0"><i style="transform:scaleX(-1)">F</i>Así</button>
+          <button type="button" data-h="0" data-v="1"><i style="transform:scaleY(-1)">F</i>Así</button>
+          <button type="button" data-h="1" data-v="1"><i style="transform:rotate(180deg)">F</i>Así</button>
+        </div>
+        <div class="fila"><button class="b chico" id="bFinOrientar" type="button">Listo</button></div>
+      </div>
+      <input type="checkbox" id="aEspejoH" hidden><input type="checkbox" id="aEspejoV" hidden>
+    </div>
     <div id="vista"></div>
     <div id="estadoTxt">Sin pantalla</div>
     <div id="estadoSub"></div>
+    <div id="avisoFoco" role="status" hidden>Las teclas están llegando a otro programa. Haz clic en esta ventana para que Espacio, el trigger y los botones funcionen.</div>
     <div id="avisoPac"></div>
     <div class="fila">
       <button class="b prim" id="bArmar">Preparar</button>
@@ -264,7 +322,7 @@
     </div>
     <div class="vivo">
       <div><div class="v" id="vTiempo">0:00</div><div class="e">tiempo / total</div></div>
-      <div><div class="v" id="vTrig">0</div><div class="e">triggers recibidos / esperados</div></div>
+      <div><div class="v" id="vTrig">0</div><div class="e">triggers recibidos / esperados<span id="vPerdidos" class="malo"></span></div></div>
       <div><div class="v" id="vIntervalo">—</div><div class="e">último intervalo entre triggers</div></div>
       <div><div class="v" id="vResp">0</div><div class="e">respuestas del paciente</div></div>
       <div><div class="v" id="vCuadros">—</div><div class="e">cuadros perdidos</div></div>
@@ -279,12 +337,21 @@
       <label class="c">TR (s) <input type="number" id="aTr" step="0.001" min="0.1" value="2"></label>
       <label class="c">Inicio
         <select id="aInicio"><option value="trigger">con el primer trigger</option><option value="manual">manual (barra espaciadora)</option></select></label>
-      <label class="c">Tecla del trigger <input type="text" id="aTecla" maxlength="1" value="s"></label>
-      <label class="c">Teclas de respuesta <input type="text" id="aResp" value="1234"></label>
+      <label class="c ancho">Trigger y botones
+        <select id="aEquipo"></select></label>
+      <div id="opTeclado">
+        <label class="c">Tecla del trigger <input type="text" id="aTecla" maxlength="1" value="s"></label>
+        <label class="c">Teclas de respuesta <input type="text" id="aResp" value="1234"></label>
+      </div>
+      <div id="opLumina" hidden>
+        <p class="nota" id="ayudaEquipo"></p>
+        <div class="fila" id="filaUsb" hidden><button class="b" id="bUsb" type="button">Conectar la Lumina por USB</button></div>
+        <p class="nota" id="estadoUsb" role="status"></p>
+        <label class="chk"><input type="checkbox" id="aCambiarManos"> Intercambiar mano izquierda y derecha</label>
+      </div>
+      <div class="fila"><button class="b" id="bPrueba" type="button">Probar botones y trigger</button></div>
       <label class="c">Tamaño del texto
         <select id="aEscala"><option value="0.8">pequeño</option><option value="1" selected>normal</option><option value="1.25">grande</option><option value="1.5">muy grande</option></select></label>
-      <label class="chk"><input type="checkbox" id="aEspejoH"> Voltear horizontal (proyección con espejo)</label>
-      <label class="chk"><input type="checkbox" id="aEspejoV"> Voltear vertical</label>
       <div class="recuadro">
         <h3>Recuadro en la pantalla del paciente</h3>
         <label class="c">Tamaño <span class="rango"><input type="range" id="aArea" min="15" max="100" step="1" value="100"><output id="oArea">100 %</output></span></label>
@@ -292,15 +359,45 @@
         <label class="c">Mover ↕ <span class="rango"><input type="range" id="aDy" min="-45" max="45" step="0.5" value="0"><output id="oDy">0</output></span></label>
         <label class="chk"><input type="checkbox" id="aCuadricula"> Cuadrícula de alineación</label>
         <div class="fila"><button class="b chico" id="bCentrar" type="button">Centrar al 100 %</button></div>
-        <p class="nota">Para una pantalla al fondo del bore: activa la cuadrícula, achica y mueve el recuadro hasta que el borde quede justo dentro de la pantalla, y voltea hasta que «ARRIBA» se lea derecho en el espejo del paciente. Se recuerda en este navegador.</p>
+        <p class="nota">Para una pantalla al fondo del bore: activa la cuadrícula, achica y mueve el recuadro hasta que el borde quede justo dentro de la pantalla, y usa «Orientación de la imagen» hasta que «ARRIBA» se lea derecho en el espejo del paciente. Se recuerda en este navegador.</p>
       </div>
       <label class="chk"><input type="checkbox" id="aSimular"> Simular el resonador (un trigger cada TR)</label>
-      <p class="nota">Con la caja de trigger conectada, cada pulso del Philips llega como una tecla (<kbd>s</kbd>). Sin caja: elige inicio manual, pulsa «Preparar» y luego la <kbd>barra espaciadora</kbd> justo cuando el Philips empieza a adquirir. Si el paradigma tiene audio, haz doble clic en la pantalla del paciente antes de empezar: eso habilita el sonido.</p>
+      <p class="nota">Con la caja de trigger conectada, cada pulso del Philips llega como una tecla (<kbd>s</kbd>): elige inicio con trigger y pulsa «Preparar». Sin caja: con la pantalla lista, pulsa <kbd>Espacio</kbd> o «Iniciar ya» justo cuando el Philips empieza a adquirir. Espacio inicia aunque la tarea esté esperando el trigger; sólo se ignora mientras escribes en un campo de texto. Si el paradigma tiene audio, haz doble clic en la pantalla del paciente antes de empezar: eso habilita el sonido.</p>
     </div>
+    <details id="ayudaInstalacion">
+      <summary>Abrir como aplicación</summary>
+      <p>Instala esta consola para abrir Elocuente desde el escritorio o el Dock. La pantalla del paciente se abre desde «Proyectar» o «Abrir en ventana».</p>
+      <button class="b" id="bInstalarApp" type="button" hidden>Instalar Elocuente</button>
+      <p id="estadoInstalacion" role="status" aria-live="polite"></p>
+      <ul>
+        <li>Chrome: menú → Enviar, guardar y compartir → Instalar página como aplicación.</li>
+        <li>Edge: menú → Más herramientas → Aplicaciones → Instalar este sitio como una aplicación.</li>
+        <li>Safari en macOS Sonoma 14 o posterior: Archivo → Añadir al Dock. Si falla la apertura del paciente, usa Chrome o Edge.</li>
+      </ul>
+      <p>También puedes guardar esta página como favorito y abrirla en el navegador. Con la pantalla del paciente abierta, muévela al monitor externo y pulsa «Pantalla completa».</p>
+      <p>El servidor debe seguir disponible. Para instalar, abre la consola por HTTPS o desde localhost. Revisa monitores, audio y ajustes de la corrida al abrirla por primera vez como app.</p>
+    </details>
   </section>
 </main>
+<dialog id="dPrueba">
+  <h2>Probar botones y trigger</h2>
+  <p class="nota" id="pEquipo"></p>
+  <div class="manos">
+    <div><h3>Mano izquierda</h3><div class="bot" data-mano="izquierda"></div></div>
+    <div><h3>Mano derecha</h3><div class="bot" data-mano="derecha"></div></div>
+  </div>
+  <div class="vivo">
+    <div><div class="v" id="pN">0</div><div class="e">triggers recibidos</div></div>
+    <div><div class="v" id="pTr">—</div><div class="e">intervalo medio</div></div>
+    <div><div class="v" id="pDe">—</div><div class="e">variación (DE)</div></div>
+    <div><div class="v" id="pUlt">—</div><div class="e">última pulsación</div></div>
+  </div>
+  <p id="pVeredicto" role="status"></p>
+  <div class="fila"><button class="b prim" id="pCerrar" type="button">Cerrar</button><button class="b" id="pLimpiar" type="button">Empezar de nuevo</button></div>
+</dialog>
 
 <script src="comun.js"></script>
+<script src="lumina.js"></script>
 <script src="paradigmas.js"></script>
 <script src="paradigmas_clinicos.js"></script>
 <script src="almacen.js"></script>
@@ -323,7 +420,8 @@ const limpio = (p) => { const { base, ...r } = p; return r; };
 const nuevoId = () => "propio_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 // ---------- ajustes ----------
-const CAMPOS = { aSujeto: "sujeto", aRun: "run", aTr: "tr", aInicio: "inicio", aTecla: "tecla_trigger", aResp: "teclas_respuesta", aEscala: "escala", aEspejoH: "espejo_h", aEspejoV: "espejo_v", aSimular: "simular", aArea: "area", aDx: "dx", aDy: "dy", aCuadricula: "cuadricula" };
+for (const [v, n] of Object.entries(PF.EQUIPOS)) $("aEquipo").add(new Option(n, v));
+const CAMPOS = { aEquipo: "equipo", aCambiarManos: "cambiar_manos", aSujeto: "sujeto", aRun: "run", aTr: "tr", aInicio: "inicio", aTecla: "tecla_trigger", aResp: "teclas_respuesta", aEscala: "escala", aEspejoH: "espejo_h", aEspejoV: "espejo_v", aSimular: "simular", aArea: "area", aDx: "dx", aDy: "dy", aCuadricula: "cuadricula" };
 function leerAjustes() {
   const a = {};
   for (const [id, k] of Object.entries(CAMPOS)) { const el = $(id); a[k] = el.type === "checkbox" ? el.checked : el.value; }
@@ -345,7 +443,7 @@ function pintarRecuadro() {
 }
 for (const id of ["aArea", "aDx", "aDy"]) $(id).addEventListener("input", () => {
   pintarRecuadro(); vistaBloque();
-  if (conectada && !corriendo) enviar({ t: "ajustes", ajustes: leerAjustes() });
+  if (conectada) enviar({ t: "ajustes", ajustes: soloImagen() });
 });
 $("bCentrar").onclick = () => {
   $("aArea").value = 100; $("aDx").value = 0; $("aDy").value = 0;
@@ -353,10 +451,38 @@ $("bCentrar").onclick = () => {
   pintarRecuadro();
 };
 pintarRecuadro();
-for (const id of Object.keys(CAMPOS)) $(id).addEventListener("change", () => {
-  localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes())); pintarResumen(); vistaBloque();
-  if (conectada && !corriendo) cargarEnPantalla();
+// Lo que sólo cambia cómo se ve no recarga la tarea ni la desarma, y puede corregirse durante la corrida.
+const DE_IMAGEN = new Set(["escala", "espejo_h", "espejo_v", "area", "dx", "dy", "cuadricula"]);
+const soloImagen = () => Object.fromEntries(Object.entries(leerAjustes()).filter(([k]) => DE_IMAGEN.has(k)));
+for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener("change", (e) => {
+  localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes())); pintarResumen(); pintarEquipo(); pintarVolteo();
+  if (!corriendo) vistaBloque();
+  // Un selector con el foco se quedaría con la barra espaciadora.
+  if (e.isTrusted && $(id).tagName === "SELECT") $(id).blur();
+  if (!conectada) return;
+  if (DE_IMAGEN.has(k)) enviar({ t: "ajustes", ajustes: soloImagen() });
+  else if (!corriendo) { const armada = ultimoEstado?.estado === "armado"; cargarEnPantalla(); if (armada) enviar({ t: "armar" }); }
 });
+
+// ---------- orientación ----------
+function pintarVolteo() {
+  const a = leerAjustes();
+  for (const b of $("volteos").children) b.setAttribute("aria-pressed", String(!!+b.dataset.h === a.espejo_h && !!+b.dataset.v === a.espejo_v));
+}
+function voltear(h, v) {
+  $("aEspejoH").checked = h; $("aEspejoV").checked = v;
+  $("aEspejoH").dispatchEvent(new Event("change"));
+}
+const elegido = (e) => { const b = e.target.closest("button"); return b && { b, h: !!+b.dataset.h, v: !!+b.dataset.v }; };
+$("volteos").addEventListener("click", (e) => { const s = elegido(e); if (s) { voltear(s.h, s.v); if (e.detail) s.b.blur(); } });
+// Dos volteos iguales se cancelan: lo que el paciente ve al revés se suma al volteo que ya había.
+$("loVe").addEventListener("click", (e) => {
+  const s = elegido(e); if (!s) return;
+  const a = leerAjustes(); voltear(a.espejo_h !== s.h, a.espejo_v !== s.v); if (e.detail) s.b.blur();
+});
+function orientar(ver) { $("pregunta").hidden = !ver; enviar({ t: "figura", ver }); $("bOrientar").disabled = ver || !conectada || corriendo; }
+$("bOrientar").onclick = () => orientar(true);
+$("bFinOrientar").onclick = () => orientar(false);
 
 // ---------- guardado ----------
 let tGuardar = null, tCargar = null;
@@ -719,7 +845,8 @@ function recibir(m) {
   if (m.t === "lista") { conectada = true; cargarEnPantalla(); }
   else if (m.t === "estado") { ultimoPong = performance.now(); conectada = true; ultimoEstado = m; pintarEstado(m); }
   else if (m.t === "cerrada") { conectada = false; pintarConexion(); }
-  else if (m.t === "inicio") { $("descargas").hidden = true; }
+  else if (m.t === "inicio") { $("descargas").hidden = true; $("pregunta").hidden = true; }
+  else if (m.t === "pulsacion") { anotarPrueba(m.entrada, m.epoca); }
   else if (m.t === "aviso") { $("avisoPac").textContent = m.texto; }
   else if (m.t === "resultados") { guardarResultados(m.datos, m.abortado); }
 }
@@ -730,7 +857,16 @@ setInterval(() => {
   pintarConexion();
 }, 1000);
 
+// El teclado (y una Lumina en modo teclado) escribe en la ventana activa. Si es otro programa, no hay aviso del sistema.
+function pintarFoco() {
+  const espera = conectada && ultimoEstado && ["listo", "armado", "corriendo"].includes(ultimoEstado.estado);
+  const dentro = document.hasFocus() || (ultimoEstado && ultimoEstado.foco) || castActiva();
+  $("avisoFoco").hidden = !espera || dentro;
+}
 function pintarConexion() {
+  pintarFoco();
+  if (!conectada && !$("pregunta").hidden) $("pregunta").hidden = true;
+  $("bOrientar").disabled = !conectada || corriendo || !$("pregunta").hidden;
   const c = $("conexion");
   const completa = !!(ultimoEstado && ultimoEstado.completa);
   if (conectada) { c.className = "ok"; c.innerHTML = `Pantalla del paciente: <b>${castActiva() ? "transmitiendo" : "abierta"}${completa && !castActiva() ? " en pantalla completa" : ""}</b>`; }
@@ -746,14 +882,16 @@ function pintarEstado(m) {
   corriendo = m.estado === "corriendo";
   $("estadoTxt").textContent = m.estado === "armado" && aj.inicio === "manual" ? "Preparada (inicio manual)" : NOMBRES[m.estado] || m.estado;
   let sub = "";
-  if (m.estado === "armado") sub = aj.inicio === "manual" ? "Pulsa la barra espaciadora (o «Iniciar ya») cuando el Philips empiece a adquirir." : `Arranca con la primera tecla «${aj.tecla_trigger}» del trigger, o a mano con la barra espaciadora.` + (aj.simular ? " Simulación activa." : "");
+  if (m.estado === "armado") sub = aj.inicio === "manual" ? "Pulsa la barra espaciadora (o «Iniciar ya») cuando el Philips empiece a adquirir." : "Arranca sola con el primer trigger. Si no llega, pulsa Espacio justo cuando empiece a adquirir." + (aj.simular ? " Simulación activa." : "");
   else if (m.estado === "corriendo") sub = `Bloque ${m.idx + 1} de ${m.n_bloques} · ${(m.condicion || "").replace(/_/g, " ")}`;
-  else if (m.estado === "listo") sub = m.completa ? "El paciente ve las instrucciones." : "Haz doble clic en la pantalla del paciente para ponerla en pantalla completa.";
-  else if (m.estado === "terminado") sub = "Descarga los archivos de la corrida.";
+  else if (m.estado === "listo") sub = (m.completa ? "El paciente ve las instrucciones." : "La pantalla del paciente está en ventana.") + " Pulsa Espacio para iniciar.";
+  else if (m.estado === "terminado") sub = "Descarga los archivos de la corrida. Espacio inicia otra.";
   $("estadoSub").textContent = sub;
   $("vTiempo").textContent = `${PF.mmss(m.t_seg)} / ${PF.mmss(m.total)}`;
   const esperados = aj.tr > 0 ? Math.ceil(m.total / aj.tr - 1e-9) : 0;
   $("vTrig").textContent = `${m.triggers} / ${esperados}`;
+  $("vPerdidos").textContent = (m.perdidos ? ` · ${m.perdidos} perdidos` : "") + (m.dobles ? ` · ${m.dobles} dobles` : "");
+  $("bArmar").textContent = m.medios === false ? "Cargando…" : "Preparar";
   if (m.ultimo_intervalo != null) {
     const d = m.ultimo_intervalo, malo = Math.abs(d - aj.tr) > 0.05 * aj.tr;
     $("vIntervalo").innerHTML = `<span class="${malo ? "malo" : ""}">${d.toFixed(3)} s</span>`;
@@ -773,35 +911,110 @@ function pintarEstado(m) {
 // Igual que en paciente.html: mover en % de la pantalla, luego tamaño y volteos.
 const transformarRecuadro = (a) => { const e = (a.area || 100) / 100; return `translate(${a.dx || 0}%, ${a.dy || 0}%) scale(${(a.espejo_h ? -1 : 1) * e}, ${(a.espejo_v ? -1 : 1) * e})`; };
 // Vista previa: sin índice = instrucciones; con índice = ese bloque.
+let vistaAnterior = "";
+function pintarVista(html) { if (html === vistaAnterior) return; vistaAnterior = html; $("vista").innerHTML = html; }
 function vistaBloque(i, tb = 0, etiqueta) {
-  const v = $("vista"), p = actual(), a = leerAjustes();
-  v.style.transform = "";
+  const p = actual(), a = leerAjustes();
   const marco = (html) => `<div class="marco${a.cuadricula ? " calib" : ""}" style="transform:${transformarRecuadro(a)}">${html}</div>`;
-  if (i == null || i < 0) { v.innerHTML = `<span class="etq">Instrucciones</span>` + marco(`<div class="ins">${esc(p.instrucciones || "")}</div>`); return; }
+  if (i == null || i < 0) { pintarVista(`<span class="etq">Instrucciones</span>` + marco(`<div class="ins">${esc(p.instrucciones || "")}</div>`)); return; }
   const b = PF.expandir(p)[i]; if (!b) return;
   const c = PF.contenido(b.estimulo, Math.max(0, tb));
   const cuerpo = c.tipo === "imagen" ? `<img src="${c.src || ""}" alt="">` : `<div class="g ${c.tipo}">${esc(c.grande)}</div>`;
-  v.innerHTML = `<span class="etq">${esc(etiqueta || `Bloque ${i + 1} · ${b.condicion.replace(/_/g, " ")}`)}${c.audio ? " · con audio" : ""}</span>` + marco(`${cuerpo}${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ""}`);
+  pintarVista(`<span class="etq">${esc(etiqueta || `Bloque ${i + 1} · ${b.condicion.replace(/_/g, " ")}`)}${c.audio ? " · con audio" : ""}</span>` + marco(`${cuerpo}${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ""}`));
 }
 
 $("bArmar").onclick = () => { cargarEnPantalla(); enviar({ t: "armar" }); };
 $("bManual").onclick = (e) => { if (!ultimoEstado || ultimoEstado.estado === "terminado") cargarEnPantalla(); enviar({ t: "iniciar", origen: "boton", epoca: performance.timeOrigin + e.timeStamp }); };
 $("bDetener").onclick = () => { if (corriendo && !confirm("¿Detener la corrida? Se guardará lo registrado hasta ahora.")) return; enviar({ t: "detener" }); };
 
-// Teclas que llegan a la consola (caja de trigger o botones) se reenvían a la pantalla del paciente.
-window.addEventListener("keydown", (e) => {
-  if (e.repeat || !conectada) return;
-  const tag = (e.target.tagName || "").toLowerCase();
-  const escribiendo = tag === "input" || tag === "textarea" || tag === "select";
-  const preparada = ultimoEstado && ultimoEstado.estado === "armado";
-  if (e.key === " " && preparada) { e.preventDefault(); enviar({ t: "iniciar", origen: "espacio", epoca: performance.timeOrigin + e.timeStamp }); return; }
-  const a = leerAjustes(), k = e.key.toLowerCase();
-  const relevante = k === a.tecla_trigger.toLowerCase() || (k.length === 1 && a.teclas_respuesta.toLowerCase().includes(k));
-  if (!relevante) return;
-  if (escribiendo && !corriendo && !preparada) return;
-  e.preventDefault();
-  enviar({ t: "tecla", key: e.key, epoca: performance.timeOrigin + e.timeStamp });
+// Tras un clic de ratón, Espacio queda disponible para iniciar. Tab y las activaciones
+// por teclado conservan el foco: Espacio sigue operando el botón, sin iniciar otra acción.
+document.addEventListener("click", (e) => {
+  const boton = e.target.closest?.("#bProyectar, #bAbrir, #bCast, #bCompleta, #bConsolaMia, #bArmar");
+  if (e.detail > 0 && boton === document.activeElement) boton.blur();
 });
+
+// Teclas que llegan a la consola (Espacio, trigger o botones) se pasan a la pantalla del paciente con su hora exacta.
+const escribe = (el) => el.isContentEditable || !!el.closest?.("textarea, input:not([type]), input[type=text], input[type=search], [role=textbox]");
+window.addEventListener("keydown", (e) => {
+  if (e.repeat || e.defaultPrevented || e.isComposing) return;
+  const a = leerAjustes(), epoca = performance.timeOrigin + e.timeStamp;
+  if (e.key === " ") {
+    if ($("dPrueba").open || !conectada || !ultimoEstado || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || escribe(e.target)) return;
+    if (!["listo", "armado", "terminado"].includes(ultimoEstado.estado)) return;
+    // Un botón al que se llegó con Tab conserva su Espacio, salvo que la tarea ya esté preparada.
+    if (ultimoEstado.estado !== "armado" && e.target.closest?.("button:focus-visible, select:focus-visible, a[href]:focus-visible, summary:focus-visible")) return;
+    e.preventDefault(); document.activeElement?.blur?.();
+    if (ultimoEstado.estado === "terminado") cargarEnPantalla();
+    enviar({ t: "iniciar", origen: "espacio", epoca });
+    return;
+  }
+  const c = PF.clasificar(e, a);
+  if (!c) return;
+  if ($("dPrueba").open) { e.preventDefault(); anotarPrueba(c, epoca); return; }
+  if (!conectada) return;
+  if (escribe(e.target) && !corriendo && ultimoEstado?.estado !== "armado") return;
+  e.preventDefault();
+  enviar({ t: "entrada", entrada: c, epoca, origen: "consola" });
+});
+
+// ---------- botonera: Lumina por USB y prueba ----------
+const AYUDA_EQUIPO = {
+  lumina: "En el panel de la Lumina elige Keyboard y el protocolo E-Prime. El trigger llega como «^» y los botones como 1 a 5 (izquierda) y 6 a 0 (derecha). Funciona con cualquier idioma de teclado.",
+  lumina_ascii: "En el panel de la Lumina elige Keyboard y el protocolo ASCII. El trigger llega como «T», la izquierda como a–e y la derecha como A–E.",
+  lumina_usb: "En el panel de la Lumina elige Standard. Elocuente lee la hora de cada pulso en el reloj de la Lumina y no depende de qué ventana esté activa."
+};
+function pintarEquipo() {
+  const eq = leerAjustes().equipo;
+  $("opTeclado").hidden = eq !== "teclado"; $("opLumina").hidden = eq === "teclado";
+  $("ayudaEquipo").textContent = AYUDA_EQUIPO[eq] || ""; $("filaUsb").hidden = eq !== "lumina_usb"; $("estadoUsb").hidden = eq !== "lumina_usb";
+}
+function pintarUsb(e) {
+  $("bUsb").textContent = e.conectada ? "Desconectar la Lumina" : "Conectar la Lumina por USB";
+  $("estadoUsb").textContent = e.texto;
+}
+Lumina.alCambiar(pintarUsb);
+Lumina.alPulsar((ev) => {
+  const a = leerAjustes(); if (a.equipo !== "lumina_usb") return;
+  const c = ev.tipo === "trigger" ? { tipo: "trigger" } : ev.tipo === "boton" ? PF.boton(ev.puerto === 0, ev.boton, a) : null;
+  if (!c) return;
+  if ($("dPrueba").open) anotarPrueba(c, ev.epoca);
+  else if (conectada) enviar({ t: "entrada", entrada: c, epoca: ev.epoca, origen: "lumina_usb" });
+});
+$("bUsb").onclick = async () => { $("bUsb").disabled = true; try { await (Lumina.conectada() ? Lumina.desconectar() : Lumina.conectar()); } finally { $("bUsb").disabled = false; } };
+if (leerAjustes().equipo === "lumina_usb") Lumina.reconectar();
+
+let prTrig = [], prVistos = new Set();
+function limpiarPrueba() {
+  prTrig = []; prVistos = new Set(); $("pUlt").textContent = "—";
+  for (const m of document.querySelectorAll(".manos .bot")) m.innerHTML = [1, 2, 3, 4, 5].map((n) => `<span data-n="${n}">${n}<small>0</small></span>`).join("");
+  pintarPrueba();
+}
+function anotarPrueba(c, epoca) {
+  if (!$("dPrueba").open || !c) return;
+  if (c.tipo === "trigger") { prTrig.push(epoca / 1000); $("pUlt").textContent = "trigger"; }
+  else {
+    $("pUlt").textContent = c.mano ? `${c.mano} ${c.boton}` : `tecla ${c.tecla}`; prVistos.add(c.tecla);
+    const s = c.mano && document.querySelector(`.manos .bot[data-mano="${c.mano}"] [data-n="${c.boton}"]`);
+    if (s) { const k = s.querySelector("small"); k.textContent = +k.textContent + 1; s.classList.add("visto", "ahora"); setTimeout(() => s.classList.remove("ahora"), 180); }
+  }
+  pintarPrueba();
+}
+function pintarPrueba() {
+  const a = leerAjustes(), r = PF.revisarPulsos(prTrig, a.tr), v = $("pVeredicto");
+  document.querySelector(".manos").hidden = a.equipo === "teclado";
+  $("pEquipo").textContent = PF.EQUIPOS[a.equipo] + (a.equipo === "teclado" ? `: trigger «${a.tecla_trigger}», respuestas «${a.teclas_respuesta}».` : ". Pide al paciente que pulse cada botón y corre una dinámica corta.") ;
+  $("pN").textContent = r.n + (r.perdidos ? ` (${r.perdidos} perdidos)` : "");
+  $("pTr").textContent = r.media != null ? r.media.toFixed(4) + " s" : "—"; $("pDe").textContent = r.de != null ? (r.de * 1000).toFixed(1) + " ms" : "—";
+  v.className = "";
+  if (r.n < 4) v.textContent = `TR esperado: ${a.tr} s. Se necesitan al menos 4 triggers para opinar.`;
+  else if (r.perdidos || r.dobles) { v.className = "mal"; v.textContent = `Se perdieron ${r.perdidos} pulsos y hubo ${r.dobles} dobles. Revisa el cable, el ancho del pulso y que mande un pulso por dinámica, no por corte.`; }
+  else if (Math.abs(r.media - a.tr) > 0.02) { v.className = "mal"; v.textContent = `Llega un pulso cada ${r.media.toFixed(3)} s y el TR está en ${a.tr} s. Corrige el TR o la secuencia.`; }
+  else { v.className = "ok"; v.textContent = `Bien: ${r.n} triggers seguidos, sin perder ninguno. Compara el total con las dinámicas del resonador, porque un primer pulso perdido no se nota aquí.`; }
+}
+$("bPrueba").onclick = () => { if (corriendo) return; limpiarPrueba(); $("dPrueba").showModal(); $("bPrueba").blur(); };
+$("pLimpiar").onclick = limpiarPrueba; $("pCerrar").onclick = () => $("dPrueba").close();
+pintarEquipo(); pintarVolteo();
 
 // ---------- archivos de la corrida ----------
 function bidsNombre(r, suf) {
@@ -820,14 +1033,14 @@ function guardarResultados(r, abortado) {
     [bidsNombre(r, "bloques.tsv"), tsv(r.eventos.map((e) => ({ ...e, onset: e.onset.toFixed(4), duracion: (e.duracion ?? 0).toFixed(4) })), ["bloque", "onset", "programado", "duracion", "condicion", "estimulo", "audio_inicio"]), "text/tab-separated-values"],
     [bidsNombre(r, "elementos.tsv"), tsv(r.items, ["onset", "bloque", "condicion", "estimulo"]), "text/tab-separated-values"],
     [bidsNombre(r, "triggers.tsv"), tsv(r.triggers, ["t", "origen"]), "text/tab-separated-values"],
-    [bidsNombre(r, "respuestas.tsv"), tsv(r.respuestas, ["t", "tecla", "condicion", "bloque"]), "text/tab-separated-values"],
+    [bidsNombre(r, "respuestas.tsv"), tsv(r.respuestas, ["t", "tecla", "condicion", "bloque", "mano", "boton"]), "text/tab-separated-values"],
     [bidsNombre(r, "corrida.json"), JSON.stringify({ ...r, abortado: !!abortado }, null, 2), "application/json"]
   ].filter(([n]) => !(n.endsWith("elementos.tsv") && !r.items.length));
   recordarCorrida(r, abortado, archivos[0][1]);
   const d = $("descargas"); d.hidden = false;
   d.innerHTML = `<h2>Archivos de la corrida${abortado ? " (detenida antes de terminar)" : ""}</h2>` +
     `<p><a href="analisis.html" target="analisis" style="display:inline;font-weight:600">Analizar en el servidor</a> <span class="nota">(la corrida ya quedó en la lista)</span></p>` +
-    `<p class="nota">${r.triggers.length} triggers · intervalo medio ${r.intervalo_trigger_medio ?? "—"} s · ${r.respuestas.length} respuestas · cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos</p>`;
+    `<p class="nota">${r.triggers.length} triggers · intervalo medio ${r.intervalo_trigger_medio ?? "—"} s${r.pulsos_perdidos ? ` · <span class="malo">${r.pulsos_perdidos} pulsos perdidos</span>` : ""} · ${r.respuestas.length} respuestas · cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos</p>`;
   for (const [n, c, t] of archivos) {
     const a = document.createElement("a"); a.textContent = n; a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; d.appendChild(a);
   }
@@ -849,10 +1062,14 @@ function descargar(n, c, t) { const a = document.createElement("a"); a.href = UR
 (function () {
   const s = document.getElementById("splash"); if (!s) return;
   let visto = false; try { visto = sessionStorage.getItem("pf_splash") === "1"; sessionStorage.setItem("pf_splash", "1"); } catch (e) { /* sin almacenamiento */ }
-  const quitar = () => { s.remove(); removeEventListener("keydown", quitar, true); };
+  const quitar = () => { s.remove(); removeEventListener("keydown", omitir, true); };
+  function omitir(e) {
+    if (e.repeat || e.metaKey || e.altKey || e.ctrlKey) return;
+    e.preventDefault(); e.stopImmediatePropagation(); quitar();
+  }
   if (visto) return quitar();
   s.addEventListener("animationend", (e) => { if (e.target === s) quitar(); });
-  s.addEventListener("click", quitar); addEventListener("keydown", quitar, true);
+  s.addEventListener("click", quitar); addEventListener("keydown", omitir, true);
 })();
 
 // ---------- arranque ----------

@@ -129,5 +129,57 @@ window.PF = (function () {
     return PALETA[(i < 0 ? 0 : i) % PALETA.length];
   }
 
-  return { CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
+  // ---------- equipos de respuesta ----------
+  // La Lumina en modo teclado se reconoce por la tecla física (code), no por el carácter:
+  // así «^» llega bien aunque la computadora tenga el teclado en español.
+  const EQUIPOS = {
+    teclado: "Teclado o caja de trigger propia",
+    lumina: "Cedrus Lumina · modo teclado, protocolo E-Prime",
+    lumina_ascii: "Cedrus Lumina · modo teclado, protocolo ASCII",
+    lumina_usb: "Cedrus Lumina · USB directo (modo Standard)"
+  };
+  const ladoDe = (izq, aj) => ((aj.cambiar_manos ? !izq : izq) ? "izquierda" : "derecha");
+  const boton = (izq, n, aj) => ({ tipo: "respuesta", mano: ladoDe(izq, aj), boton: n, tecla: (ladoDe(izq, aj) === "izquierda" ? "I" : "D") + n });
+  // Devuelve null, { tipo: "trigger" } o { tipo: "respuesta", tecla, mano?, boton? }.
+  function clasificar(ev, aj) {
+    const key = String(ev.key ?? ""), code = ev.code || "", may = !!ev.shiftKey;
+    const n = /^Digit(\d)$/.exec(code), l = /^Key([A-Z])$/.exec(code);
+    if (aj.equipo === "lumina") {
+      if (key === "^" || (n && n[1] === "6" && may)) return { tipo: "trigger" };
+      const d = n && !may ? n[1] : !code && /^\d$/.test(key) ? key : null;
+      if (d === null) return null;
+      const k = d === "0" ? 10 : Number(d);
+      return boton(k <= 5, k <= 5 ? k : k - 5, aj);
+    }
+    if (aj.equipo === "lumina_ascii") {
+      const letra = l ? l[1] : /^[a-z]$/i.test(key) ? key.toUpperCase() : "";
+      if (letra === "T") return { tipo: "trigger" };
+      const i = letra ? "ABCDE".indexOf(letra) : -1;
+      return i < 0 ? null : boton(!(l ? may : key === key.toUpperCase()), i + 1, aj);
+    }
+    if (aj.equipo === "lumina_usb") return null; // llega por el puerto serie, ver lumina.js
+    if (key.length !== 1) return null;
+    const trig = String(aj.tecla_trigger || "s"), resp = String(aj.teclas_respuesta || "");
+    if (key === trig) return { tipo: "trigger" };
+    if (key !== " " && resp.includes(key)) return { tipo: "respuesta", tecla: key };
+    // Bloq Mayús: se acepta la otra forma sólo si no puede confundirse con otra tecla.
+    const k = key.toLowerCase();
+    if (k === trig.toLowerCase()) return { tipo: "trigger" };
+    const otra = [...resp].find((c) => c !== " " && c.toLowerCase() === k);
+    return otra ? { tipo: "respuesta", tecla: otra } : null;
+  }
+
+  // Pulsos perdidos y dobles según el TR. Los inicios manuales no son pulsos del resonador.
+  function revisarPulsos(tiempos, tr) {
+    const iv = []; for (let i = 1; i < tiempos.length; i++) iv.push(tiempos[i] - tiempos[i - 1]);
+    const media = iv.length ? iv.reduce((a, b) => a + b, 0) / iv.length : null;
+    const de = iv.length > 1 ? Math.sqrt(iv.reduce((a, b) => a + (b - media) ** 2, 0) / (iv.length - 1)) : null;
+    const buenos = tr > 0 ? iv.filter((d) => d > tr * 0.5 && d < tr * 1.5) : iv;
+    return { n: tiempos.length, intervalos: iv, media, de,
+      tr_medido: buenos.length ? buenos.reduce((a, b) => a + b, 0) / buenos.length : null,
+      perdidos: tr > 0 ? iv.reduce((s, d) => s + (d > tr * 1.5 ? Math.round(d / tr) - 1 : 0), 0) : 0,
+      dobles: tr > 0 ? iv.filter((d) => d < tr * 0.5).length : 0 };
+  }
+
+  return { EQUIPOS, clasificar, boton, revisarPulsos, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
 })();

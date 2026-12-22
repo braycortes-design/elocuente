@@ -11,6 +11,7 @@ casos/
 *.nii.gz
 *.dcm
 *.tck
+*.eloc
 demo/reporte/datos/
 pruebas/salida*/
 

@@ -1,0 +1,17 @@
+{
+  "id": "./index.html",
+  "name": "Elocuente by RadCortex",
+  "short_name": "Elocuente",
+  "description": "Consola de paradigmas para demostración y evaluación de fMRI.",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101417",
+  "theme_color": "#101417",
+  "prefer_related_applications": false,
+  "icons": [
+    {"src": "marca/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "marca/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

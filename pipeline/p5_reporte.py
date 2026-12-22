@@ -19,6 +19,7 @@ import shutil
 import nibabel as nib
 import numpy as np
 from scipy.ndimage import distance_transform_edt, map_coordinates
+from mriqc_reporte import preparar_mriqc
 
 TRACTOS = {  # nombre en pantalla, variable CSS, color RGBA
     "CST_izq": ("CST izquierdo", "--cst", [64, 214, 120, 255]),
@@ -59,6 +60,7 @@ def main():
     ap.add_argument("--manifiesto", help="caso.json, para la hoja de cumplimiento")
     ap.add_argument("--atlas", help="Harvard-Oxford en el T1 (atlas_sujeto.py), para nombrar giros")
     ap.add_argument("--robustez", nargs="*", help="carpetas de robustez.py, una por corrida")
+    ap.add_argument("--mriqc", help="salidas de MRIQC; por defecto, mriqc junto a para_reporte.json")
     a = ap.parse_args()
     D = os.path.join(a.salida, "datos")
     shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
@@ -151,6 +153,11 @@ def main():
     for RB in a.robustez or []:
         rj = json.load(open(os.path.join(RB, "robustez.json")))
         robustez = robustez or {"variantes": rj["variantes"], "p": rj["p"], "mapas": {}}
+        if robustez["variantes"] != rj["variantes"]:
+            # En un estudio puede haber corridas con y sin tiempos de corte.
+            robustez["variantes"] = [v if v not in ("con derivada temporal", "sin derivada temporal")
+                                     else "alternancia de la derivada temporal según la corrida"
+                                     for v in robustez["variantes"]]
         for lab, info in rj["mapas"].items():
             candidatos = [x for x, mp in zip(mapas, ent["mapas"])
                           if mp.get("subbrick", "").split("#")[0] == lab
@@ -200,6 +207,8 @@ def main():
                            "contacto_ml": round(float((act & haz[tr]).sum()) * vol_vox / 1000, 1)})
 
     qc, notas_calidad = [], []
+    if ent.get("mriqc_incompleto"):
+        notas_calidad.append("MRIQC no terminó en esta ejecución. Revisa el control de calidad de AFNI y comprueba la procedencia de cualquier resultado previo.")
     for r in ent["resumenes"]:
         s = r["resumen"]
         sem = s.get("semaforo") or ("verde" if s["fraccion_censurada"] < 0.2 else "ambar")
@@ -216,6 +225,10 @@ def main():
         st = s.get("slice_timing")
         if st and not st.get("corregido"):
             notas_calidad.append(f"{corto}: sin corrección del tiempo de corte ({st.get('motivo')}).")
+            if st.get("derivada_temporal"):
+                notas_calidad.append(f"{corto} · AFNI incluyó la derivada temporal de cada condición como "
+                                     "regresor de ajuste. El contraste sigue midiendo la amplitud de la respuesta. "
+                                     "La derivada no corrige el tiempo de adquisición de los cortes.")
         elif st:
             notas_calidad.append(f"{corto}: tiempo de corte corregido con {st.get('fuente')}.")
         if r.get("mppca"):
@@ -255,6 +268,11 @@ def main():
             shutil.copy(os.path.join(a.bisturi, bi["lesion"]["archivo"]), D)
         bisturi = {"archivo": "bisturi.json", "lesion": bool(bi.get("lesion")), "borrador": a.lesion_borrador,
                    "centro_mm": (bi.get("lesion") or {}).get("centro_mm")}
+        if (bisturi["lesion"] and not a.lesion_borrador and not bi["lesion"].get("simulada")
+                and ent.get("origen_lesion") == "previa_registrada_revisada"):
+            bisturi["origen"] = "previa_registrada_revisada"
+            notas_calidad.append("Máscara de la RM previa. El operador confirmó el registro rígido FLIRT al T1 de esta sesión. "
+                                 "La máscara se remuestreó por vecino más próximo. Revisa posibles cambios entre estudios.")
 
     zonas = None
     if a.zonas and os.path.exists(os.path.join(a.zonas, "zonas_ciegas.json")):
@@ -282,6 +300,10 @@ def main():
          "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "zonas": zonas, "robustez": robustez, "reposo": ent.get("reposo") or [],
          "inicio_mm": (bisturi or {}).get("centro_mm") or
                       [round(float(c), 1) for c in nib.affines.apply_affine(anat_i.affine, picos[primero["lab"]][0])]}
+    R["mriqc"] = preparar_mriqc(
+        a.mriqc or os.path.join(os.path.dirname(a.entradas), "mriqc"), D,
+        corridas=ent["resumenes"],
+    )
     if bisturi and bisturi["lesion"]:
         L = nib.load(os.path.join(D, bi["lesion"]["archivo"]))
         R["lesion_regiones"] = giros(a_rejilla(np.asanyarray(L.dataobj).astype(np.float32), L.affine, anat_i) > 0.5, 0.5)

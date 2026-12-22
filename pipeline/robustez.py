@@ -10,7 +10,7 @@ ya calculado (mat.r01.warp.aff12.1D), con estas variantes:
   suavizado 6 mm
   censura 0.5 mm   censura más laxa
   sin censura      sólo regresores de movimiento
-  derivada         con la derivada temporal de cada regresor, para respuestas retrasadas
+  derivada         alterna la derivada temporal por condición (la retira si ya está en el modelo)
 
 El modelo se toma del propio proc.afni (el comando 3dDeconvolve con sus GLT), así que sirve para cualquier diseño.
 Cada variante se umbraliza a p < 0.001 bilateral con sus propios grados de libertad y clúster mínimo de 160 mm³.
@@ -25,6 +25,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import nibabel as nib
@@ -32,7 +33,7 @@ import numpy as np
 from scipy import stats
 from scipy.ndimage import label, map_coordinates
 
-AFNI = os.path.expanduser("~/abin")
+AFNI = os.environ.get("SUITE_AFNI", os.path.expanduser("~/abin"))
 VARIANTES = {"oficial": (4, 0.3, False), "suavizado 0 mm": (0, 0.3, False), "suavizado 6 mm": (6, 0.3, False),
              "censura 0.5 mm": (4, 0.5, False), "sin censura": (4, None, False), "derivada": (4, 0.3, True)}
 P, MIN_MM3 = 0.001, 160
@@ -41,8 +42,10 @@ P, MIN_MM3 = 0.001, 160
 def sh(cmd, cwd, log):
     with open(log, "a") as f:
         f.write(f"\n$ {cmd}\n"); f.flush()
+        # El servicio arranca sin activar el entorno y 1d_tool.py invoca «env python».
+        path = os.pathsep.join((AFNI, os.path.dirname(sys.executable), os.environ["PATH"]))
         r = subprocess.run(cmd, shell=True, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                           env=dict(os.environ, PATH=f"{AFNI}:" + os.environ["PATH"], OMP_NUM_THREADS="4",
+                           env=dict(os.environ, PATH=path, OMP_NUM_THREADS="4",
                                     AFNI_LEFT_IS_LEFT="NO", AFNI_ENVIRON_WARNINGS="NO"))
     if r.returncode:
         raise RuntimeError(f"falló: {cmd[:120]} (ver {log})")
@@ -53,6 +56,31 @@ def comando_3dd(proc, subj):
     txt = open(proc).read().replace("\\\n", " ")
     linea = next(l for l in txt.splitlines() if l.strip().startswith("3dDeconvolve -input"))
     return re.sub(r"\s+", " ", linea.replace("${subj}", subj).replace("$subj", subj)).strip()
+
+
+def alternar_derivada(comando, afni, salida):
+    """Cambia únicamente las derivadas de tarea y conserva RETROICOR, movimiento y GLT."""
+    sin, n = re.subn(r" -ortvec stimuli/dHRF\.1D dHRF(?= |$)", "", comando)
+    if n == 1:
+        return sin, "sin derivada temporal"
+    if n or " dHRF " in comando:
+        raise ValueError("No se pudo identificar de forma inequívoca la derivada temporal.")
+    ruta = os.path.join(afni, "X.nocensor.xmat.1D")
+    with open(ruta) as f:
+        cabecera = f.read()
+    etiquetas = re.search(r'ColumnLabels = "([^"]*)"', cabecera).group(1).split(";")
+    etiquetas = [e.strip() for e in etiquetas]
+    tr = float(re.search(r'RowTR = "([^"]*)"', cabecera).group(1))
+    # Elocuente da a cada condición un único regresor, incluida la referencia activa.
+    nombres = re.findall(r"-stim_label \d+ (\w+)(?= |$)", comando)
+    if not nombres:
+        raise ValueError("Faltan etiquetas de condición en el diseño de tarea.")
+    indices = [etiquetas.index(nombre + "#0") for nombre in nombres]
+    x = np.loadtxt(ruta, ndmin=2)[:, indices]
+    archivo = os.path.join(salida, "dHRF.1D")
+    d = np.gradient(x, tr, axis=0)
+    np.savetxt(archivo, d - d.mean(axis=0), fmt="%.10g")
+    return f"{comando} -ortvec {archivo} dHRF", "con derivada temporal"
 
 
 def dof_t(brik, sub):
@@ -133,35 +161,24 @@ def main():
         fout = f"{O}/censura_{c}.1D"
         sh(f"1deval -a {pref}_censor.1D -b outcount_{subj}_censor.1D -expr 'a*b' > {fout}", A, log)
         censuras[c] = fout
-    xn = np.loadtxt(f"{A}/X.nocensor.xmat.1D", ndmin=2)
-    etiquetas = re.search(r'ColumnLabels = "([^"]*)"', open(f"{A}/X.nocensor.xmat.1D").read()).group(1).split(";")
-    etiquetas = [e.strip() for e in etiquetas]
-    interes = [i for i, e in enumerate(etiquetas) if "#" in e and not e.startswith(("Run#", "mot_", "roll", "pitch", "yaw", "dS", "dL", "dP"))]
-    derivadas = []
-    for i in interes:
-        f = f"{O}/deriv_{i}.1D"
-        np.savetxt(f, np.gradient(xn[:, i]), fmt="%.6f")
-        derivadas.append(f)
+    alternativo, etiqueta_alternativa = alternar_derivada(base3dd, A, O)
 
     def variante(nombre):
         b, c, der = VARIANTES[nombre]
         if nombre == "oficial":
             return nombre, f"{A}/stats.{subj}_REML+orig.HEAD"
+        if der:
+            nombre = etiqueta_alternativa
         tag = re.sub(r"\W+", "_", nombre)
         bucket = f"{O}/stats_{tag}+orig.HEAD"
         if os.path.exists(bucket):
             return nombre, bucket
-        cmd = base3dd
+        cmd = alternativo if der else base3dd
         cmd = re.sub(r"-input \S+", "-input " + " ".join(escalas[b]), cmd, count=1)
         cmd = re.sub(r"-censor \S+", f"-censor {censuras[c]}" if c else "", cmd)
         for quitar in (r"-xjpeg \S+", r"-x1D_uncensored \S+", r"-errts \S+", r"-bucket \S+", r"-x1D \S+", r"-jobs \d+",
                        r"-fitts \S+"):
             cmd = re.sub(quitar, "", cmd)
-        if der:
-            n = int(re.search(r"-num_stimts (\d+)", cmd).group(1))
-            extra = "".join(f" -stim_file {n + k + 1} {f} -stim_base {n + k + 1} -stim_label {n + k + 1} deriv{k}"
-                            for k, f in enumerate(derivadas))
-            cmd = cmd.replace(f"-num_stimts {n}", f"-num_stimts {n + len(derivadas)}" + extra)
         X = f"{O}/X_{tag}.xmat.1D"
         sh(f"{cmd} -x1D {X} -x1D_stop", A, log)
         sh(f"3dREMLfit -matrix {X} -input '{' '.join(escalas[b])}' -tout -Rbuck {O}/stats_{tag} -overwrite", A, log)
@@ -183,7 +200,7 @@ def main():
         rois = map_coordinates(np.asanyarray(ri.dataobj).astype(np.float32),
                                nib.affines.apply_affine(np.linalg.inv(ri.affine) @ mi.affine, ijk).T,
                                order=0, mode="constant").reshape(masc.shape).astype(int)
-    res = {"variantes": list(VARIANTES), "p": P, "min_cluster_mm3": MIN_MM3, "mapas": {}}
+    res = {"variantes": list(buckets), "p": P, "min_cluster_mm3": MIN_MM3, "mapas": {}}
     for sub in a.subbrick:
         lab = sub.split("#")[0]
         sups, filas = [], []

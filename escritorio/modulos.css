@@ -1,0 +1,52 @@
+/* Los módulos conservan su propio documento y comparten la barra de navegación de la Mac. */
+@media screen {
+  body { height: 100vh; display: grid; grid-template-rows: 50px minmax(0, 1fr); overflow: hidden; }
+  header { padding: 0 20px; align-items: center; }
+  header::before { content: "Protocolo prequirúrgico"; font-size: 16px; font-weight: 600; }
+  body:has(#srvEstado) header::before { content: "Postproceso en el servidor"; }
+  header .tema, #bSerie, .vivo > div:has(#vHw) { display: none; }
+  main { min-height: 0; }
+  main:has(#centro) { grid-template-columns: clamp(265px, 23vw, 338px) minmax(0,1fr) clamp(260px, 24vw, 360px); }
+  main:has(#corridas) { grid-template-columns: clamp(365px, 35vw, 460px) minmax(0,1fr); }
+  section { max-height: none; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--borde-fuerte) transparent; }
+  #caso { background: var(--panel); padding-inline: 18px; }
+  #centro { padding-inline: clamp(16px, 2vw, 34px); }
+  #sparkPersonal { font-size: 13px; color: var(--tenue); }
+  #sparkPersonal.ok { color: var(--ok); }
+  #bPersonal { margin-bottom: 10px; }
+  @media (max-width: 1100px) { #sparkPersonal { display: none; } }
+  label.c { grid-template-columns: minmax(77px, .84fr) minmax(0, 1.16fr); }
+  label.c input:not([type=checkbox]), label.c select { min-width: 0; width: 100%; box-sizing: border-box; }
+  .regiones label { padding: 4px 0; line-height: 1.22; }
+  .regiones label:has(:checked) { color: var(--acento); }
+  input[type=checkbox] { accent-color: var(--acento); }
+  #misProtocolos, #tituloPlan { width: 100%; padding: 7px; color: var(--texto); border: 1px solid var(--linea); background: var(--campo); font: inherit; }
+  #dialogoPlan { padding: 24px; max-width: 400px; background: var(--panel); color: var(--texto); border: 1px solid var(--borde-fuerte); }
+  #dialogoPlan::backdrop { background: #020608a8; }
+  #dialogoPlan label { display: block; margin-bottom: 10px; font-weight: 600; }
+  #dialogoPlan .fila { margin-bottom: 0; justify-content: flex-end; }
+  .serie, .tarjeta { padding: 15px 0 8px; background: transparent; border: 0; border-top: 1px solid var(--linea); border-radius: 0; }
+  .tarjeta h3 { line-height: 1.25; }
+  .chips { display: block; margin-block: 10px; }
+  .chips span, .dom { font-size: 13px; background: transparent; color: var(--tenue); padding: 0; border: none; border-radius: 0; }
+  .chips span + span::before { content: " · "; }
+  select.dom { border: 1px solid var(--linea); border-radius: 2px; padding: 4px; }
+  body :is(button.b, input, select, .barra, .etiq) { border-radius: 2px; }
+  .cifras { gap: 18px; }
+  #grafSync { width: 100%; height: auto; }
+  #fmri canvas { min-width: 0; }
+  .qc { grid-template-columns: minmax(0,1fr) 200px; }
+  #srvUrl:read-only { color: var(--tenue); }
+  #revision { margin: 32px 0; max-width: 760px; }
+  #revision .nota { margin: 18px 0; max-width: 65ch; font-size: 14px; }
+  #resumenSeries > div { display: flex; gap: 18px; justify-content: space-between; border-bottom: 1px solid var(--linea); padding: 13px 0; overflow-wrap: anywhere; }
+  #resumenSeries .estado { font-size: 14px; text-align: right; color: var(--tenue); flex-shrink: 0; }
+  #resumenSeries .estado.elegida { color: var(--ok); }
+  @media (max-width: 1210px) {
+    section, #caso { padding-inline: 12px; }
+    .qc { grid-template-columns: 1fr; }
+    .cifras { gap: 12px; }
+    .cifra .e { font-size: 12px; }
+    header button.b.chico { font-size: 12px; }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "elocuente",
+  "productName": "Elocuente",
+  "version": "0.7.0",
+  "description": "Consola de estímulos de Elocuente by RadCortex para ensayos de fMRI",
+  "author": "RadCortex",
+  "private": true,
+  "license": "MIT",
+  "main": "principal.cjs"
+}

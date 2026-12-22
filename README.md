@@ -62,6 +62,16 @@ que no salgan fibras no prueba que el haz no esté.
 Antes del estudio capturamos en el copiloto la lesión, la lateralidad manual y el equipo. Con eso propone paradigmas según los algoritmos de la ASFNR, estima la potencia de cada uno con un GLM simulado sobre
 ruido medido en el Ingenia 3 T e imprime la hoja para el técnico.
 
+El [atlas 3D del Copiloto](app/copiloto.html) permite marcar varios puntos en ambos hemisferios y revisar la combinación de regiones. Cuando la anatomía admite varias interpretaciones se pide precisar la región. Las propuestas de paradigmas y vías proceden de [las reglas de Elocuente](app/copiloto_reglas.js). Las marcas pertenecen a la plantilla y no delimitan la lesión ni localizan fibras del paciente.
+
+En la [edición personal para Mac](escritorio/LEEME.md), abre **Prequirúrgico → Planear desde la RM previa**. Basta con el T1 3D y el FLAIR 3D del mismo estudio. Puedes girar el cerebro, revisar la máscara provisional de hiperintensidad FLAIR y ver qué parcelas del [atlas Harvard-Oxford](https://fsl.fmrib.ox.ac.uk/fsl/docs/other/datasets.html) se superponen con ella. El Copiloto propone paradigmas y tractos de interés antes de adquirir BOLD o difusión. Comprueba el registro y los cortes y confirma las regiones para actualizar el plan.
+
+La sección **Método para delimitar la lesión** permite dibujar a mano o, para glioma adulto, elegir un modelo nnU-Net v2 según el antecedente de tratamiento. Estos modelos requieren además T1 con contraste y T2. La [guía de la Mac](escritorio/LEEME.md) describe el editor, el uso de FastSurfer, las etiquetas sin clasificación de tejido y el registro entre sesiones. El archivo de revisión `.eloc` contiene anatomía sensible y debe quedar fuera del repositorio.
+
+En **Postproceso → Ver estudio en 3D**, el visor usa exclusivamente los archivos del reporte recién procesado. Las capas disponibles dependen de las series y de los resultados del análisis. **Demo 3D** abre un ejemplo local de ds000114 con una lesión simulada. La reconstrucción es experimental y carece de validación clínica.
+
+El código propio usa la licencia MIT. Las superficies fsaverage6 y la parcelación de Destrieux incorporadas en `app/atlas_datos.js` conservan la [licencia de FreeSurfer](app/FreeSurfer.txt). Para reproducir la conversión desde la plantilla de FreeSurfer 8.2.0, consulta [el generador](herramientas/generar_atlas.py).
+
 <img src="docs/img/app_copiloto.png" width="100%" alt="Copiloto prequirúrgico con el caso, las regiones en riesgo, el orden de la sesión y la potencia estimada de cada paradigma">
 
 En el cuarto de control, la consola corre en una laptop sin internet y proyecta los paradigmas en un monitor
@@ -89,8 +99,10 @@ activación y los tractos grabados a intensidad máxima, para Brainlab o Stealth
 
 Lo medimos con el caso de demostración completo (dos tareas, T1 y difusión de ds000114) en dos configuraciones. La
 máquina de medición es un servidor Linux ARM64 con 20 núcleos (10 Cortex-X925 a 3.9 GHz y 10 Cortex-A725 a 2.8 GHz),
-128 GB de RAM, disco NVMe y una GPU NVIDIA que sólo usa `eddy`; ahí corrimos con `SUITE_HILOS=16`. Para el mínimo
+128 GB de RAM, disco NVMe y una GPU NVIDIA. En esa medición sólo `eddy` usó la GPU y corrimos con `SUITE_HILOS=16`. Para el mínimo
 fijamos el análisis a 4 de los núcleos lentos con `taskset`, con `SUITE_HILOS=4` y la GPU apagada.
+
+En la planeación con una RM previa, nnU-Net, SynthStrip, HD-BET y FastSurfer comprueban CUDA en sus propios entornos. La variable de servidor `SUITE_DISPOSITIVO` admite `auto` (preferir GPU y volver a CPU si falla la ejecución en CUDA), `cpu` o `cuda` (exigir GPU a las redes). BET, los registros FLIRT y el GLM de AFNI siguen en CPU. La elección de `eddy` para difusión es independiente. En la Mac, **Solapamiento anatómico y fuentes** indica el dispositivo y el tiempo medido en cada análisis.
 
 | | Mínimo | Lo medido |
 |---|---|---|
@@ -198,8 +210,9 @@ con la respuesta hemodinámica; r = 0.90.</sub>
 Cada corrida pasa por `afni_proc.py` con los bloques `tshift align volreg blur mask scale regress`. Corregimos el
 tiempo de corte con el `SliceTiming` del DICOM cuando viene. Philips no lo guarda, así que la página de análisis
 pide el orden de cortes y la multibanda del ExamCard (`"orden_cortes"` y `"multibanda"` en `caso.json`) y con eso
-arma los tiempos. Sin ese dato el bloque `tshift` no corre, porque AFNI sólo copiaría la serie, y el reporte dice que
-no se corrigió. El EPI se registra al T1 con costo `lpc+ZZ`,
+arma los tiempos. Si se desconocen, se omite `tshift` y el GLM de tareas incluye la derivada temporal de cada condición
+como regresor de ajuste. Se calcula en segundos a partir del diseño AFNI antes de la censura. Los pesos del contraste
+principal se mantienen. El reporte explicita que se omitió la corrección del tiempo de corte. El EPI se registra al T1 con costo `lpc+ZZ`,
 `-giant_move` y `-check_flip`; este último detecta si el EPI quedó volteado de izquierda a derecha respecto al T1.
 La corrección de movimiento toma como referencia el volumen con menos atípicos y se concatena con el registro, de
 modo que hay una sola interpolación, a 2 mm. Luego suavizamos a 4 mm FWHM, enmascaramos con la intersección de EPI
@@ -416,6 +429,14 @@ python pipeline/mriqc_caso.py ~/casos/<caso>/elocuente
 
 En la Spark necesita ANTs 2.6.5 (`~/opt/ants-2.6.5`, compilado desde el código fuente) y la carpeta `~/opt/mriqc_fs`;
 el script arma ese entorno solo.
+
+Al terminar, MRIQC incorpora sus métricas al reporte existente del caso. Si se vuelve a generar el reporte,
+`p5_reporte.py` también recoge la carpeta `mriqc` junto a `para_reporte.json` (o la indicada con `--mriqc`).
+La sección «Calidad de imagen · MRIQC» muestra cada corrida con la versión, unidades, definición y campo JSON
+de origen de cada medida; incluye enlaces a las copias de métricas y al HTML de MRIQC cuando existe.
+El tSNR corresponde al procesamiento propio de MRIQC, y el porcentaje de FD conserva el umbral documentado por
+esa ejecución. Los datos ausentes se indican como no disponibles, sin asignarles un estado de calidad.
+La suite conserva sus medidas de AFNI por separado. MRIQC sigue siendo un paso explícito después del análisis.
 
 ## Comparación con FSL
 

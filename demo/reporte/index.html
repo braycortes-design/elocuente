@@ -103,6 +103,20 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 #byAviso button { margin-left: 6px; }
 #inferencias button { white-space: nowrap; }
 #qcNotas { padding-left: 18px; margin: 8px 0; } #qcNotas li { margin: 3px 0; }
+#bMRIQC { margin-top: 16px; border-radius: 0; }
+#bMRIQC .tabla { overflow-x: auto; }
+#mriqcTabla { min-width: 480px; margin: 12px 0; }
+#mriqcTabla th, #mriqcTabla td { padding: 9px 10px; }
+#mriqcTabla th:first-child { min-width: 180px; }
+#mriqcTabla .nota:not(caption) { display: block; margin-top: 3px; font-family: var(--sans); font-weight: 400; }
+#mriqcTabla caption { text-align: left; padding-bottom: 6px; }
+#mriqcTabla thead th { font-family: var(--sans); }
+#mriqcTabla tbody tr:last-child th { border-bottom: 0; }
+#mriqcTabla .valor { display: block; white-space: nowrap; }
+#mriqcTabla details { max-width: 35ch; font-weight: 400; }
+#mriqcTabla summary { cursor: pointer; }
+#mriqcFuentes { overflow-wrap: anywhere; }
+#mriqcFuentes li, #mriqcAvisos li { margin: 6px 0; }
 /* Bisturí virtual: el bloque que mira el neurocirujano primero. */
 #bBisturi { border-color: color-mix(in srgb, var(--acento) 55%, var(--linea)); }
 .etq-sim { font-size: 11px; font-weight: 500; color: var(--medio); border: 1px solid var(--medio); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
@@ -175,6 +189,16 @@ a { color: var(--acento); }
         <p>La capa BY usa la rejilla del modelo sin recorte por tejido ni tamaño mínimo. Las distancias, la lateralidad y el DICOM corresponden al mapa descriptivo inicial. No cambian con los controles del visor. Un resultado negativo no excluye función.</p>
         <ul id="disenos"></ul>
         <button type="button" id="guardarEstadistica">Guardar auditoría JSON</button>
+      </details>
+    </section>
+    <section class="bloque" id="bMRIQC" aria-labelledby="mriqcTitulo">
+      <h2 id="mriqcTitulo">Calidad de imagen · MRIQC</h2>
+      <p id="mriqcDescripcion" class="nota">No hay resultados de MRIQC incorporados a este reporte.</p>
+      <div class="tabla"><table id="mriqcTabla" hidden><caption class="nota">Métricas por corrida. Cada valor enlaza al JSON que lo documenta.</caption><thead></thead><tbody></tbody></table></div>
+      <ul id="mriqcAvisos" class="nota" hidden></ul>
+      <details id="mriqcProcedencia" hidden><summary>Archivos de origen y método</summary>
+        <p class="nota">Valores redondeados solo en pantalla. Las copias JSON conservan los valores disponibles y su procedencia. Estas métricas describen la imagen y no establecen por sí solas que un mapa sea interpretable. MRIQC usa su propio procesamiento; su FD y su tSNR no equivalen a las medidas del análisis AFNI.</p>
+        <ul id="mriqcFuentes" class="nota"></ul>
       </details>
     </section>
     <div class="limites" id="limites">
@@ -309,6 +333,62 @@ a { color: var(--acento); }
     tq.insertAdjacentHTML("beforeend", `<tr><td>${q.serie}</td><td class="n">${q.mov}</td><td class="n">${q.censura != null ? q.censura + " %" : "–"}</td><td class="n">${q.gl ?? "–"}</td><td class="n">${q.r_mov != null ? q.r_mov.toFixed(2) : "–"}</td><td><span class="estado ${cl}">${tx}</span></td></tr>`);
   }
   for (const t of R.qc_notas || []) $("qcNotas").insertAdjacentHTML("beforeend", `<li></li>`), $("qcNotas").lastElementChild.textContent = t;
+  mostrarMRIQC(R.mriqc);
+  function mostrarMRIQC(m) {
+    if (!m) return;
+    if (m.descripcion) $("mriqcDescripcion").textContent = m.descripcion;
+    const corridas = m.corridas || [], avisos = [...(m.avisos || [])];
+    const crear = (tag, texto, clase) => {
+      const el = document.createElement(tag);
+      if (texto != null) el.textContent = texto;
+      if (clase) el.className = clase;
+      return el;
+    };
+    const enlace = (ruta, texto) => {
+      if (!/^mriqc\/[a-zA-Z0-9_.-]+\.(json|html)$/.test(ruta || "")) return crear("span", texto);
+      const a = crear("a", texto); a.href = "datos/" + ruta;
+      a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+    };
+    if (corridas.length) {
+      $("mriqcTabla").hidden = false; $("mriqcProcedencia").hidden = false;
+      const cabecera = crear("tr"), titulo = crear("th", "Métrica / unidad");
+      titulo.scope = "col"; cabecera.append(titulo);
+      for (const c of corridas) {
+        const th = crear("th", c.serie || c.corrida, "n"); th.scope = "col";
+        th.append(crear("span", c.version ? "MRIQC " + c.version : "Versión no documentada", "nota"));
+        if (c.html) { const a = enlace(c.html, "Reporte MRIQC"); a.className = "nota"; th.append(a); }
+        cabecera.append(th);
+        const fuente = crear("li", (c.serie || c.corrida) + ": " + c.fuente + ". ");
+        fuente.append(enlace(c.json, "Consultar JSON de métricas")); $("mriqcFuentes").append(fuente);
+        for (const aviso of c.avisos || []) avisos.push((c.serie || c.corrida) + ": " + aviso);
+      }
+      $("mriqcTabla").tHead.append(cabecera);
+      for (const d of m.definiciones || []) {
+        const fila = crear("tr"), nombre = crear("th"), detalle = crear("details"); nombre.scope = "row";
+        detalle.append(crear("summary", d.nombre), crear("p", d.descripcion, "nota"));
+        if (/^https:\/\//.test(d.referencia || "")) {
+          const a = crear("a", "Definición en MRIQC"); a.href = d.referencia; a.target = "_blank"; a.rel = "noopener noreferrer";
+          detalle.append(a);
+        }
+        nombre.append(detalle, crear("span", d.unidad, "nota")); fila.append(nombre);
+        for (const c of corridas) {
+          const metrica = (c.metricas || []).find(x => x.clave === d.clave), td = crear("td", null, "n");
+          const valor = metrica?.valor;
+          td.append(crear("span", typeof valor === "number" && Number.isFinite(valor)
+            ? new Intl.NumberFormat("es-MX", { maximumSignificantDigits: 5 }).format(valor) : "No disponible", "valor"));
+          if (metrica && typeof valor === "number" && Number.isFinite(valor)) {
+            const a = enlace(c.json, "JSON · " + d.clave); a.className = "nota"; a.title = metrica.fuente; td.append(a);
+          }
+          if (d.clave === "fd_perc") td.append(crear("span", Number.isFinite(c.fd_umbral_mm)
+            ? "FD > " + c.fd_umbral_mm + " mm" : "Umbral FD no documentado", "nota"));
+          fila.append(td);
+        }
+        $("mriqcTabla").tBodies[0].append(fila);
+      }
+    }
+    for (const aviso of new Set(avisos)) $("mriqcAvisos").append(crear("li", aviso));
+    $("mriqcAvisos").hidden = !avisos.length;
+  }
   if (R.estructurado) {
     $("bEstruct").hidden = false; $("estruct").textContent = R.estructurado;
     $("copiarEstruct").onclick = async () => { try { await navigator.clipboard.writeText(R.estructurado); $("copiarEstruct").textContent = "Copiado"; } catch { $("copiarEstruct").textContent = "No se pudo copiar"; } };

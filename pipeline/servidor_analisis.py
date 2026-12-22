@@ -315,6 +315,9 @@ class Manejador(http.server.BaseHTTPRequestHandler):
                 m["mano_dominante"] = q["mano_dominante"]
             if q.get("estimulos_comprobados"):
                 m["estimulos_comprobados"] = True
+            for opcion in ("mppca", "mriqc", "corteza", "previa_revisada"):
+                if q.get(opcion) is True:
+                    m[opcion] = True
             if q.get("orden_cortes") in ("ascendente", "descendente", "impares_pares", "pares_impares"):
                 m["orden_cortes"] = q["orden_cortes"]
                 m["multibanda"] = max(1, min(8, int(q.get("multibanda") or 1)))
@@ -336,6 +339,8 @@ class Manejador(http.server.BaseHTTPRequestHandler):
                     m["dwi"] = "entradas/dwi"
                 if os.path.isdir(os.path.join(E, "lesion")):
                     m["lesion"] = "entradas/lesion"
+                    if m.get("previa_revisada") and os.path.isfile(os.path.join(E, "lesion", "mascara_revisada.nii")):
+                        m["origen_lesion"] = "previa_registrada_revisada"
                 elif os.path.isdir(os.path.join(E, "flair")):   # sin lesión dibujada: borrador desde el FLAIR
                     m["lesion"], m["flair"] = "auto", "entradas/flair"
                 if os.path.isdir(os.path.join(E, "bold_inverso")):

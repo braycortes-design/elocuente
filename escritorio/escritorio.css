@@ -1,0 +1,100 @@
+/* La barra de título deja espacio para los controles de macOS. */
+body { display: grid; grid-template-rows: 56px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+header { -webkit-app-region: drag; align-items: center; padding: 0 20px; gap: 18px; }
+.mac header, header { min-width: 0; }
+header nav { order: 1; display: flex; align-self: stretch; gap: clamp(8px, 1vw, 20px); margin-left: clamp(0px, 2vw, 38px); }
+header nav button { color: var(--tenue); font-size: 15px; padding: 2px 5px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; cursor: pointer; }
+header nav button[aria-current] { color: var(--texto); border-color: var(--acento); font-weight: 600; }
+header nav button:hover { color: var(--acento); }
+header #guardado, header .tema { order: 2; }
+header #guardado { margin-left: auto; max-width: 18vw; }
+header #guardado:empty + .tema { margin-left: auto; }
+body > iframe { display: block; width: 100%; height: 100%; min-height: 0; border: none; }
+body:has(iframe:not([hidden])) #guardado { visibility: hidden; }
+#vista + #conexion { margin: 12px 0 0; font-size: 13px; }
+@media (max-width: 1100px) { header .firma { display: none; } }
+.mac header { padding-left: 96px; }
+header button { -webkit-app-region: no-drag; }
+header h1 { display: flex; align-items: center; letter-spacing: -.025em; }
+header .firma { font-size: 13px; color: var(--tenue); border-left: 1px solid var(--linea); padding-left: 16px; }
+main { min-height: 0; grid-template-columns: clamp(222px, 19vw, 285px) minmax(0,1fr) clamp(330px, 27vw, 395px); }
+section { max-height: none; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--borde-fuerte) transparent; }
+section:first-child { background: var(--panel); padding: 0 12px 16px; }
+section:first-child > .fila:first-child { position: sticky; z-index: 1; top: 0; background: var(--panel); padding: 16px 0 10px; }
+section:nth-child(2) { padding: 25px clamp(16px, 2.2vw, 38px); }
+section:last-child { padding: 20px 18px; }
+body :is(button.b, button.tema, #lista button.par, input, textarea, select, #linea, .recuadro, .item, .grupo, .bloque-ed, .aviso-base, .monitores, .pestanas button, #vista, .chip) { border-radius: 2px; }
+#lista .grupo-l { margin: 20px 10px 7px; font-weight: 600; }
+#lista button.par { padding: 8px 10px; font-size: 14px; margin: 0; }
+#lista button.par.sel { background: var(--hover); border-color: transparent; box-shadow: inset 3px 0 var(--acento); }
+#bNuevo { width: 100%; font-weight: 600; padding-block: 10px; }
+#nombre { font-size: 25px; letter-spacing: -.02em; }
+#avisoBase { margin: 25px 0 20px; padding-top: 18px; border-top: 1px solid var(--linea); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+#avisoBase h2 { margin: 0; font-size: 14px; }
+#consigna { grid-column: 1 / -1; white-space: pre-line; font-size: 17px; line-height: 1.5; margin: 0; }
+#tabla td { padding-block: 11px; }
+#aInicio { min-width: 0; }
+label.c:has(#aInicio) { grid-template-columns: 1fr 184px; }
+label.c #aInicio { width: 184px; }
+#editor .ed-sec > * { border-radius: 2px; }
+.desc { font-size: 15px; line-height: 1.5; }
+#conexion, #guardado { font-size: 13px; }
+#conexion { margin-left: auto; }
+#guardado { margin: 0; }
+#guardado:empty { display: none; }
+#seleccion { display: grid; gap: 6px; color: var(--tenue); font-size: 13px; }
+#destino { max-width: 100%; width: 100%; padding: 7px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); font-size: 14px; }
+#vista { margin-top: 16px; }
+#estadoTxt { font-weight: 600; }
+#bProyectar, #bAbrir { flex: auto; }
+#bCompleta { width: 100%; }
+button.b.prim { font-weight: 600; }
+.cifra .v, .vivo .v { font-variant-numeric: tabular-nums; }
+#guardado, .nota, .desc, #estadoSub, #infoPantalla { text-wrap: pretty; }
+@media (max-width: 1140px) {
+  main { grid-template-columns: 205px minmax(0,1fr) 312px; }
+  section:last-child { padding: 16px 12px; }
+  button.b { padding: 7px 9px; }
+  .cifras { gap: 16px; }
+}
+
+/* Portada local. El símbolo y la insignia conservan las capas originales. */
+#splash {
+  --marca-barra: #eef6f6; --marca-nodo: #ffb24d; --marca-haz: #62c9cc; --marca-anillo: #0d171b;
+  background: radial-gradient(ellipse at 45% 51%, #102126, #0b1216 62%, #080e11);
+  color: #eef6f6; overflow: hidden; user-select: none;
+  animation: sp-salir .36s ease 2.82s forwards;
+}
+#splash .fibras {
+  position: absolute; inset: 0; width: 100%; height: 100%; fill: none;
+  stroke: #54b8be; stroke-width: .85; pointer-events: none;
+  animation: sp-entra .65s ease-out both;
+}
+#splash .impulso {
+  stroke: #f7ac46; stroke-width: 1.6; stroke-opacity: .86;
+  stroke-linecap: round; stroke-dasharray: 64 2600;
+  animation: conduccion 2.1s cubic-bezier(.33,0,.16,1) both;
+}
+@keyframes conduccion { from { stroke-dashoffset: 88; } to { stroke-dashoffset: -1990; } }
+#splash .sp-lockup { position: relative; gap: 20px; }
+#splash .marca.sp { width: clamp(120px, 12vw, 176px); height: auto; }
+#splash .sp-nombre { color: inherit; font-size: clamp(64px, 6vw, 92px); font-weight: 600; letter-spacing: -.035em; }
+#splash .sp-nombre span {
+  transform: translateY(7px); animation: sp-letra .4s cubic-bezier(.17,.7,.29,1) forwards;
+  animation-delay: calc(.28s + var(--k) * .065s);
+}
+#splash .sp-firma {
+  font-size: clamp(17px, 1.4vw, 22px); letter-spacing: -.01em; color: #bac9cd;
+  gap: 13px; margin: 12px 0 0 4px; animation-delay: .94s;
+}
+#splash .rc { width: 62px; height: 62px; margin: -6px; }
+#splash .rc .rc-fondo { animation-delay: .95s; }
+#splash .rc-anillo { animation-delay: .98s; }
+#splash .rc .rc-anillo2 { animation-delay: 1.06s; }
+#splash .rc-cerebro, #splash .rc .rc-corte { animation-delay: 1.14s; }
+#splash .rc-disco { animation-delay: 1.24s; }
+#splash .rc-deco, #splash .rc-letras { animation-delay: 1.35s; }
+@media (prefers-reduced-motion: reduce) {
+  #splash .impulso { display: none; }
+  #splash { animation: sp-salir .16s ease .78s forwards; }
+}

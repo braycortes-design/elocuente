@@ -7,23 +7,25 @@ MRIQC 24.0.2 vive en ~/venvs/mriqc. En ARM necesita tres cosas que no trae solo:
   - AFNI en el PATH.
 
 Escribe en <caso>/mriqc los reportes HTML de MRIQC y mriqc_resumen.json con las métricas clave por corrida
-(tSNR crudo, FD medio, % de volúmenes con FD > 0.2 mm, DVARS, AOR, AQI, GSR, FWHM). Tarda unos 2 min por corrida.
+(tSNR de MRIQC, FD medio, porcentaje sobre su umbral de FD, DVARS, AOR, AQI, GSR, FWHM).
+Si el caso ya tiene reporte, actualiza su bloque MRIQC sin repetir el análisis de mapas.
 
 Uso: python mriqc_caso.py <carpeta del caso> [--nprocs 16]
 """
 import argparse
-import glob
 import json
 import os
 import shutil
 import subprocess
 import sys
 
+if __package__:
+    from .mriqc_reporte import preparar_mriqc, actualizar_mriqc_reporte
+else:
+    from mriqc_reporte import preparar_mriqc, actualizar_mriqc_reporte
+
 H = os.path.expanduser("~")
 MRIQC = f"{H}/venvs/mriqc/bin/mriqc"
-CLAVES = {"tsnr": "tSNR crudo", "fd_mean": "FD medio (mm)", "fd_perc": "% FD > 0.2 mm", "dvars_std": "DVARS estandarizado",
-          "aor": "fracción de atípicos (AOR)", "aqi": "índice de calidad (AQI)", "gsr_y": "fantasma (GSR y)",
-          "fwhm_avg": "suavidad intrínseca FWHM (vóx)"}
 
 
 def main():
@@ -36,21 +38,25 @@ def main():
     sal, trabajo = os.path.join(a.caso, "mriqc"), os.path.join(a.caso, "mriqc_trabajo")
     env = dict(os.environ, FREESURFER_HOME=f"{H}/opt/mriqc_fs",
                PATH=f"{H}/venvs/mriqc/bin:{H}/opt/ants-2.6.5/bin:{H}/abin:" + os.environ["PATH"])
-    r = subprocess.run([MRIQC, bids, sal, "participant", "-m", "bold", "--no-sub", "--nprocs", str(a.nprocs),
+    r = subprocess.run([MRIQC, bids, sal, "participant", "-m", "bold", "--no-sub", "--notrack", "--nprocs", str(a.nprocs),
                         "--omp-nthreads", str(max(1, a.nprocs // 2)), "-w", trabajo], env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if r.returncode:
         sys.exit("MRIQC falló:\n" + r.stderr[-2000:])
     shutil.rmtree(trabajo, ignore_errors=True)
-    corridas = []
-    for js in sorted(glob.glob(os.path.join(sal, "sub-*", "func", "*_bold.json"))):
-        d = json.load(open(js))
-        nombre = os.path.basename(js).replace("_bold.json", "")
-        html = nombre + "_bold.html"
-        corridas.append({"corrida": nombre, "html": html if os.path.exists(os.path.join(sal, html)) else None,
-                         **{k: round(float(d[k]), 3) for k in CLAVES if isinstance(d.get(k), (int, float))}})
-    res = {"version": "MRIQC 24.0.2", "etiquetas": CLAVES, "corridas": corridas}
-    json.dump(res, open(os.path.join(sal, "mriqc_resumen.json"), "w"), ensure_ascii=False, indent=1)
+    res = preparar_mriqc(sal)
+    # Conservar los campos que consumían los lectores del resumen anterior.
+    res["version"] = res["versiones"][0] if len(res["versiones"]) == 1 else None
+    res["etiquetas"] = {d["clave"]: d["nombre"] for d in res["definiciones"]}
+    for corrida in res["corridas"]:
+        corrida.update({m["clave"]: m["valor"] for m in corrida["metricas"] if m["valor"] is not None})
+    resumen = os.path.join(sal, "mriqc_resumen.json")
+    if os.path.isfile(resumen):
+        from datetime import datetime
+        shutil.copy2(resumen, resumen + ".bak_mriqc_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f"))
+    with open(resumen, "w", encoding="utf-8") as archivo:
+        json.dump(res, archivo, ensure_ascii=False, indent=2, allow_nan=False)
+    actualizar_mriqc_reporte(a.caso)
     print(json.dumps(res, ensure_ascii=False))
 
 

@@ -13,7 +13,8 @@ Uso:
   python fmri_tareas.py --bids DIR --sub 07 --ses test --task fingerfootlips --out DIR \
       [--nombres Finger=Dedos,Foot=Pie,Lips=Labios] [--hilos 5]
 """
-import argparse, glob, json, os, re, shutil, subprocess, sys
+import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
+from pathlib import Path
 import numpy as np
 import nibabel as nib
 
@@ -130,6 +131,59 @@ def revision_afni(res, subj):
     return rev
 
 
+def base_afni(c):
+    return f"BLOCK({c['dur']:g},1)" if c["dur"] else "dmBLOCK(1)"
+
+
+def derivadas_temporales(stim, conds, n, tr, nquitar, env, log):
+    """Deriva cada columna BLOCK/dmBLOCK antes de la censura, con el TR en segundos.
+
+    AFNI aplica el mismo ajuste del origen al retirar los volúmenes iniciales.
+    Las derivadas entran como regresores de ajuste (-ortvec), con peso cero
+    en los contrastes. Se conserva el modelo de amplitud de cada condición.
+    """
+    nfinal = n - nquitar
+    if nfinal < 3:
+        raise ValueError("Faltan volúmenes para estimar el cambio temporal de la respuesta.")
+    with tempfile.TemporaryDirectory(dir=stim) as tmp, open(log, "a") as registro:
+        def ejecutar(args):
+            subprocess.run(args, cwd=tmp, env=env, check=True, stdout=registro, stderr=subprocess.STDOUT)
+        cmd = ["3dDeconvolve", "-nodata", str(nfinal), str(tr), "-polort", "-1", "-num_stimts", str(len(conds))]
+        for i, c in enumerate(conds, 1):
+            archivo = f"condicion{i}.1D"
+            ejecutar(["timing_tool.py", "-add_offset", f"{-nquitar * tr:g}", "-timing",
+                      os.path.join(stim, c["lab"] + ".1D"), "-write_timing", archivo])
+            cmd += ["-stim_times" if c["dur"] else "-stim_times_AM1", str(i), archivo, base_afni(c)]
+        ejecutar(cmd + ["-x1D", "base.xmat.1D", "-x1D_stop"])
+        x = np.loadtxt(os.path.join(tmp, "base.xmat.1D"), ndmin=2)
+    if x.shape != (nfinal, len(conds)) or not np.isfinite(x).all():
+        raise ValueError("La matriz de estímulos de AFNI es incompatible con la duración de la corrida.")
+    d = np.gradient(x, tr, axis=0)
+    # AFNI centra los vectores de ajuste. Una respuesta que llega hasta el
+    # último volumen puede dejar una media no nula antes del centrado.
+    d -= d.mean(axis=0)
+    modelo = np.column_stack((np.ones(nfinal), x, d))
+    if np.linalg.matrix_rank(modelo) != modelo.shape[1]:
+        raise ValueError("Diseño de rango insuficiente con derivadas temporales. Revisa eventos y duración.")
+    np.savetxt(os.path.join(stim, "dHRF.1D"), d, fmt="%.10g")
+    return x, d
+
+
+def verificar_derivadas(ruta, conds, x, d):
+    """Comprueba en la matriz sin censura que estímulos y derivadas comparten origen."""
+    with open(ruta) as f:
+        cabecera = next((line for line in f if "ColumnLabels" in line), "")
+    if '"' not in cabecera:
+        raise ValueError("Faltan las etiquetas de la matriz de diseño de AFNI.")
+    etiquetas = [s.strip() for s in cabecera.split('"')[1].split(";")]
+    matriz = np.loadtxt(ruta, ndmin=2)
+    for i, c in enumerate(conds):
+        for etiqueta, valores in [(c["lab"] + "#0", x[:, i]), (f"dHRF[{i}]#0", d[:, i])]:
+            if (etiquetas.count(etiqueta) != 1 or len(matriz) != len(valores)
+                    or not np.allclose(matriz[:, etiquetas.index(etiqueta)], valores, rtol=2e-5, atol=1e-7)):
+                raise ValueError("El diseño final de AFNI no concuerda con la derivada temporal prevista.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bids", required=True); ap.add_argument("--sub", required=True)
@@ -149,7 +203,8 @@ def main():
     # AFNI_LEFT_IS_LEFT=NO: las imágenes del control de calidad de AFNI en convención radiológica, como el reporte,
     # aunque el ~/.afnirc de la máquina diga otra cosa.
     env = dict(os.environ, OMP_NUM_THREADS=str(a.hilos), AFNI_LEFT_IS_LEFT="NO", AFNI_ENVIRON_WARNINGS="NO",
-               PATH=os.path.expanduser("~/abin") + ":" + os.path.dirname(sys.executable) + ":" + os.environ["PATH"])
+               PATH=os.pathsep.join((os.environ.get("SUITE_AFNI", os.path.expanduser("~/abin")),
+                                     os.path.dirname(sys.executable), os.environ["PATH"])))
     # (los scripts de AFNI usan "#!/usr/bin/env python": bajo systemd no hay python en el PATH)
 
     bold = bids_archivo(bids, a.sub, a.ses, a.task, "_bold.nii.gz", "func")
@@ -159,7 +214,7 @@ def main():
     js_f = heredado(bids, a.sub, a.ses, a.task, "_bold.json")
     if not (bold and t1 and ev_f):
         sys.exit(f"faltan archivos: bold={bold} t1={t1} events={ev_f}")
-    meta = json.load(open(js_f)) if js_f else {}
+    meta = json.loads(Path(js_f).read_text()) if js_f else {}
     img = nib.load(bold)
     TR = diseno.tr_segundos(img, meta)
     tiempos = diseno.cortes_afni(img, meta, TR)
@@ -183,14 +238,14 @@ def main():
         c["dur"] = durs[0] if len(durs) == 1 else None
         if c["dur"] is None:   # duraciones variables → married timing
             ons = [f'{e["onset"]}:{e["duration"]}' for e in eventos if e["trial_type"] == c["tipo"]]
-        open(f"{stim}/{c['lab']}.1D", "w").write(" ".join(ons) + "\n")
-    # Tiempo de corte: sólo con el orden real. Philips no lo guarda en el DICOM; sin él, 3dTshift sólo copiaría la
-    # serie, así que se quita el bloque y el resumen lo declara (COBIDAS pide reportarlo).
+        Path(stim, c["lab"] + ".1D").write_text(" ".join(ons) + "\n")
+    # Sólo se corrigen los tiempos cuando el JSON los trae o la suite los ha
+    # calculado a partir del orden declarado. La derivada se documenta aparte.
     tpat, bloques = "", "align volreg blur mask scale regress"
     st = {"corregido": False, "fuente": None,
-          "motivo": "el DICOM no trae el orden de cortes y el caso no lo declara"}
+          "motivo": "faltan tiempos por corte y el caso no declara el orden de adquisición"}
     if tiempos:
-        open(f"{stim}/slice_times.1D", "w").write(" ".join(f"{t:.6f}" for t in tiempos) + "\n")
+        Path(stim, "slice_times.1D").write_text(" ".join(f"{t:.6f}" for t in tiempos) + "\n")
         tpat = f"-tshift_opts_ts -tpattern @{stim}/slice_times.1D"
         bloques = "tshift " + bloques
         st = {"corregido": True, "fuente": meta.get("SliceTimingFuente") or "JSON BIDS", "motivo": None}
@@ -204,18 +259,26 @@ def main():
         dist = {"corregida": True, "metodo": "AFNI blip (3dQwarp -plusminus) con dinámicas de fase invertida", "motivo": None}
 
     # RETROICOR por volumen como regresores de ruido; se recortan los volúmenes quitados al inicio.
-    fisio = ""
+    ajustes = []
     if a.retroicor:
         R_ = np.loadtxt(a.retroicor, ndmin=2)
         if len(R_) != img.shape[3] or not np.isfinite(R_).all():
             raise ValueError("RETROICOR requiere una fila finita por volumen almacenado.")
         R_ = R_[nquitar:]
         np.savetxt(f"{stim}/retroicor.1D", R_ - R_.mean(0), fmt="%.6f")
-        fisio = f"-regress_extra_ortvec {stim}/retroicor.1D -regress_extra_ortvec_labels retroicor "
+        ajustes.append("retroicor")
+
+    if not tiempos:
+        x, d = derivadas_temporales(stim, conds, img.shape[3], TR, nquitar, env, log)
+        ajustes.append("dHRF")
+    ortvec = ""
+    if ajustes:
+        ortvec = "-regress_extra_ortvec " + " ".join(f"{stim}/{a_}.1D" for a_ in ajustes)
+        ortvec += " -regress_extra_ortvec_labels " + " ".join(ajustes) + " "
 
     stim_args = " ".join(f"{stim}/{c['lab']}.1D" for c in conds)
     labels = " ".join(c["lab"] for c in conds)
-    basis = " ".join(f"'BLOCK({c['dur']:g},1)'" if c["dur"] else "'dmBLOCK(1)'" for c in conds)
+    basis = " ".join(f"'{base_afni(c)}'" for c in conds)
     stim_types = " ".join("times" if c["dur"] else "AM1" for c in conds)
     glts = []
     for contraste in plan:
@@ -238,18 +301,25 @@ afni_proc.py -subj_id {etiqueta(sid)} -script proc.afni -scr_overwrite -out_dir 
   -regress_stim_times {stim_args} -regress_stim_labels {labels} \\
   -regress_basis_multi {basis} -regress_stim_types {stim_types} \\
   -regress_stim_times_offset {-nquitar * TR:g} \\
-  -regress_motion_per_run -regress_censor_motion 0.3 -regress_censor_outliers 0.05 {fisio}\\
+  -regress_motion_per_run -regress_censor_motion 0.3 -regress_censor_outliers 0.05 {ortvec}\\
   -regress_opts_3dD -jobs {a.hilos} {' '.join(glts)} \\
   -regress_reml_exec -regress_compute_fitts -regress_make_ideal_sum sum_ideal.1D \\
   -regress_est_blur_epits -regress_est_blur_errts -regress_run_clustsim no \\
   -html_review_style pythonic -execute
 """
-    open(f"{O}/afni_proc.tcsh", "w").write(script)
+    Path(O, "afni_proc.tcsh").write_text(script)
     sh(f"tcsh {O}/afni_proc.tcsh", log, env)
     subj = etiqueta(sid)
     stats_h = glob.glob(f"{res}/stats.{subj}_REML+orig.HEAD")
     if not stats_h:
         raise RuntimeError(f"afni_proc no produjo stats REML; ver {log}")
+    if not tiempos:
+        verificar_derivadas(f"{res}/X.nocensor.xmat.1D", conds, x, d)
+        st["derivada_temporal"] = {
+            "condiciones": [c["lab"] for c in conds],
+            "metodo": "Gradiente temporal por segundo de cada condición de 3dDeconvolve, centrado antes de censurar.",
+            "fuente": "afni/X.nocensor.xmat.1D, columnas dHRF de ajuste sin peso en los contrastes",
+        }
 
     # NIfTI para nilearn/figuras/visor
     for src, dst in [(f"stats.{subj}_REML+orig", "stats.nii.gz"), (f"anat_final.{subj}+orig", "anat.nii.gz"),
