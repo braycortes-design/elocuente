@@ -1,5 +1,5 @@
 // Puente entre la anatomía de referencia, el formulario y el plan existente.
-window.iniciarAtlas = function(abrirConsola) {
+window.iniciarAtlas = function() {
   "use strict";
   const $ = id => document.getElementById(id), datos = window.AtlasDatos;
   // Orden de la tabla de aparc.a2009s de fsaverage6, compartido por lh y rh.
@@ -278,32 +278,13 @@ window.iniciarAtlas = function(abrirConsola) {
     return el;
   }
   function resumir(caso, plan) {
-    const tareas = $("atlasTareas"), haces = $("atlasHaces");
-    tareas.replaceChildren(); haces.replaceChildren();
+    const haces = $("atlasHaces");
+    haces.replaceChildren();
     if (!caso.regiones.length) {
-      tareas.textContent = "Marca un punto en el atlas o selecciona las regiones que toca la lesión.";
       haces.textContent = "Aquí verás qué vías revisar y cuáles requieren otra herramienta.";
       $("atlasNota").textContent = "Las sugerencias también dependen de los datos del caso y del tiempo disponible.";
       return;
     }
-    for (const f of plan.fmri) {
-      const contenido = document.createElement("details"), titulo = document.createElement("summary");
-      titulo.textContent = f.par.nombre;
-      const motivo = document.createElement("p");
-      motivo.textContent = [f.motivo, f.adaptacion].filter(Boolean).join(" ");
-      contenido.append(titulo, motivo);
-      const abrir = document.createElement("button");
-      abrir.dataset.tarea = f.id;
-      abrir.textContent = f.omitida ? "Omitida" : "Abrir ↗";
-      abrir.title = f.omitida ? "Omitida por tiempo" : "Abrir en la consola";
-      abrir.setAttribute("aria-label", abrir.title + " · " + f.par.nombre);
-      abrir.disabled = !!f.omitida;
-      abrir.onclick = () => abrirConsola(f.id);
-      const filaTarea = document.createElement("div");
-      filaTarea.append(contenido, abrir);
-      tareas.append(filaTarea);
-    }
-    if (!tareas.childElementCount) tareas.textContent = "Sin tareas propuestas. Revisa los avisos del caso.";
     for (const h of [...(plan.dti?.haces || []), ...(plan.dti?.externos || [])]) {
       // La etapa de DTI incluye CST y AF de rutina. Aquí sólo se muestran los vinculados a la topografía.
       const zonas = h.regiones.filter(r => caso.regiones.includes(r));
@@ -318,7 +299,7 @@ window.iniciarAtlas = function(abrirConsola) {
       haces.append(el);
     }
     if (!haces.childElementCount) haces.textContent = "Sin tractos asociados por las reglas actuales.";
-    $("atlasNota").textContent = "Pulsa el nombre de cada tarea para ver el motivo. El Copiloto sugiere vías por topografía, sin reconstruir fibras.";
+    $("atlasNota").textContent = "El Copiloto sugiere vías por topografía, sin reconstruir fibras.";
   }
   const ampliar = $("atlasAmpliar");
   function tamano(grande) {

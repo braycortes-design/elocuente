@@ -40,7 +40,7 @@ La consola queda en `https://<máquina>.<red>.ts.net:8791/app/`. Sin HTTPS, se s
 
 | Carpeta | Contenido |
 |---|---|
-| [`app/`](../app/) | Interfaz web: consola (`index.html`), ventana del paciente, copiloto, página de análisis, `servir.py` y el manual (`LEEME.txt`). |
+| [`app/`](../app/) | Interfaz web: consola (`index.html`), ventana del paciente, copiloto, página de análisis, `servir.py` y el manual (`LEEME.txt`). `rutina.js` lleva las tareas del plan a la consola y `equipo.js` guarda los tiempos del resonador y los lee de un DICOM o de una ExamCard. |
 | [`pipeline/`](../pipeline/) | Servidor de análisis, `suite.py` y sus etapas: `qc_bold`, `enmascarar`, `p2_lateralidad`, `p3_tractos`, `p4_dicom`, `p5_reporte`, `p6_bisturi`, `p7_reposo`, `p9_fsl` (segunda vía con FSL FEAT). |
 | [`tareas/`](../tareas/) | GLM de tareas con AFNI, figuras, visor y reporte de nilearn. |
 | [`caja_trigger/`](../caja_trigger/) | Esquema, lista de piezas y firmware de la caja de sincronía. |

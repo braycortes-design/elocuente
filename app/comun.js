@@ -240,5 +240,13 @@ window.PF = (function () {
     return s.join(", ");
   }
 
-  return { compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
+  // Dominio de la tarea: el que declara el paradigma o, si no lo dice, el que sugiere su nombre.
+  const DOMINIOS = { motor: "Motor", lenguaje: "Lenguaje", visual: "Visual", reposo: "Reposo" };
+  function dominio(par) {
+    const d = par.clinico?.dominio, n = par.nombre || "";
+    if (Object.hasOwn(DOMINIOS, d || "")) return d;
+    return /leng|palabra|verbo|rima|oraci|ant[oó]nim|fluencia|sem[aá]ntic|fonol/i.test(n) ? "lenguaje" : /reposo|resting/i.test(n) ? "reposo" : /visual|tablero/i.test(n) ? "visual" : "motor";
+  }
+
+  return { DOMINIOS, dominio, compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
 })();

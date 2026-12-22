@@ -1,6 +1,6 @@
 # Elocuente para Mac y Windows
 
-La versión 0.8.0 añade una revisión antes del paciente, el desempeño en vivo de las tareas con botones y la comparación de triggers con dinámicas. También permite preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
+La versión 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Prequirúrgico** a **Paradigmas**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
 
 ## Instalación
 
@@ -85,11 +85,27 @@ La marca señala un vértice de la plantilla fsaverage6 con etiquetas de Destrie
 
 En **Prequirúrgico**, pulsa **Nuevo** para empezar sin regiones seleccionadas. Elige equipo, indicación, hemisferio y las regiones de **Topografía de la lesión**. Revisa las características del paciente y el tiempo disponible. El Copiloto muestra las tareas, sus motivos, los tiempos y las posibles adaptaciones según las reglas actuales de la suite. Las propuestas y las estimaciones del modelo requieren revisión profesional.
 
-**Guardar como…** conserva los ajustes del formulario en este equipo. Elige un nombre descriptivo sin identificadores. **Descargar plan** guarda el plan de procesamiento en JSON. **Abrir en la consola** carga el paradigma y el TR del equipo. También puedes **Crear ensayo corto**. Termina o detén la corrida antes de cambiar de sección.
+**Guardar como…** conserva los ajustes del formulario en este equipo. Elige un nombre descriptivo sin identificadores. **Descargar plan** guarda el plan de procesamiento en JSON. **Abrir** carga una sola tarea con el TR del equipo. También puedes **Crear ensayo corto**. Termina o detén la corrida antes de cambiar de sección.
+
+### Cargar la rutina en Paradigmas
+
+1. En **Prequirúrgico**, marca las regiones. La columna derecha muestra la **Rutina de fMRI** con las tareas que proponen las reglas. Quita las que no quieras, elige una o dos corridas y cambia el orden con **Subir**. En **Agregar otro paradigma…** están la biblioteca y los tuyos.
+2. Pulsa **Cargar rutina en Paradigmas**. La lista queda arriba a la izquierda, con la primera tarea lista y el TR del equipo. Al terminar cada corrida, la consola dice cuál sigue. El avance es de cada participante y las corridas simuladas no cuentan como hechas.
+3. **Guardar en archivo** lleva la rutina a otra computadora, con tus paradigmas dentro. Allí usa **Abrir paradigma o rutina**. También abre los planes descargados con versiones anteriores. Los protocolos guardados se eligen en Paradigmas sin pasar por Prequirúrgico.
+
+Para que un paradigma tuyo entre solo, ábrelo en el editor y marca en **Qué evalúa** las regiones que explora. Un protocolo guardado conserva las tareas que tenía aunque después crees otros paradigmas. Si cambias sus regiones, se vuelven a considerar todos.
+
+### Tiempos y parámetros del resonador
+
+Elocuente no se conecta al resonador. La duración de cada tarea sale de sus bloques, y las dinámicas salen de dividirla entre el TR. Lo demás está en **Tiempos y parámetros de tu equipo**, debajo del orden de la sesión, y cada valor dice de dónde sale. Los marcados con ≈ son estimados que venían en la app.
+
+Puedes corregirlos a mano, pulsar **Leer una ExamCard** y elegir el archivo `.ExamCard` exportado de la consola, o pulsar **Leer de un estudio** y elegir una carpeta DICOM de ese mismo equipo. La app lee las cabeceras en tu computadora, propone a qué corresponde cada serie y espera tu confirmación. Toma el TR, el TE, el vóxel, los cortes y la duración real. No guarda el nombre, el expediente ni la fecha. El arranque del BOLD se calcula restando a la duración de la serie sus dinámicas por el TR.
+
+La ExamCard dice además si la sincronía externa está apagada, cuántos dummies y dinámicas trae y si los cortes alcanzan a cubrir el cerebro. La app lo avisa antes de usar los valores. El perfil del Ambition X sale de la ExamCard de ejemplo de Philips para 1.5 T, versión 12.2. Si tu equipo usa otra, léela aquí.
 
 ## Más paradigmas
 
-La biblioteca incluye 12 plantillas clínicas y 3 ejemplos, algunos con tareas similares. Usa **Duplicar y editar** o **+ Nuevo paradigma** para preparar otra versión con texto, imágenes o audio. **Exportar** guarda un JSON de Elocuente. **Importar** lo añade a «Mis paradigmas». Usa este método para pasar tus propios paradigmas del navegador a la app o de una computadora a otra.
+La biblioteca incluye 12 plantillas clínicas y 3 ejemplos, algunos con tareas similares. Usa **Duplicar y editar** o **+ Nuevo paradigma** para preparar otra versión con texto, imágenes o audio. **Exportar** guarda un JSON de Elocuente. **Abrir paradigma o rutina** lo añade a «Mis paradigmas». Usa este método para pasar tus propios paradigmas del navegador a la app o de una computadora a otra.
 
 ## Postproceso
 

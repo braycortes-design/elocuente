@@ -10,6 +10,7 @@ casos/
 *.nii
 *.nii.gz
 *.dcm
+*.ExamCard
 *.tck
 *.eloc
 demo/reporte/datos/

@@ -105,7 +105,7 @@ def modulo(html, pagina):
         html = html.replace("Imprimir hoja del técnico", "Hoja del técnico")
         html = html.replace("Imprimir guion del paciente", "Guion del paciente")
         html = html.replace('<h2 style="margin-top:16px">fMRI</h2>',
-                            '<h2 style="margin-top:16px">Paradigmas sugeridos</h2>'
+                            '<h2 style="margin-top:16px">Detalle de cada tarea</h2>'
                             '<p class="nota">Propuesta para revisión. Las estimaciones de potencia provienen del modelo de diseño de la suite.</p>')
     else:
         html = cambiar(html, r'<button class="b prim" id="bAbrir">',
@@ -171,7 +171,7 @@ def preparar(base):
         shutil.copyfile(AQUI / f, web / f)
     # Lista explícita. No se copian respaldos, otros sitios ni configuración del servidor.
     for f in ["tema.js", "tema.css", "marca.js", "comun.js", "lumina.js", "editor.js", "almacen.js",
-              "paradigmas.js", "paradigmas_clinicos.js", "copiloto_reglas.js", "motor_diseno.js",
+              "paradigmas.js", "paradigmas_clinicos.js", "copiloto_reglas.js", "equipo.js", "rutina.js", "motor_diseno.js",
               "atlas.js", "atlas_visor.js", "atlas_datos.js", "atlas.css", "FreeSurfer.txt",
               "fuentes/atkinson.css", "fuentes/OFL.txt",
               "marca/favicon.svg", "marca/app-192.png", "marca/app-512.png",

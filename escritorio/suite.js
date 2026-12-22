@@ -17,12 +17,13 @@
       alert("Termina o detén la corrida antes de cambiar de sección.");
       return;
     }
+    const guardado = guardarPendiente(); // Prequirúrgico lee los paradigmas propios del disco
     for (const [id, archivo] of Object.entries(modulos)) {
       const marco = $(id);
       marco.hidden = nombre !== id;
       if (!marco.hidden) {
         if (!marco.hasAttribute("src")) marco.src = archivo;
-        else marco.contentWindow.alMostrar?.();
+        else guardado.then(() => marco.contentWindow.alMostrar?.());
       } else if (marco.hasAttribute("src")) marco.contentWindow.alOcultar?.();
     }
     $("paradigmas").hidden = nombre !== "paradigmas";
@@ -51,7 +52,8 @@
     if (enCurso() || $("protocolo").hidden) return false;
     const par = base().find(p => p.id === id) || guardados.find(p => p.id === id);
     if (!par) return false;
-    if (!par.base && !propios.some(p => p.id === id)) propios.push(par);
+    // Un ensayo o una rutina pueden traer varios paradigmas guardados desde Prequirúrgico.
+    for (const g of guardados) if (!propios.some(p => p.id === g.id)) propios.push(g);
     clearTimeout(tCargar);
     ponerAjustes({ tr });
     localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes()));

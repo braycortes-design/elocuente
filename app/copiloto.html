@@ -75,6 +75,24 @@
   .nota { font-size: 13px; color: var(--tenue); line-height: 1.45; }
   kbd { font-family: inherit; border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--campo); font-size: 13px; }
   .escuchando { outline: 3px solid var(--sel); }
+  #panelRutina { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--linea); }
+  #panelRutina h2 { font-size: 17px; color: var(--texto); }
+  #rutinaAgregar { width: 100%; padding: 6px 7px; font: inherit; font-size: 14px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+  #atlasTareas > div > input { margin: 2px 0 0; accent-color: var(--acento); }
+  #atlasTareas .datos { grid-column: 2 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 5px; font-size: 13px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+  #atlasTareas .datos select { font: inherit; padding: 1px 3px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+  #atlasTareas .fuera summary { color: var(--tenue); }
+  table.p th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--tenue); padding: 4px 6px; border-bottom: 1px solid var(--linea); }
+  table.tiempos td { vertical-align: middle; } .tiempos .est { color: var(--medio); }
+  .tiempos input { width: 74px; font: inherit; padding: 4px 6px; text-align: right; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); font-variant-numeric: tabular-nums; }
+  .tiempos input[aria-invalid] { border-color: var(--alerta); }
+  #dDicom { width: min(720px, 92vw); max-height: 84vh; overflow: auto; padding: 24px; background: var(--panel); color: var(--texto); border: 1px solid var(--borde-fuerte); }
+  #dDicom::backdrop { background: #020608a8; } #dDicom:focus { outline: none; }
+  #dicomSeries > div { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
+  #dicomSeries .q { display: block; font-size: 13px; color: var(--tenue); margin-top: 2px; }
+  #dicomSeries .aviso { color: var(--texto); }
+  #dicomSeries select { font: inherit; font-size: 14px; padding: 6px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+  .nota.mal { color: var(--alerta); }
   #hoja { display: none; }
   @media print {
     header, main { display: none !important; }
@@ -165,13 +183,27 @@
     </div>
     <p id="atlasFallo" class="nota" hidden>El atlas no está disponible. Selecciona las regiones en el formulario.</p>
     <div class="cifras">
-      <div class="cifra"><div class="v" id="cSesion">—</div><div class="e">minutos de sesión</div></div>
+      <div class="cifra"><div class="v" id="cSesion">—</div><div class="e" id="eSesion">minutos de sesión</div></div>
       <div class="cifra"><div class="v" id="cCorridas">—</div><div class="e">corridas de fMRI</div></div>
       <div class="cifra"><div class="v" id="cFmri">—</div><div class="e">minutos de fMRI</div></div>
     </div>
     <h2>Orden de la sesión</h2>
     <ol class="sesion" id="sesion"></ol>
+    <p class="nota" id="notaSesion" hidden>≈ es un tiempo estimado, no de tu resonador. Corrígelo en la tabla de abajo.</p>
     <ul class="avisos" id="avisosCaso"></ul>
+    <h2 id="tiempos" style="margin-top:22px">Tiempos y parámetros de tu equipo</h2>
+    <p class="nota">Elocuente no se conecta al resonador. Lo que dura cada tarea sale de sus bloques y del TR. Lo demás es un estimado hasta que lo corrijas o lo leas de una ExamCard o de un estudio tuyo.</p>
+    <table class="p tiempos"><thead><tr><th>Secuencia</th><th>Valor</th><th>De dónde sale</th></tr></thead><tbody id="tablaTiempos"></tbody></table>
+    <div class="fila"><button class="b" id="bFicha" type="button">Leer una ExamCard</button><button class="b" id="bDicom" type="button">Leer de un estudio (DICOM)</button><button class="b chico" id="bFabrica" type="button">Volver a los valores de partida</button></div>
+    <input type="file" id="carpetaDicom" webkitdirectory hidden><input type="file" id="archivoFicha" accept=".ExamCard,.examcard" hidden>
+    <p class="nota" id="estadoDicom" role="status"></p>
+    <dialog id="dDicom" tabindex="-1">
+      <h2 id="dicomTitulo">Series del estudio</h2>
+      <p class="nota" id="dicomNota"></p>
+      <div id="dicomSeries"></div>
+      <p class="nota" id="dicomPie">Se leyó sólo la cabecera, en este equipo. No se guarda el nombre, el expediente ni la fecha del estudio.</p>
+      <div class="fila"><button class="b prim" id="dicomUsar" type="button">Usar estos valores</button><button class="b" id="dicomCerrar" type="button">Cancelar</button></div>
+    </dialog>
     <h2 style="margin-top:16px">fMRI</h2>
     <div id="fmri"></div>
     <h2>Parámetros de partida en el Philips</h2>
@@ -181,9 +213,15 @@
   </section>
 
   <section id="derecha">
-    <div id="atlasPlan" hidden>
-      <h2>Paradigmas sugeridos</h2>
+    <div id="panelRutina">
+      <h2>Rutina de fMRI</h2>
+      <p class="nota" id="rutinaVacia"></p>
       <div id="atlasTareas"></div>
+      <select id="rutinaAgregar" aria-label="Agregar un paradigma a la rutina"></select>
+      <p class="nota" id="rutinaTotal" role="status"></p>
+      <div class="fila"><button class="b prim" id="bRutina">Cargar rutina en Paradigmas</button><button class="b" id="bRutinaArchivo">Guardar en archivo</button></div>
+    </div>
+    <div id="atlasPlan" hidden>
       <h2>Tractos de interés</h2>
       <div id="atlasHaces"></div>
       <p class="nota" id="atlasNota"></p>
@@ -224,6 +262,8 @@
 <script src="almacen.js"></script>
 <script src="motor_diseno.js"></script>
 <script src="copiloto_reglas.js"></script>
+<script src="equipo.js"></script>
+<script src="rutina.js"></script>
 <script src="atlas_datos.js"></script>
 <script src="atlas_visor.js"></script>
 <script src="atlas.js"></script>
@@ -236,46 +276,58 @@ const CAMPOS = ["equipo", "indicacion", "hemisferio", "mano", "edad", "colabora"
 
 // ---------- formulario ----------
 $("regiones").innerHTML = Object.entries(Copiloto.REGIONES).map(([k, v]) => `<label><input type="checkbox" value="${k}"> ${esc(v)}</label>`).join("");
-let atlas, topografiaRevisada;
+let atlas, topografiaRevisada, propios = [], cambiosRutina = {}; // lo que el usuario quitó, agregó, movió o repite
 try {
-  atlas = window.iniciarAtlas(abrirConsola);
+  atlas = window.iniciarAtlas();
 } catch {
   $("atlas").hidden = $("atlasPlan").hidden = true;
   $("atlasFallo").hidden = false;
 }
+const llaveTopografia = () => $("hemisferio").value + "|" + [...document.querySelectorAll("#regiones input:checked")].map((i) => i.value).join();
+let topografiaRutina = "";
 function leerCaso() {
   const c = {}; for (const k of CAMPOS) c[k] = $(k).value;
   c.regiones = [...document.querySelectorAll("#regiones input:checked")].map((i) => i.value);
   const marcas = atlas?.estado();
   if (marcas) c.atlas = marcas;
   if (topografiaRevisada) c.topografia = topografiaRevisada;
+  if (Object.keys(cambiosRutina).length) c.rutina = cambiosRutina;
   return c;
 }
 function ponerCaso(c) {
   topografiaRevisada = c.topografia?.revision_humana ? c.topografia : null;
+  cambiosRutina = c.rutina && typeof c.rutina === "object" ? structuredClone(c.rutina) : {};
   for (const k of CAMPOS) if (c[k] !== undefined) $(k).value = c[k];
   document.querySelectorAll("#regiones input").forEach((i) => (i.checked = (c.regiones || []).includes(i.value)));
   atlas?.cargar(c.atlas);
+  topografiaRutina = llaveTopografia();
 }
 ponerCaso(JSON.parse(localStorage.getItem(CLAVE) || '{"regiones":[]}'));
-$("caso").addEventListener("change", () => { localStorage.setItem(CLAVE, JSON.stringify(leerCaso())); pintar(); });
+$("caso").addEventListener("change", () => {
+  // Con otras regiones el protocolo ya es otro: vuelven a contar todos los paradigmas propios.
+  if (llaveTopografia() !== topografiaRutina) { topografiaRutina = llaveTopografia(); delete cambiosRutina.vistos; }
+  localStorage.setItem(CLAVE, JSON.stringify(leerCaso())); pintar(); });
 
 // ---------- plan ----------
 let plan = null;
+const FUERA = { tiempo: "omitida por tiempo", usuario: "la quitaste" };
 const pct = (x) => Math.round(x * 100) + " %";
 function colorPot(p) { return p >= 0.9 ? "var(--ok)" : p >= 0.7 ? "var(--medio)" : "var(--alerta)"; }
 
 function pintar() {
   const caso = leerCaso();
-  plan = Copiloto.planear(caso);
+  plan = Copiloto.planear(caso, { propios, equipo: Equipo.perfil(caso.equipo) });
   atlas?.resumir(caso, plan);
+  pintarRutina(); pintarTiempos();
   const eq = plan.equipo, activas = plan.fmri.filter((f) => !f.omitida);
   $("cSesion").textContent = Math.round(plan.totalMin);
   $("cCorridas").textContent = activas.length;
-  $("cFmri").textContent = Math.round(activas.reduce((a, f) => a + f.duracion, 0) / 60);
+  $("cFmri").textContent = Math.round(activas.reduce((a, f) => a + f.corridas * f.segCorrida, 0) / 60);
+  const estimados = plan.sesion.some((s) => s.estimado);
+  $("eSesion").textContent = estimados ? "minutos de sesión, estimados" : "minutos de sesión"; $("notaSesion").hidden = !estimados;
   $("sTr").value = eq.tr;
 
-  $("sesion").innerHTML = plan.sesion.map((s) => `<li class="${s.fmri ? "fmri" : ""}"><span>${esc(s.paso)}</span><span class="min">${s.min} min</span></li>`).join("");
+  $("sesion").innerHTML = plan.sesion.map((s) => `<li class="${s.fmri ? "fmri" : ""}"><span>${esc(s.paso)}</span><span class="min">${s.estimado ? "≈ " : ""}${PF.mmss(s.seg)}</span></li>`).join("");
   $("avisosCaso").innerHTML = plan.avisos.map((a) => `<li class="${a.nivel}">${esc(a.txt)}</li>`).join("");
 
   $("fmri").innerHTML = "";
@@ -291,7 +343,7 @@ function pintar() {
     const div = document.createElement("div");
     div.className = "tarjeta" + (f.omitida ? " omitida" : "");
     div.innerHTML = `
-      <div class="t-cab"><h3>${esc(f.par.nombre)}</h3><span class="dur">${PF.mmss(f.duracion)} · ${an.nvol} dinámicas${f.omitida ? " · omitida por tiempo" : ""}</span></div>
+      <div class="t-cab"><h3>${esc(f.par.nombre)}</h3><span class="dur">${PF.mmss(f.duracion)} · ${an.nvol} dinámicas${f.omitida ? ` · ${FUERA[f.omitida]}` : f.corridas > 1 ? ` · ${f.corridas} corridas` : ""}</span></div>
       <p class="motivo">${esc(f.motivo)}</p>
       ${f.adaptacion ? `<p class="adapt">${esc(f.adaptacion)}</p>` : ""}
       ${c.length ? `<div class="qc">
@@ -359,6 +411,140 @@ function dibujarRegresores(cv, an, par) {
   });
 }
 
+// ---------- la rutina ----------
+function cambiarRutina(haz) {
+  const r = { quitar: [], poner: [], orden: [], corridas: {}, ...cambiosRutina };
+  haz(r);
+  cambiosRutina = Object.fromEntries(Object.entries(r).filter(([k, v]) => k === "vistos" || (Array.isArray(v) ? v.length : Object.keys(v).length)));
+  localStorage.setItem(CLAVE, JSON.stringify(leerCaso())); pintar();
+}
+const sin = (l, id) => l.filter((x) => x !== id);
+function pintarRutina() {
+  const l = $("atlasTareas"), agregar = $("rutinaAgregar"); l.replaceChildren();
+  // Sin regiones las reglas sólo dejan el reposo: eso todavía no es una rutina.
+  const sinRegiones = !leerCaso().regiones.length, fmri = sinRegiones && !(cambiosRutina.poner || []).length ? [] : plan.fmri;
+  const nodo = (tag, texto) => { const e = document.createElement(tag); if (texto) e.textContent = texto; return e; };
+  fmri.forEach((f, i) => {
+    const fila = document.createElement("div"), detalle = nodo("details"), usar = nodo("input"), abrir = nodo("button", "Abrir ↗"), datos = nodo("div");
+    fila.classList.toggle("fuera", !!f.omitida);
+    usar.type = "checkbox"; usar.checked = !f.omitida; usar.setAttribute("aria-label", "Incluir " + f.par.nombre);
+    usar.onchange = () => cambiarRutina((r) => {
+      if (usar.checked) { r.quitar = sin(r.quitar, f.id); if (f.omitida === "tiempo") r.poner = [...sin(r.poner, f.id), f.id]; }
+      else { r.poner = sin(r.poner, f.id); if (!f.agregado) r.quitar = [...sin(r.quitar, f.id), f.id]; }
+    });
+    detalle.append(nodo("summary", f.par.nombre), nodo("p", [f.motivo, f.adaptacion].filter(Boolean).join(" ")));
+    abrir.dataset.tarea = f.id; abrir.disabled = !!f.omitida; abrir.title = f.omitida ? FUERA[f.omitida] : "Abrir sólo esta tarea en Paradigmas";
+    abrir.setAttribute("aria-label", (f.omitida ? "Omitida" : "Abrir en la consola") + " · " + f.par.nombre);
+    abrir.onclick = () => abrirConsola(f.id);
+    datos.className = "datos"; datos.append(nodo("span", f.omitida ? FUERA[f.omitida][0].toUpperCase() + FUERA[f.omitida].slice(1) : `${PF.mmss(f.duracion)}, ${f.dinamicas} dinámicas`));
+    if (!f.omitida) {
+      const n = nodo("select"); n.setAttribute("aria-label", "Corridas de " + f.par.nombre);
+      for (let k = 1; k <= 4; k++) n.add(new Option(k === 1 ? "1 corrida" : k + " corridas", k)); n.value = f.corridas;
+      n.onchange = () => cambiarRutina((r) => { r.corridas = { ...r.corridas, [f.id]: +n.value }; if (+n.value === 1) delete r.corridas[f.id]; });
+      datos.append(n);
+      if (i) {
+        const sube = nodo("button", "Subir"); sube.type = "button"; sube.setAttribute("aria-label", "Subir " + f.par.nombre);
+        sube.onclick = () => cambiarRutina((r) => { const o = fmri.map((x) => x.id); [o[i - 1], o[i]] = [o[i], o[i - 1]]; r.orden = o; });
+        datos.append(sube);
+      }
+    }
+    fila.append(usar, detalle, abrir, datos); l.append(fila);
+  });
+  const activas = fmri.filter((f) => !f.omitida), hay = (p) => fmri.some((f) => f.id === p.id);
+  agregar.replaceChildren(new Option("Agregar otro paradigma…", ""));
+  for (const [titulo, lista] of [["Mis paradigmas", propios], ["Biblioteca clínica", PARADIGMAS_BASE.filter((p) => p.clinico)]]) {
+    const g = document.createElement("optgroup"); g.label = titulo;
+    for (const p of lista) if (!hay(p) && !PF.validar(p).length) g.append(new Option(p.nombre || "Sin nombre", p.id));
+    if (g.children.length) agregar.append(g);
+  }
+  $("rutinaVacia").hidden = !!fmri.length;
+  $("rutinaVacia").textContent = sinRegiones ? "Marca un punto en el atlas o selecciona las regiones que toca la lesión. También puedes armarla sólo con tus paradigmas." : "Sin tareas propuestas. Revisa los avisos del caso o agrega un paradigma.";
+  const n = activas.reduce((a, f) => a + f.corridas, 0), seg = activas.reduce((a, f) => a + f.segundos, 0);
+  $("rutinaTotal").textContent = n ? `${n === 1 ? "1 corrida" : n + " corridas"}, ${PF.mmss(seg)} con pausas y arranque. TR de ${plan.equipo.tr} s.` : "";
+  $("bRutina").disabled = $("bRutinaArchivo").disabled = !n;
+}
+$("rutinaAgregar").onchange = (e) => { const id = e.target.value; if (id) cambiarRutina((r) => { r.quitar = sin(r.quitar, id); r.poner = [...sin(r.poner, id), id]; }); };
+$("bRutina").onclick = () => {
+  const r = Rutina.desdePlan(plan, nombreRutina());
+  if (!Rutina.cambiable(JSON.parse(localStorage.getItem("pf_ajustes") || "{}").sujeto)) return;
+  Rutina.guardar(r); abrirConsola(r.tareas[0].id);
+};
+// Los paradigmas propios se editan en la otra sección: se releen al volver.
+async function releerPropios() {
+  try { propios = await Almacen.todos(); } catch (e) { propios = []; }
+  pintar();
+}
+window.alMostrar = releerPropios;
+window.addEventListener("focus", () => { if (window.parent === window) releerPropios(); });
+
+// ---------- tiempos y parámetros del equipo ----------
+function pintarTiempos() {
+  const id = $("equipo").value, T = plan.equipo.tiempos, t = $("tablaTiempos");
+  t.replaceChildren();
+  for (const [k, nombre, unidad] of Equipo.FILAS) {
+    const x = T[k], tr = document.createElement("tr"), celda = (c) => { const td = document.createElement("td"); td.append(c); tr.append(td); return td; };
+    const i = document.createElement("input"); i.type = "text"; i.inputMode = "decimal"; i.dataset.tiempo = k; i.setAttribute("aria-label", nombre); i.value = unidad === "s" ? x.valor : PF.mmss(x.valor);
+    i.onchange = () => {
+      const v = Equipo.aSegundos(i.value);
+      if (!Equipo.enRango(k, v)) { i.setAttribute("aria-invalid", "true"); $("estadoDicom").textContent = `«${nombre}» no se entendió. Escríbelo como ${unidad === "s" ? "3 o 2.5 (segundos)" : "4:30"}.`; return; }
+      $("estadoDicom").textContent = ""; if (v === x.valor) { i.value = unidad === "s" ? x.valor : PF.mmss(x.valor); return; }
+      Equipo.guardar(id, { [k]: { valor: v, origen: "manual" } }); pintar();
+    };
+    celda(nombre); celda(i).append(unidad === "s" ? " s" : " min:s"); celda(Equipo.origen(x)).className = x.origen === "estimado" ? "est" : "";
+    t.append(tr);
+  }
+  $("bFabrica").disabled = !Equipo.modificado(id);
+}
+$("bFabrica").onclick = () => { if (confirm("¿Quitar tus tiempos y parámetros de este equipo y volver a los de partida?")) { Equipo.restablecer($("equipo").value); pintar(); } };
+$("bDicom").onclick = () => $("carpetaDicom").click();
+let seriesDicom = [];
+$("carpetaDicom").onchange = async (e) => {
+  const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+  $("bDicom").disabled = true;
+  try { seriesDicom = await Equipo.leerDicom(fs, (n, t) => { $("estadoDicom").textContent = `Leyendo cabeceras: ${n} de ${t}`; }); }
+  catch (err) { seriesDicom = []; }
+  $("bDicom").disabled = false; $("estadoDicom").textContent = "";
+  if (!seriesDicom.length) { $("estadoDicom").textContent = "No encontré series de RM en esa carpeta. Elige la carpeta del estudio con los DICOM originales."; return; }
+  elegirSeries("Series del estudio", "Este estudio");
+};
+$("bFicha").onclick = () => $("archivoFicha").click();
+$("archivoFicha").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  $("estadoDicom").textContent = ""; let ficha;
+  try { if (f.size > 5e7) throw new Error("es demasiado grande"); ficha = Equipo.leerFicha(await f.text()); }
+  catch (err) { $("estadoDicom").textContent = `No se pudo leer «${f.name}». Tiene que ser una ExamCard exportada de la consola Philips, sin abrirla ni convertirla.`; return; }
+  if (!ficha.series.length) { $("estadoDicom").textContent = `«${f.name}» no trae secuencias con tiempos.`; return; }
+  seriesDicom = ficha.series; elegirSeries("ExamCard" + (ficha.nombre ? " «" + ficha.nombre + "»" : ""), "Esta ExamCard");
+};
+function elegirSeries(titulo, que) {
+  $("dicomTitulo").textContent = titulo; $("dicomPie").hidden = !!seriesDicom[0].ficha;
+  const usos = [["", "No usar"], ["bold", "BOLD"], ...Equipo.FILAS.slice(3).map(([k, n]) => [k, n])], vistos = new Set(), caja = $("dicomSeries"); caja.replaceChildren();
+  for (const s of seriesDicom) {
+    const fila = document.createElement("div"), txt = document.createElement("div"), b = document.createElement("b"), q = document.createElement("span"), sel = document.createElement("select");
+    b.textContent = s.nombre; q.className = "q";
+    q.textContent = [s.duracion ? "dura " + PF.mmss(Math.round(s.duracion)) : "sin duración", "TR " + (s.tr >= 0.5 ? s.tr.toFixed(2) + " s" : Math.round(s.tr * 1000) + " ms"), s.te ? "TE " + Math.round(s.te) + " ms" : "", s.din > 1 ? s.din + " dinámicas" : "", s.cortes ? s.cortes + " cortes" : "", s.veces > 1 ? "está " + s.veces + " veces" : ""].filter(Boolean).join(", ");
+    for (const [v, n] of usos) if (s.duracion || !v || v === "bold") sel.add(new Option(n, v));
+    sel.setAttribute("aria-label", "Usar " + s.nombre + " como"); sel.value = vistos.has(s.uso) ? "" : s.uso; if (s.uso) vistos.add(s.uso);
+    // Cada uso lo ocupa una sola serie.
+    sel.onchange = () => { if (sel.value) for (const o of caja.querySelectorAll("select")) if (o !== sel && o.value === sel.value) o.value = ""; };
+    txt.append(b, q);
+    if (s.ficha && s.uso === "bold") { const a = document.createElement("span"); a.className = "q aviso"; a.textContent = Equipo.avisosFicha(s).join(" "); txt.append(a); }
+    fila.append(txt, sel); caja.append(fila);
+  }
+  const campos = [...new Set(seriesDicom.map((s) => s.campo).filter(Boolean))], otro = campos.length && !campos.some((c) => Math.abs(c - Number(plan.equipo.campo)) < 0.2);
+  $("dicomNota").className = otro ? "nota mal" : "nota";
+  $("dicomNota").textContent = otro ? `${que} es de ${campos.join(" y ")} T y arriba está elegido ${plan.equipo.nombre}. Revisa el equipo antes de usarlo.` : `Valores para ${plan.equipo.nombre}. Revisa a qué corresponde cada una.`;
+  $("dDicom").showModal(); $("dDicom").focus();
+}
+$("dicomCerrar").onclick = () => $("dDicom").close();
+$("dicomUsar").onclick = () => {
+  const cambios = {}; let n = 0;
+  $("dicomSeries").querySelectorAll("select").forEach((s, i) => { if (s.value) { n++; Object.assign(cambios, Equipo.deSerie(seriesDicom[i], s.value)); } });
+  if (n) Equipo.guardar($("equipo").value, cambios);
+  $("dDicom").close(); pintar();
+  $("estadoDicom").textContent = n ? `${n === 1 ? "1 secuencia leída" : n + " secuencias leídas"}. Lo demás sigue como estaba.` : "";
+};
+
 // ---------- hacia la consola ----------
 function ajustesConsola(tr) {
   const a = JSON.parse(localStorage.getItem("pf_ajustes") || "{}");
@@ -370,7 +556,7 @@ function abrirConsola(id) {
   window.open("index.html", "consola");
 }
 async function crearEnsayo(id) {
-  const p = PARADIGMAS_BASE.find((x) => x.id === id), bl = PF.expandir(p);
+  const p = plan.fmri.find((f) => f.id === id).par, bl = PF.expandir(p);
   // Primeros cinco bloques: basal + dos ciclos. Suficiente para que el paciente entienda la tarea.
   const sec = bl.slice(0, 5).map((b) => ({ condicion: b.condicion, duracion: b.duracion, estimulo: b.estimulo }));
   const nuevo = { id: "propio_ensayo_" + Date.now().toString(36), nombre: "Ensayo · " + p.nombre, descripcion: "Versión corta para practicar fuera del resonador. No es para análisis.",
@@ -478,11 +664,11 @@ $("lista").addEventListener("change", () => sessionStorage.setItem("copiloto_lis
 function hojaTecnico() {
   const eq = plan.equipo, act = plan.fmri.filter((f) => !f.omitida);
   return `<h1>Protocolo prequirúrgico · ${esc(eq.nombre)}</h1>
-  <div>${new Date().toLocaleDateString("es-MX")} · ${Math.round(plan.totalMin)} min estimados</div>
-  <h2>Orden</h2><table>${plan.sesion.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.paso)}</td><td>${s.min} min</td></tr>`).join("")}</table>
+  <div>${new Date().toLocaleDateString("es-MX")} · ${Math.round(plan.totalMin)} min${plan.sesion.some((s) => s.estimado) ? " (≈ es un tiempo estimado)" : ""}</div>
+  <h2>Orden</h2><table>${plan.sesion.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.paso)}</td><td>${s.estimado ? "≈ " : ""}${PF.mmss(s.seg)}</td></tr>`).join("")}</table>
   <h2>Corridas de fMRI</h2>
   <table><tr><th>Paradigma</th><th>Dinámicas</th><th>Duración</th><th>Corridas</th></tr>
-  ${act.map((f) => `<tr><td>${esc(f.par.nombre)}</td><td><b>${f.analisis.nvol}</b></td><td>${PF.mmss(f.duracion)}</td><td>${f.repetir ? "2" : "1"}</td></tr>`).join("")}</table>
+  ${act.map((f) => `<tr><td>${esc(f.par.nombre)}</td><td><b>${f.analisis.nvol}</b></td><td>${PF.mmss(f.duracion)}</td><td>${f.corridas}${f.repetir && f.corridas < 2 ? " (valorar 2)" : ""}</td></tr>`).join("")}</table>
   <h2>En cada corrida BOLD (página din/angio)</h2>
   <table><tr><td>dispositivo ext. sincr.</td><td><b>Sí</b></td></tr><tr><td>inicio en din.</td><td><b>1</b></td></tr><tr><td>intervalo (din.)</td><td><b>1</b></td></tr>
   <tr><td>TR / TE / ángulo</td><td>${esc(eq.bold.tr)} · ${esc(eq.bold.te)} · ${esc(eq.bold.fa)}</td></tr><tr><td>Vóxel · cortes</td><td>${esc(eq.bold.voxel)} · ${esc(eq.bold.cortes)}</td></tr></table>
@@ -503,18 +689,22 @@ Entre cada tarea le hablaremos por el intercomunicador.</div>
 function imprimir(html) { $("hoja").innerHTML = html; window.print(); }
 $("bHoja").onclick = () => imprimir(hojaTecnico());
 $("bGuion").onclick = () => imprimir(guionPaciente());
-$("bPlan").onclick = () => {
-  const datos = { creado: new Date().toISOString(), caso: leerCaso(), sesion: plan.sesion, procesamiento: plan.procesamiento,
-    fmri: plan.fmri.filter((f) => !f.omitida).map((f) => ({ id: f.id, nombre: f.par.nombre, dinamicas: f.analisis.nvol, tr: plan.equipo.tr, corridas: f.repetir ? 2 : 1,
+// El mismo archivo sirve de plan y de rutina: lleva los paradigmas completos y se abre en Paradigmas.
+function nombreRutina() { const s = document.getElementById("misProtocolos"); return s?.value ? s.selectedOptions[0].text : "Rutina del caso"; }
+$("bPlan").onclick = $("bRutinaArchivo").onclick = () => {
+  const datos = { formato: Rutina.FORMATO, nombre: nombreRutina(), creado: new Date().toISOString(), equipo: plan.equipo.nombre, tr: plan.equipo.tr, tiempos: plan.equipo.tiempos,
+    caso: leerCaso(), sesion: plan.sesion, procesamiento: plan.procesamiento,
+    fmri: plan.fmri.filter((f) => !f.omitida).map((f) => ({ id: f.id, nombre: f.par.nombre, dinamicas: f.dinamicas, tr: plan.equipo.tr, corridas: f.corridas, valorar_repetir: !!f.repetir,
+      paradigma: propios.find((p) => p.id === f.id) || f.par,
       potencia: f.analisis.condiciones.map((c) => ({ condicion: c.condicion, t: +c.t_esperada.toFixed(2), potencia: +c.potencia.toFixed(3) })) })) };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
-  a.download = "plan_prequirurgico.json"; a.click();
+  a.download = nombreRutina().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_") + ".json"; a.click();
 };
 
 Tema.boton($("bTema"));
 Tema.alCambiar(() => { pintar(); pintarSync(); });
-pintar(); pintarSync();
+pintar(); pintarSync(); releerPropios();
 </script>
 <script src="nav_dock.js"></script><!-- mini navegador del CUID NeuroHub (copia de ~/cuidhub/static/nav_dock.js; por HTTPS no se puede cargar del hub) -->
 </body>

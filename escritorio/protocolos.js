@@ -93,6 +93,9 @@ window.aplicarTopografia = async ({hemisferio, regiones, procedencia}) => {
     const previo = planes.find(p => p.nombre.toLowerCase() === nombre.toLowerCase());
     if (previo && !confirm("Ya existe ese protocolo. ¿Reemplazarlo con estos ajustes?")) return;
     const nuevo = { nombre, id: previo?.id || crypto.randomUUID(), caso: leerCaso() };
+    cambiosRutina.vistos = propios.map(p => p.id);
+    nuevo.caso.rutina = structuredClone(cambiosRutina);
+    localStorage.setItem(CLAVE, JSON.stringify(leerCaso()));
     guardar([nuevo, ...planes.filter(p => p.id !== nuevo.id)], nuevo.id);
     dialogo.close();
   };

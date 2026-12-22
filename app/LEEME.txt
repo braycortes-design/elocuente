@@ -41,7 +41,8 @@ En el editor:
      puede cambiar en cada repetición (una línea por repetición) y puedes elegir una imagen o audio por repetición.
    - Arrastra las tarjetas (o usa ↑ ↓) para cambiar el orden. Clic en la línea de tiempo te lleva a ese bloque.
    - Todo se guarda solo, con imágenes y audios, en ese navegador. «Exportar» crea un archivo con todo incluido
-     para respaldarlo o pasarlo a otra computadora («Importar»).
+     para respaldarlo o pasarlo a otra computadora («Abrir paradigma o rutina»).
+   - En «Qué evalúa» marca las regiones que explora. Así entra solo a la rutina de los casos que las tocan.
 Si el paradigma tiene audio: haz doble clic en la pantalla del paciente antes de empezar (habilita el sonido)
 y conecta la salida de audio de la computadora a los audífonos del resonador.
 
@@ -59,8 +60,11 @@ Abre copiloto.html (o el enlace «Copiloto prequirúrgico» de la consola).
    partida del BOLD, DTI (haces a reconstruir) y perfusión (DSC o ASL).
 3. Cada paradigma trae la potencia estimada a ese campo (simula el modelo lineal con HRF canónica y filtro
    paso alto). Si sale por debajo de 80 %, recomienda dos corridas.
-4. «Abrir en la consola» lo selecciona en la consola con el TR del equipo. «Crear ensayo corto» guarda una
-   versión de práctica en «Mis paradigmas».
+4. «Rutina de fMRI» es la lista que se va a correr: quita, agrega, repite u ordena. «Cargar rutina en
+   Paradigmas» la pasa completa a la consola y «Guardar en archivo» la lleva a otra computadora.
+   «Abrir» carga una sola tarea. «Crear ensayo corto» guarda una versión de práctica en «Mis paradigmas».
+   La app no se conecta al resonador: los tiempos con ≈ son estimados. Corrígelos en «Tiempos y parámetros
+   de tu equipo» o léelos de una ExamCard o de la carpeta DICOM de un estudio de ese equipo.
 5. Prueba de sincronía: con la caja conectada corre una dinámica corta y mide pulsos, intervalo y pérdidas.
    Con «Conectar caja (USB serie)» lee además los microsegundos del hardware.
 6. Imprime la hoja del técnico (dinámicas por corrida y lo que va en la página din/angio) y el guion para

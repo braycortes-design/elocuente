@@ -62,6 +62,11 @@ Before the study we enter the lesion, handedness and scanner in the copilot, whi
 following the ASFNR algorithms, estimates the power of each one with a GLM simulated on noise measured on the
 Ingenia 3 T, and prints the sheet for the technologist.
 
+The resulting routine can be edited there (remove, add, reorder, repeat) and loaded into the console in one step.
+A paradigm of your own joins it when it states which regions it tests. Task length comes from its blocks and the TR.
+Times for the other sequences are estimates until you correct them or read them from a Philips ExamCard or the DICOM
+headers of a study from your scanner, and the table states where each value came from.
+
 <img src="docs/img/app_copiloto.png" width="100%" alt="Presurgical copilot with the case, the regions at risk, the session order and the estimated power of each paradigm">
 
 In the control room, the console runs on an offline laptop and shows the paradigms on an extended monitor that faces

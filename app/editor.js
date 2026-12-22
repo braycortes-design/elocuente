@@ -58,6 +58,7 @@ window.Editor = (function () {
     </div>`);
     meta.querySelectorAll("[data-k]").forEach((el) => el.addEventListener("input", () => { par[el.dataset.k] = el.value; cambio(false); }));
     raiz.appendChild(meta);
+    raiz.appendChild(evalua());
 
     const dl = h(`<datalist id="ed-conds">${[...new Set(["reposo", ...conds])].map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`);
     raiz.appendChild(dl);
@@ -73,6 +74,23 @@ window.Editor = (function () {
     };
     raiz.appendChild(acc);
     if (seleccion) marcar(seleccion);
+  }
+
+  // Qué evalúa: con esto el paradigma entra solo a la rutina de los casos que tocan sus regiones.
+  function evalua() {
+    const c = par.clinico || {}, regs = new Set(c.regiones || []), lado = c.hemisferio || (c.lado === "der" ? "izq" : c.lado === "izq" ? "der" : "");
+    const op1 = (v, n, sel) => `<option value="${v}" ${v === sel ? "selected" : ""}>${esc(n)}</option>`;
+    const el = h(`<div class="ed-eval"><h2>Qué evalúa</h2>
+      <div class="fila-e"><label>Tipo de tarea <select data-c="dominio">${Object.entries(PF.DOMINIOS).map(([k, v]) => op1(k, v, PF.dominio(par))).join("")}</select></label>
+        <label>Lesión del lado <select data-c="hemisferio">${[["", "cualquiera"], ["izq", "izquierdo"], ["der", "derecho"]].map(([k, v]) => op1(k, v, lado)).join("")}</select></label></div>
+      <div class="ed-reg">${Object.entries(Copiloto.REGIONES).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${regs.has(k) ? "checked" : ""}> ${esc(v)}</label>`).join("")}</div>
+      <p class="nota">Marca las regiones que explora. Cuando un caso de Prequirúrgico las toque, este paradigma entra solo a su rutina.</p></div>`);
+    el.addEventListener("change", () => {
+      const lado = el.querySelector('[data-c="hemisferio"]').value, { lado: _mano, hemisferio: _antes, ...resto } = par.clinico || {};
+      par.clinico = { ...resto, dominio: el.querySelector('[data-c="dominio"]').value, regiones: [...el.querySelectorAll(".ed-reg input:checked")].map((i) => i.value), ...(lado ? { hemisferio: lado } : {}) };
+      cambio(false);
+    });
+    return el;
   }
 
   function nuevoBloque(condicion, clase) {

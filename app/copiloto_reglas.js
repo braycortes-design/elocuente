@@ -2,16 +2,26 @@
 // de partida para los dos equipos Philips y el plan de procesamiento. Todo por reglas explícitas y
 // citables: nada de IA aquí, para que cada recomendación tenga su porqué.
 window.Copiloto = (function () {
+  // Duraciones en segundos. «estimado» es una cifra de partida nuestra, no de su resonador: se corrigen en
+  // «Tiempos y parámetros» o se leen de un DICOM o una ExamCard (equipo.js).
+  const est = (valor) => ({ valor, origen: "estimado" });
+  const ficha = (valor) => ({ valor, origen: "examcard", nota: "22-dic-2026" });
+  const tiempos = (propios) => ({ preparacion: est(60), localizador: est(60), t1: est(300), asl: est(300), dsc: est(180), t1c: est(360), ...propios });
   const EQUIPOS = {
     ambition15: {
-      nombre: "Ingenia Ambition X 1.5T", campo: "1.5", tr: 2.5,
-      bold: { sec: "FE-EPI (T2*)", tr: "2500 ms", te: "45 ms", fa: "90°", voxel: "3 × 3 × 4 mm", cortes: "28–30, sin gap", acel: "SENSE 2", extra: "EPIC Brain si está disponible (corrige distorsión)" },
-      dti: { sec: "DwiSE single-shot EPI", voxel: "2.5 mm isotrópico", b: "b = 1000 s/mm², 32 direcciones + 1–3 b0", tiempo: "≈ 7 min", extra: "Repetir un b0 con fat shift invertido (A↔P) para corregir distorsión" },
+      nombre: "Ingenia Ambition X 1.5T", campo: "1.5", tr: 3,
+      // Leído de la ExamCard «BOLD» el 22-dic-2026: es la de ejemplo de Philips, versión 12.2, 1.5 T. Dura 4:09 con
+      // 80 dinámicas de 3 s, así que el arranque es de 9 s.
+      tiempos: tiempos({ tr: ficha(3), arranque: ficha(9), localizador: ficha(18), t1: ficha(308), dti: ficha(367) }),
+      bold: { sec: "FE_EPI (ExamCard de Philips)", tr: "3000 ms", te: "50 ms", fa: "90°", voxel: "3.6 × 3.6 × 4 mm, matriz 64 × 62", cortes: "16 en la ficha (64 mm); hacen falta unos 36", acel: "SENSE 1.8", extra: "Antes de correr cambie la ficha: «synch. ext. device» está en no, trae 80 dinámicas y ningún dummy, y sus 16 cortes no alcanzan todo el cerebro. Por el TR mínimo de la ficha (1326 ms con 16 cortes) caben unos 36 en 3 s; confírmelo en la consola." },
+      dti: { sec: "DwiSE single-shot EPI", voxel: "2.5 mm isotrópico", b: "b = 1000 s/mm², 32 direcciones + 1–3 b0", tiempo: "6:07 la de la ExamCard", extra: "La ExamCard trae 15 direcciones con b = 800: alcanza para un tensor, pero es poco para separar fibras que se cruzan. Si la cambia, su duración también cambia. Repetir un b0 con fat shift invertido (A↔P) para corregir distorsión" },
       dsc: { te: "40–50 ms", tr: "1000–1500 ms", fa: "60° con precarga (o 30° sin precarga)", din: "≥ 120 dinámicas, ≥ 30 basales", extra: "Solo por indicación médica y según el protocolo de contraste del centro" },
       asl: { sec: "3D pCASL (GRASE) con supresión de fondo", lab: "1800 ms", pld: "2000 ms adulto · 1500 ms niño", extra: "Adquirir M0 para cuantificar" }
     },
     ingenia3: {
       nombre: "Ingenia 3T", campo: "3", tr: 3,
+      // La consola marca 3:12 para 60 dinámicas de 3 s: 12 s más que las dinámicas, por los dummies y el arranque.
+      tiempos: tiempos({ tr: { valor: 3, origen: "consola", nota: "21-dic-2026" }, arranque: { valor: 12, origen: "consola", nota: "21-dic-2026" }, dti: est(660) }),
       // Leído en la consola el 21-dic-2026. La ficha guardada trae 60 dinámicas y la sincronía externa apagada.
       bold: { sec: "FE_EPI_32chSHC (el del hospital)", tr: "3000 ms", te: "30 ms", fa: "90°", voxel: "2 × 2 × 3 mm, matriz 112 × 116", cortes: "45, sin gap, orden FH (ascendente)", acel: "SENSE 3 · bobina dS Head 32ch", extra: "La ficha trae 60 dinámicas y «synch. ext. device» en no: cambie ambas antes de correr. Deje 2 dummies. La potencia estimada usa un tSNR de 125 medido con vóxel de 3.5 mm; con este vóxel, más pequeño, puede ser menor. Falta medirlo." },
       dti: { sec: "DwiSE single-shot EPI", voxel: "2 mm isotrópico", b: "Multicapa: b = 1000 (32 dir) + b = 2000 (60 dir) + b0, para deconvolución esférica", tiempo: "≈ 10–12 min (≈ 6 min con MultiBand)", extra: "b0 con fat shift invertido (A↔P) para corregir distorsión" },
@@ -42,12 +52,16 @@ window.Copiloto = (function () {
     { id: "CG", nombre: "Cíngulo", regiones: ["ams", "temporal_mesial"] }
   ];
 
-  const porId = (id) => (window.PARADIGMAS_BASE || []).find((p) => p.id === id);
   const duracion = (p) => PF.total(PF.expandir(p));
+  // Un paradigma propio entra solo al plan si declara regiones y le sirve a este caso.
+  const ladoDe = (c) => c.hemisferio || (c.lado === "der" ? "izq" : c.lado === "izq" ? "der" : ""); // «lado» es la mano que se mueve
 
-  /** caso: {equipo, indicacion, hemisferio, regiones[], mano, edad, colabora, paresia, lee, afasia, contraste, renal, minutos} */
-  function planear(caso) {
-    const eq = EQUIPOS[caso.equipo] || EQUIPOS.ingenia3;
+  /** caso: {equipo, indicacion, hemisferio, regiones[], mano, edad, colabora, paresia, lee, afasia, contraste, renal, minutos,
+   *   rutina: {quitar[], poner[], orden[], corridas{}, vistos[]}}. op: {propios[], equipo} con los paradigmas del usuario y su perfil. */
+  function planear(caso, op = {}) {
+    const eq = op.equipo || EQUIPOS[caso.equipo] || EQUIPOS.ingenia3, T = eq.tiempos;
+    const propios = op.propios || [], mia = { quitar: [], poner: [], orden: [], corridas: {}, ...(caso.rutina || {}) };
+    const porId = (id) => (window.PARADIGMAS_BASE || []).find((p) => p.id === id) || propios.find((p) => p.id === id);
     const reg = new Set(caso.regiones || []);
     const avisos = [], fmri = [];
     const lado = caso.hemisferio; // izq | der | medial
@@ -58,8 +72,11 @@ window.Copiloto = (function () {
     const lee = caso.lee !== "no" && !ninio;
 
     const agregar = (id, motivo, prioridad, extra = {}) => {
-      const p = porId(id); if (!p || fmri.some((f) => f.id === id)) return;
-      fmri.push({ id, par: p, motivo, prioridad, duracion: duracion(p), ...extra });
+      let p = porId(id); if (!p || fmri.some((f) => f.id === id)) return;
+      if (!p.clinico?.dominio) p = { ...p, clinico: { regiones: [], ...p.clinico, dominio: PF.dominio(p) } };
+      const dur = duracion(p), dinamicas = Math.ceil(dur / T.tr.valor - 1e-9);
+      fmri.push({ id, par: p, motivo, prioridad, duracion: dur, dinamicas, corridas: Math.min(4, Math.max(1, mia.corridas[id] || 1)),
+        segCorrida: dinamicas * T.tr.valor + T.arranque.valor, ...extra });
     };
 
     // ---- Motor
@@ -121,16 +138,31 @@ window.Copiloto = (function () {
     // ---- Reposo de respaldo
     if (pasivo || limitado || caso.indicacion === "tumor") agregar("cl_reposo", "Adquirir antes de las tareas y del contraste. La conectividad por semillas aporta información complementaria. Documente vigilia, fijación y sedación.", pasivo ? 1 : 3);
 
+    // ---- Los paradigmas del usuario: los que declaran una región de este caso y los que él agregó
+    // Un protocolo guardado recuerda cuáles existían («vistos»): no cambia solo si después se crea otro paradigma.
+    for (const p of propios) {
+      if (mia.vistos && !mia.vistos.includes(p.id)) continue;
+      const c = p.clinico || {}, toca = (c.regiones || []).filter((r) => reg.has(r)), l = ladoDe(c);
+      if (!toca.length || (l && lado !== "medial" && l !== lado)) continue;
+      if ((pasivo && !c.pasivo) || (!lee && (c.requiere || []).includes("lee"))) continue;
+      agregar(p.id, "Paradigma tuyo para: " + toca.map((r) => REGIONES[r]).filter(Boolean).join(", ") + ".", 1);
+    }
+    for (const id of mia.poner) {
+      const ya = fmri.find((f) => f.id === id);
+      if (ya) ya.pedido = true; else agregar(id, "Lo agregaste tú a esta rutina.", 1, { pedido: true, agregado: true });
+    }
+
     // ---- Presupuesto de tiempo
     fmri.sort((a, b) => a.prioridad - b.prioridad);
     const budget = (Number(caso.minutos) || 30) * 60;
     let usado = 0;
     for (const f of fmri) {
-      f.preparacion = 60; // instrucciones por intercomunicador y preparar la dinámica
-      if (usado + f.duracion + f.preparacion > budget && f.prioridad > 1) { f.omitida = true; continue; }
-      usado += f.duracion + f.preparacion;
+      if (mia.quitar.includes(f.id)) { f.omitida = "usuario"; continue; }
+      f.segundos = f.corridas * (f.segCorrida + T.preparacion.valor); // la pausa es para dar instrucciones y preparar la corrida
+      if (usado + f.segundos > budget && f.prioridad > 1 && !f.pedido) { f.omitida = "tiempo"; continue; }
+      usado += f.segundos;
     }
-    if (fmri.some((f) => f.omitida)) avisos.push({ nivel: "bajo", txt: `Con ${caso.minutos} min de fMRI no caben todas: las opcionales quedaron marcadas como omitidas.` });
+    if (fmri.some((f) => f.omitida === "tiempo")) avisos.push({ nivel: "bajo", txt: `Con ${caso.minutos} min de fMRI no caben todas: las opcionales quedaron marcadas como omitidas.` });
 
     if (usado > budget) avisos.push({ nivel: "alto", txt: "Las corridas prioritarias exceden el tiempo disponible. Revise su orden y duración con el equipo." });
     if (fmri.some((f) => !f.omitida && f.id === "cl_reposo") && (eq.tr > 2 || Number(eq.campo) < 3)) {
@@ -140,7 +172,12 @@ window.Copiloto = (function () {
 
     // Kumar et al. 2024, tabla 1. La prioridad determina qué cabe, el orden de adquisición se fija después.
     const ordenDom = { reposo: 0, motor: 1, lenguaje: 2, visual: 3, memoria: 4 };
-    fmri.sort((a, b) => (ordenDom[a.par.clinico.dominio] - ordenDom[b.par.clinico.dominio]) || (a.prioridad - b.prioridad));
+    const turno = (f) => ordenDom[f.par.clinico.dominio] ?? 5;
+    fmri.sort((a, b) => (turno(a) - turno(b)) || (a.prioridad - b.prioridad));
+    if (mia.orden.length) { // el orden que eligió el usuario; lo que no haya movido se queda donde lo pusieron las reglas
+      const lugar = new Map(fmri.map((f, i) => [f, mia.orden.includes(f.id) ? mia.orden.indexOf(f.id) : i]));
+      fmri.sort((a, b) => lugar.get(a) - lugar.get(b));
+    }
 
     // ---- DTI
     const haces = HACES.filter((h) => h.regiones.some((r) => reg.has(r)) && (!h.lenguaje || necesitaLenguaje || lado !== "der"));
@@ -171,15 +208,18 @@ window.Copiloto = (function () {
     if (perfusion) avisos.push({ nivel: "bajo", txt: "La adquisición de perfusión es una propuesta para revisión médica. Su análisis se realiza fuera de Elocuente." });
 
     // ---- Orden de la sesión completa
+    // «estimado» marca los pasos cuyo tiempo no viene del resonador del usuario.
+    const paso = (nombre, k) => ({ paso: nombre, seg: T[k].valor, estimado: T[k].origen === "estimado" });
     const sesion = [
-      { paso: "Localizador y 3D T1 (sin contraste) para registro y neuronavegación", min: 6 },
-      ...fmri.filter((f) => !f.omitida).map((f) => ({ paso: `fMRI · ${f.par.nombre}`, min: +(f.duracion / 60 + 1).toFixed(1), fmri: f.id })),
-      ...(dti ? [{ paso: "DTI / difusión multidireccional", min: eq.campo === "3" ? 11 : 7 }] : []),
-      ...(perfusion && perfusion.tipo === "ASL" ? [{ paso: "ASL (pCASL)", min: 5 }] : []),
-      ...(perfusion && perfusion.tipo === "DSC" ? [{ paso: "Precarga de gadolinio + DSC", min: 3 }, { paso: "3D T1 con contraste (neuronavegación)", min: 6 }] : []),
-      ...(!sinContraste && perfusion?.tipo !== "DSC" && caso.indicacion !== "epilepsia" ? [{ paso: "3D T1 con contraste si está indicado", min: 6 }] : [])
-    ];
-    const totalMin = sesion.reduce((a, s) => a + s.min, 0);
+      paso("Localizador", "localizador"), paso("3D T1 sin contraste, para registro y neuronavegación", "t1"),
+      ...fmri.filter((f) => !f.omitida).map((f) => ({ paso: `fMRI · ${f.par.nombre}${f.corridas > 1 ? ` (${f.corridas} corridas)` : ""}`, seg: f.segundos,
+        estimado: [T.tr, T.arranque, T.preparacion].some((x) => x.origen === "estimado"), fmri: f.id })),
+      ...(dti ? [paso("DTI / difusión multidireccional", "dti")] : []),
+      ...(perfusion && perfusion.tipo === "ASL" ? [paso("ASL (pCASL)", "asl")] : []),
+      ...(perfusion && perfusion.tipo === "DSC" ? [paso("Precarga de gadolinio + DSC", "dsc"), paso("3D T1 con contraste (neuronavegación)", "t1c")] : []),
+      ...(!sinContraste && perfusion?.tipo !== "DSC" && caso.indicacion !== "epilepsia" ? [paso("3D T1 con contraste si está indicado", "t1c")] : [])
+    ].map((s) => ({ ...s, min: +(s.seg / 60).toFixed(1) }));
+    const totalMin = sesion.reduce((a, s) => a + s.seg, 0) / 60;
 
     // ---- Plan de procesamiento (manifiesto para el servidor de análisis)
     const procesamiento = {

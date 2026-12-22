@@ -34,6 +34,23 @@
   #lista button.par { display: block; width: 100%; text-align: left; padding: 9px 10px; margin: 0 0 4px; border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; line-height: 1.3; }
   #lista button.par:hover { background: var(--hover); }
   #lista button.par.sel { background: var(--campo); border-color: var(--linea); font-weight: 600; }
+  #bNuevo, #bImportar { flex: 1 1 100%; }
+  #rutina { border-bottom: 1px solid var(--linea); padding-bottom: 12px; margin-bottom: 4px; }
+  #rutina .grupo-l { font-size: 12.5px; color: var(--tenue); margin: 12px 0 6px; }
+  #rutina button.par { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: baseline; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+  #rutina button.par:hover { background: var(--hover); }
+  #rutina button.par.sel { background: var(--hover); font-weight: 600; box-shadow: inset 3px 0 var(--acento); }
+  #rutina button.par:disabled { opacity: .5; cursor: default; }
+  #rutina small { font-size: 12.5px; font-weight: 400; color: var(--tenue); font-variant-numeric: tabular-nums; }
+  #rutina small.ok { color: var(--ok); }
+  #rutina .nota { margin: 4px 10px 8px; }
+  #rutina select { width: calc(100% - 20px); margin: 0 10px 4px; padding: 6px; font: inherit; font-size: 13.5px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+  #rutina .fila { margin: 8px 10px 0; }
+  .ed-eval { border-top: 1px solid var(--linea); padding-top: 12px; margin: 4px 0 16px; }
+  .ed-eval .fila-e { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
+  .ed-eval select { font: inherit; font-size: 14px; padding: 5px 7px; margin-left: 6px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+  .ed-reg { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; margin: 12px 0 8px; font-size: 14px; }
+  .ed-reg label { display: flex; gap: 7px; align-items: baseline; line-height: 1.3; } .ed-reg input { accent-color: var(--acento); flex: none; }
   #lista .propio { font-size: 12px; color: var(--tenue); font-weight: 400; }
   #lista .grupo-l { font-size: 12.5px; color: var(--tenue); margin: 12px 0 6px; }
   .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
@@ -255,11 +272,11 @@
 </header>
 <main>
   <section>
-    <div class="fila" style="margin-top:0"><button class="b prim" id="bNuevo">+ Nuevo paradigma</button></div>
+    <div class="fila" style="margin-top:0"><button class="b prim" id="bNuevo">+ Nuevo paradigma</button><button class="b" id="bImportar">Abrir paradigma o rutina</button></div>
+    <div id="rutina"></div>
     <div id="lista"></div>
     <div class="fila">
       <button class="b chico" id="bDuplicar">Duplicar</button>
-      <button class="b chico" id="bImportar">Importar</button>
       <button class="b chico" id="bExportar">Exportar</button>
       <button class="b chico peligro" id="bEliminar">Eliminar</button>
     </div>
@@ -431,6 +448,9 @@
 <script src="paradigmas.js"></script>
 <script src="paradigmas_clinicos.js"></script>
 <script src="almacen.js"></script>
+<script src="copiloto_reglas.js"></script>
+<script src="equipo.js"></script>
+<script src="rutina.js"></script>
 <script src="editor.js"></script>
 <script>
 "use strict";
@@ -489,6 +509,7 @@ for (const [id, k] of Object.entries(CAMPOS)) $(id).addEventListener("change", (
   if (!corriendo) vistaBloque();
   // Un selector con el foco se quedaría con la barra espaciadora.
   if (e.isTrusted && $(id).tagName === "SELECT") $(id).blur();
+  if (id === "aSujeto") { corridaDeRutina(actual().id); pintarRutina(); }
   if (!conectada) return;
   if (DE_IMAGEN.has(k)) enviar({ t: "ajustes", ajustes: soloImagen() });
   else if (!corriendo) { const armada = ultimoEstado?.estado === "armado"; cargarEnPantalla(); if (armada) enviar({ t: "armar" }); }
@@ -516,14 +537,17 @@ $("bOrientar").onclick = () => orientar(true);
 $("bFinOrientar").onclick = () => { orientar(false); confirmado.orientacion = llaveOrientacion(); pintarRevision(); if (volverARevision) abrirRevision(); };
 
 // ---------- guardado ----------
-let tGuardar = null, tCargar = null;
+let tGuardar = null, tCargar = null, porGuardar = null;
+async function guardarPendiente() {
+  clearTimeout(tGuardar); if (!porGuardar) return;
+  const p = porGuardar; porGuardar = null;
+  try { await Almacen.guardar(p); $("guardado").textContent = "Guardado"; }
+  catch (e) { $("guardado").innerHTML = '<span class="peligro">No se pudo guardar en este navegador: usa «Exportar»</span>'; }
+}
 function programarGuardado(p) {
   $("guardado").textContent = "Guardando…";
-  clearTimeout(tGuardar);
-  tGuardar = setTimeout(async () => {
-    try { await Almacen.guardar(p); $("guardado").textContent = "Guardado"; }
-    catch (e) { $("guardado").innerHTML = '<span class="peligro">No se pudo guardar en este navegador: usa «Exportar»</span>'; }
-  }, 400);
+  if (porGuardar && porGuardar.id !== p.id) guardarPendiente(); // no perder el anterior al cambiar de paradigma
+  porGuardar = p; clearTimeout(tGuardar); tGuardar = setTimeout(guardarPendiente, 400);
   clearTimeout(tCargar);
   tCargar = setTimeout(() => { if (conectada && !corriendo) cargarEnPantalla(); }, 700);
 }
@@ -547,10 +571,60 @@ function pintarLista() {
 }
 
 function seleccionarParadigma(id) {
-  selId = id; localStorage.setItem(CLAVE_SEL, id); rutaSel = null;
+  selId = id; localStorage.setItem(CLAVE_SEL, id); rutaSel = null; corridaDeRutina(id);
   montarEditor(); pintarTodo();
   if (conectada) cargarEnPantalla();
 }
+
+// ---------- rutina: las tareas del caso, en orden ----------
+const protocolosGuardados = () => { try { const l = JSON.parse(localStorage.getItem("elocuente_protocolos") || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+// El número de corrida lo lleva la rutina: la segunda vez que se hace una tarea es la corrida 2.
+function corridaDeRutina(id) {
+  const r = Rutina.leer(); if (!r || !r.tareas.some((t) => t.id === id)) return;
+  $("aRun").value = Rutina.hechas(r, id, $("aSujeto").value) + 1;
+  localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes()));
+}
+function pintarRutina() {
+  const c = $("rutina"), r = Rutina.leer(), s = $("aSujeto").value; c.replaceChildren();
+  const nodo = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto) e.textContent = texto; return e; };
+  const boton = (texto, haz) => { const b = nodo("button", "b chico", texto); b.type = "button"; b.onclick = haz; return b; };
+  c.append(nodo("div", "grupo-l", !r ? "Rutina" : /^rutina/i.test(r.nombre) ? r.nombre : "Rutina: " + r.nombre));
+  if (r) {
+    let faltan = 0;
+    for (const t of r.tareas) {
+      const p = todos().find((x) => x.id === t.id), n = Rutina.hechas(r, t.id, s), seg = p ? PF.total(PF.expandir(p)) : 0;
+      faltan += Math.max(0, t.corridas - n) * seg;
+      const b = nodo("button", "par" + (t.id === actual().id ? " sel" : "")); b.type = "button"; b.disabled = !p;
+      b.append(nodo("span", "", p?.nombre || t.nombre), nodo("small", n >= t.corridas ? "ok" : "",
+        !p ? "no está" : n >= t.corridas ? "hecha" : t.corridas > 1 ? `${n} de ${t.corridas}` : Rutina.ensayada(r, t.id, s) ? "simulada" : PF.mmss(seg)));
+      b.onclick = () => { if (!corriendo) seleccionarParadigma(t.id); };
+      c.append(b);
+    }
+    c.append(nodo("p", "nota", faltan ? `Faltan ${PF.mmss(faltan)} de tareas, sin contar las pausas.` : "Rutina completa."));
+    const f = nodo("div", "fila");
+    f.append(boton("Empezar de nuevo", () => { if (corriendo || !confirm("¿Borrar el avance de esta rutina con este participante? Los archivos de las corridas se conservan.")) return; Rutina.reiniciar(s); seleccionarParadigma(r.tareas[0].id); }),
+      boton("Quitar", () => { if (corriendo || !Rutina.cambiable(s)) return; Rutina.cerrar(); pintarRutina(); }));
+    c.append(f); return;
+  }
+  const l = protocolosGuardados();
+  c.append(nodo("p", "nota", l.length ? "Elige un protocolo guardado, o arma la rutina en Prequirúrgico." : "Marca las regiones en Prequirúrgico y pulsa «Cargar rutina», o abre una guardada en un archivo."));
+  if (!l.length) return;
+  const sel = nodo("select"); sel.setAttribute("aria-label", "Protocolos guardados"); sel.add(new Option("Protocolos guardados", ""));
+  for (const p of l) sel.add(new Option(p.nombre, p.id));
+  sel.onchange = () => {
+    const p = l.find((x) => x.id === sel.value); sel.blur(); if (!p || corriendo) return;
+    const plan = Copiloto.planear(p.caso, { propios, equipo: Equipo.perfil(p.caso.equipo) }), nueva = Rutina.desdePlan(plan, p.nombre);
+    if (!nueva.tareas.length || (!p.caso.regiones?.length && !p.caso.rutina?.poner?.length)) { alert("Ese protocolo no tiene tareas de fMRI. Ábrelo en Prequirúrgico y marca las regiones."); sel.value = ""; return; }
+    cargarRutina(nueva);
+  };
+  c.append(sel);
+}
+function cargarRutina(r) {
+  Rutina.guardar(r);
+  if (r.tr) { $("aTr").value = r.tr; localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes())); }
+  seleccionarParadigma(r.tareas[0].id); cambiarPestana(actual().base ? "tabla" : "editor");
+}
+window.addEventListener("storage", (e) => { if (e.key === "pf_rutina" || e.key === "elocuente_protocolos") pintarRutina(); });
 
 // ---------- vista del paradigma ----------
 function pintarResumen() {
@@ -562,7 +636,7 @@ function pintarResumen() {
 
 function pintarTodo() {
   const p = actual(), bl = PF.expandir(p), tot = PF.total(bl) || 1;
-  pintarLista();
+  pintarLista(); pintarRutina();
   $("nombre").textContent = p.nombre || "Sin nombre"; $("descripcion").textContent = p.descripcion || "";
   pintarResumen();
   const conds = [...new Set(bl.map((b) => b.condicion))];
@@ -670,6 +744,7 @@ $("bDuplicar").onclick = duplicar; $("bDuplicar2").onclick = duplicar;
 $("bEliminar").onclick = async () => {
   const p = actual(); if (p.base) return;
   if (!confirm(`¿Eliminar «${p.nombre}»? No se puede deshacer (salvo que lo hayas exportado).`)) return;
+  if (porGuardar?.id === p.id) porGuardar = null; // que el guardado pendiente no lo resucite
   propios = propios.filter((x) => x.id !== p.id); await Almacen.borrar(p.id).catch(() => {});
   seleccionarParadigma(todos()[0].id);
 };
@@ -680,9 +755,15 @@ $("bExportar").onclick = () => {
 $("bImportar").onclick = () => $("archivo").click();
 $("archivo").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return; e.target.value = "";
-  let p; try { p = JSON.parse(await f.text()); } catch (err) { alert("El archivo no es un paradigma válido."); return; }
-  const errs = PF.validar(p); if (errs.length) { alert("No se pudo importar:\n" + errs.join("\n")); return; }
-  agregar(p);
+  if (corriendo) { alert("Termina o detén la corrida antes de abrir un archivo."); return; }
+  let x; try { x = Rutina.abrir(await f.text(), base(), propios, nuevoId); } catch (err) { alert("No se pudo abrir:\n" + err.message); return; }
+  if (x.paradigma) return agregar(x.paradigma);
+  if (!Rutina.cambiable($("aSujeto").value)) return;
+  for (const p of x.nuevos) {
+    propios.push(p);
+    try { await Almacen.guardar(p); } catch (err) { $("guardado").innerHTML = '<span class="peligro">No se pudo guardar en este navegador: usa «Exportar»</span>'; }
+  }
+  cargarRutina(x.rutina);
 };
 
 // ---------- pantalla del paciente ----------
@@ -1178,6 +1259,16 @@ function guardarResultados(r, abortado) {
       $("hizoNota").textContent = "Queda en el reporte."; if (e.detail) b.blur();
     }; });
   }
+  const paso = abortado ? null : Rutina.anotar(r.paradigma.id, r.ajustes.sujeto, r.ajustes.simular);
+  if (paso) {
+    const m = document.createElement("p"); m.className = "cierre"; m.id = "sigue";
+    if (paso.sigue) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "b prim chico"; b.textContent = "Cargarla"; b.style.marginLeft = "8px";
+      b.onclick = () => { if (!corriendo) { seleccionarParadigma(paso.sigue.id); $("estadoTxt").scrollIntoView({ block: "nearest" }); m.remove(); } };
+      m.append(paso.sigue.id === r.paradigma.id ? "Falta otra corrida de esta tarea." : "Sigue «" + paso.sigue.nombre + "».", b);
+    } else m.textContent = r.ajustes.simular ? "Era la última de la rutina. Al simular no se marca ninguna como hecha." : "Rutina completa.";
+    d.append(m); pintarRutina();
+  }
   for (const [n, c, t] of archivos) {
     const a = document.createElement("a"); a.textContent = n; a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; d.appendChild(a);
   }
@@ -1187,7 +1278,7 @@ let fechaCorrida = 0;
 function recordarCorrida(r, abortado, eventsTsv) {
   const pl = r.paradigma.plantilla || {};
   const nombre = r.paradigma.nombre || "Corrida";
-  const dominio = pl.clinico?.dominio || (/leng|palabra|verbo|rima|oraci|ant[oó]nim/i.test(nombre) ? "lenguaje" : /reposo|resting/i.test(nombre) ? "reposo" : /visual|tablero/i.test(nombre) ? "visual" : "motor");
+  const dominio = PF.dominio({ nombre, clinico: pl.clinico });
   const lista = JSON.parse(localStorage.getItem("pf_corridas") || "[]");
   fechaCorrida = Date.now();
   lista.unshift({ fecha: fechaCorrida, desempeno: r.desempeno ? PF.resumenDesempeno(r.desempeno) : "", nombre, paradigma: r.paradigma.id || "", dominio, tr: r.ajustes.tr, sujeto: r.ajustes.sujeto || "",

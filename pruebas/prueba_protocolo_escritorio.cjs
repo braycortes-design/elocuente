@@ -112,10 +112,10 @@ async function main() {
     perfusion: plan.perfusion.tipo, perfusionExterna: plan.procesamiento.perfusion.procesamiento_externo,
   }));
   assert.deepEqual(calculado.caso, CASO);
-  assert.equal(calculado.tr, 2.5);
+  assert.equal(calculado.tr, 3); // el de la ExamCard del equipo de 1.5 T
   assert.deepEqual(calculado.fmri.map(f => f.id), TAREAS);
   assert.deepEqual(calculado.fmri.map(f => f.duracion), [360, 260, 260, 260, 260]);
-  assert.deepEqual(calculado.fmri.map(f => f.dinamicas), [144, 104, 104, 104, 104]);
+  assert.deepEqual(calculado.fmri.map(f => f.dinamicas), [120, 87, 87, 87, 87]);
   assert.ok(calculado.fmri.every(f => !f.omitida));
   assert.deepEqual(calculado.haces, ['CST', 'AF']);
   assert.deepEqual(calculado.externos, ['FAT']);
@@ -129,9 +129,9 @@ async function main() {
   await protocolo.locator('[data-abrir="cl_motor_mano_der"]').click();
   await volverConsola();
   await esperarSeleccion('cl_motor_mano_der');
-  await expect(consola.locator('#aTr')).toHaveValue('2.5');
-  await expect(consola.locator('#cDin')).toHaveText('104');
-  assert.equal(await consola.evaluate(() => JSON.parse(localStorage.getItem('pf_ajustes')).tr), 2.5);
+  await expect(consola.locator('#aTr')).toHaveValue('3');
+  await expect(consola.locator('#cDin')).toHaveText('87');
+  assert.equal(await consola.evaluate(() => JSON.parse(localStorage.getItem('pf_ajustes')).tr), 3);
 
   const nuevaVentana = aplicacion.waitForEvent('window');
   await consola.locator('#bAbrir').click();
@@ -141,7 +141,7 @@ async function main() {
   await paciente.waitForLoadState('domcontentloaded');
   await consola.waitForFunction(() => conectada && ultimoEstado && ultimoEstado.estado === 'listo');
   await esperarSeleccion('cl_motor_mano_der');
-  assert.equal(await paciente.evaluate(() => aj.tr), 2.5);
+  assert.equal(await paciente.evaluate(() => aj.tr), 3);
   await captura(paciente, 'paciente-mano-derecha.png');
   registrar('Abrir desde Protocolo actualiza la consola existente y muestra la tarea en la ventana del paciente');
 
@@ -151,7 +151,7 @@ async function main() {
   await volverConsola();
   await esperarSeleccion('cl_leng_palabras');
   assert.equal(aplicacion.windows().length, 2);
-  assert.equal(await paciente.evaluate(() => aj.tr), 2.5);
+  assert.equal(await paciente.evaluate(() => aj.tr), 3);
   registrar('Cambiar de tarea conserva el caso y reutiliza consola y paciente sin ventanas duplicadas');
 
   protocolo = await panel('#irProtocolo', '#protocolo');
@@ -167,7 +167,7 @@ async function main() {
   assert.deepEqual(ensayo.bloques.map(b => b.condicion), ['reposo', 'mano_derecha', 'reposo', 'mano_derecha', 'reposo']);
   assert.deepEqual(ensayo.bloques.map(b => b.duracion), [20, 20, 20, 20, 20]);
   await esperarSeleccion(ensayo.id);
-  await expect(consola.locator('#cDin')).toHaveText('40');
+  await expect(consola.locator('#cDin')).toHaveText('34');
   registrar('Crear ensayo corto guarda cinco bloques en IndexedDB y los carga en el paciente ya abierto');
 
   await consola.locator('#bNuevo').click();

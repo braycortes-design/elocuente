@@ -62,6 +62,8 @@ que no salgan fibras no prueba que el haz no esté.
 Antes del estudio capturamos en el copiloto la lesión, la lateralidad manual y el equipo. Con eso propone paradigmas según los algoritmos de la ASFNR, estima la potencia de cada uno con un GLM simulado sobre
 ruido medido en el Ingenia 3 T e imprime la hoja para el técnico.
 
+La rutina que resulta se ajusta ahí mismo (quitar, agregar, ordenar, repetir) y pasa completa a la consola con **Cargar rutina en Paradigmas**. Un paradigma propio entra solo cuando dice qué regiones evalúa. La duración de cada tarea sale de sus bloques y del TR. Los tiempos de las demás secuencias son estimados hasta que los corriges o los lees de una ExamCard de Philips o de la cabecera DICOM de un estudio de tu equipo, y la tabla indica el origen de cada uno.
+
 El [atlas 3D del Copiloto](app/copiloto.html) permite marcar varios puntos en ambos hemisferios y revisar la combinación de regiones. Cuando la anatomía admite varias interpretaciones se pide precisar la región. Las propuestas de paradigmas y vías proceden de [las reglas de Elocuente](app/copiloto_reglas.js). Las marcas pertenecen a la plantilla y no delimitan la lesión ni localizan fibras del paciente.
 
 En la [edición personal para Mac](escritorio/LEEME.md), abre **Prequirúrgico → Planear desde la RM previa**. Basta con el T1 3D y el FLAIR 3D del mismo estudio. Puedes girar el cerebro, revisar la máscara provisional de hiperintensidad FLAIR y ver qué parcelas del [atlas Harvard-Oxford](https://fsl.fmrib.ox.ac.uk/fsl/docs/other/datasets.html) se superponen con ella. El Copiloto propone paradigmas y tractos de interés antes de adquirir BOLD o difusión. Comprueba el registro y los cortes y confirma las regiones para actualizar el plan.

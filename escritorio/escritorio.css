@@ -27,7 +27,8 @@ body :is(button.b, button.tema, #lista button.par, input, textarea, select, #lin
 #lista .grupo-l { margin: 20px 10px 7px; font-weight: 600; }
 #lista button.par { padding: 8px 10px; font-size: 14px; margin: 0; }
 #lista button.par.sel { background: var(--hover); border-color: transparent; box-shadow: inset 3px 0 var(--acento); }
-#bNuevo { width: 100%; font-weight: 600; padding-block: 10px; }
+#bNuevo { font-weight: 600; padding-block: 10px; }
+#rutina .grupo-l { margin: 10px 10px 7px; font-weight: 600; }
 #nombre { font-size: 25px; letter-spacing: -.02em; }
 #avisoBase { margin: 25px 0 20px; padding-top: 18px; border-top: 1px solid var(--linea); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
 #avisoBase h2 { margin: 0; font-size: 14px; }

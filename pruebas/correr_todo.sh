@@ -27,5 +27,6 @@ else echo "Sin Electron: no se prueban $(ls pruebas/prueba_*.cjs | xargs -n1 bas
 una() { n=${1%%$'\t'*}; c=${1#*$'\t'}; i=$SECONDS
   if timeout 240 bash -c "$c" > "$SAL/$n.txt" 2>&1; then echo "OK    $n ($((SECONDS-i)) s)"; else echo "FALLA $n ($((SECONDS-i)) s): $SAL/$n.txt"; fi; }
 export -f una
-tr '\n' '\0' < "$LISTA" | xargs -0 -P "${A_LA_VEZ:-8}" -I{} bash -c 'una "$1"' _ {} | tee "$SAL/resumen"
+# La más larga primero, para que no quede sola al final.
+{ grep '^prueba_escritorio' "$LISTA"; grep -v '^prueba_escritorio' "$LISTA"; } | tr '\n' '\0' | xargs -0 -P "${A_LA_VEZ:-8}" -I{} bash -c 'una "$1"' _ {} | tee "$SAL/resumen"
 echo "Registros en $SAL"; ! grep -q ^FALLA "$SAL/resumen"
