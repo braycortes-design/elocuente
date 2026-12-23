@@ -41,7 +41,8 @@ window.GuiaElo = {
 "difusion": {"seccion": "resultados", "el": ["#sDwi"], "dice": "La difusión es para los tractos.", "desc": "agregar la difusión para ver tractos", "abre": ["masSeries"]},
 "lesion": {"seccion": "resultados", "el": ["#sLesion"], "dice": "Aquí va la máscara de la lesión.", "desc": "agregar la máscara de la lesión", "abre": ["masSeries"]},
 "analizar": {"seccion": "resultados", "el": ["#bAnalizar"], "dice": "Con este botón empieza el análisis en la Spark.", "desc": "enviar a analizar"},
-"demo3d": {"seccion": "resultados", "el": ["#bDemo3D", "#bDemo"], "dice": "Aquí ves un ejemplo público, sin datos de pacientes.", "desc": "ver la demostración en 3D"}
+"demo3d": {"seccion": "resultados", "el": ["#bDemo3D", "#bDemo"], "dice": "Aquí ves un ejemplo público, sin datos de pacientes.", "desc": "ver la demostración en 3D"},
+"voz": {"seccion": "sesion", "el": ["#aEloVoz"], "dice": "Aquí activas mi voz y eliges por dónde hablo.", "desc": "activar o silenciar la voz de Elo y elegir la bocina", "modo": "ajustes"}
 },
 "recorrido": [
 {"accion": "region", "texto": "Todo empieza en Planear. Marca aquí lo que toca o rodea la lesión."},
@@ -92,6 +93,7 @@ window.GuiaElo = {
 {"id": "mapas", "titulo": "Qué significan los mapas y el índice de lateralidad", "claves": "mapa mapas activacion umbral lateralidad dominancia dominante li indice interpretar significa margen distancia resecar", "texto": "Los mapas muestran dónde la señal siguió a la tarea con el umbral que dice el reporte. El índice de lateralidad compara ambos hemisferios. La ausencia de señal no descarta función. Elocuente es una demostración: yo no interpreto mapas ni decido dominancia o márgenes, eso le toca al neurorradiólogo y al neurocirujano.", "accion": "ninguna"},
 {"id": "demo", "titulo": "Ver un ejemplo", "claves": "ejemplo demostracion demo 3d cerebro muestra enseñar", "texto": "En Resultados, «Ver demostración en 3D» abre un estudio público con una lesión simulada, cuatro mapas de tareas y cuatro haces. No usa datos de pacientes ni necesita la Spark.", "accion": "demo3d"},
 {"id": "tema", "titulo": "Modo claro u oscuro", "claves": "claro oscuro color colores tema brillo noche", "texto": "En Ajustes, dentro de «Esta aplicación», cambia entre modo oscuro y claro. La pantalla del paciente siempre es negra.", "accion": "tema"},
-{"id": "elo", "titulo": "Quién es Elo y cómo se quita", "claves": "elo monito asistente quitar ocultar molesta ia privacidad internet quien eres", "texto": "Soy Elo. Te digo qué sigue y te llevo al botón que buscas; tú decides cuándo pulsarlo. Las respuestas las escribe un modelo que corre en tu Spark, nada sale a internet. Sin la Spark contesto con el manual. Durante una corrida me quedo quieto. Me puedes ocultar en Ajustes, en «Esta aplicación».", "accion": "ninguna"}
+{"id": "elo", "titulo": "Quién es Elo y cómo se quita", "claves": "elo monito asistente quitar ocultar molesta ia privacidad internet quien eres", "texto": "Soy Elo. Te digo qué sigue y te llevo al botón que buscas; tú decides cuándo pulsarlo. Las respuestas las escribe un modelo que corre en tu Spark, nada sale a internet. Sin la Spark contesto con el manual. Durante una corrida me quedo quieto. Me puedes ocultar en Ajustes, en «Esta aplicación».", "accion": "ninguna"},
+{"id": "voz", "titulo": "La voz de Elo", "claves": "voz habla hables hablar callate callar silenciar silencio bocina sonido mudo elo", "texto": "Puedo hablar: pulsa «Activar voz» en esta charla o márcalo en Ajustes. Con la pantalla del paciente abierta me quedo callado para que no me oiga, salvo que en Ajustes elijas otra bocina. Durante la corrida nunca hablo.", "accion": "voz"}
 ]
 };

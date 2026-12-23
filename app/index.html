@@ -421,6 +421,9 @@
           <h2>Esta aplicación</h2>
           <button class="tema" id="bTema"></button>
           <label class="chk"><input type="checkbox" id="aElo" checked> Mostrar a Elo, el ayudante</label>
+          <label class="chk" hidden><input type="checkbox" id="aEloVoz"> Que Elo hable</label>
+          <label class="c" hidden>Por dónde habla <select id="aEloSalida"></select></label>
+          <p class="nota" id="notaEloVoz" hidden>El paciente puede oír lo que suena en esta computadora. Con su pantalla abierta, Elo sólo habla si aquí eliges una bocina distinta de la que usa la computadora. Durante la corrida nunca habla.</p>
           <details id="ayudaInstalacion">
             <summary>Abrir como aplicación</summary>
             <p>Instala esta consola para abrir Elocuente desde el escritorio o el Dock.</p>
@@ -1493,6 +1496,7 @@ Tema.alCambiar(() => pintarTodo());
 </script>
 <script src="nav_dock.js"></script><!-- mini navegador del CUID NeuroHub (copia de ~/cuidhub/static/nav_dock.js; por HTTPS no se puede cargar del hub) -->
 <script src="guia_elo.js"></script>
+<script src="voz_elo.js"></script>
 <script src="elo.js"></script>
 </body>
 </html>

@@ -18,6 +18,37 @@
   /** Con la tarea preparada o corriendo, Elo no existe para el teclado ni para la pantalla. */
   const enCorrida = () => ["espera", "corriendo"].includes(marco.document.body.dataset.fase) || ["espera", "corriendo"].includes(document.body.dataset.fase);
 
+  // ---------- la voz: frases grabadas, ligadas al texto que se ve ----------
+  const voces = window.VozElo || {}, PAC = "elo_paciente", CADA = 40; // un dato de volumen cada 40 ms
+  if (!Object.keys(voces).length) { delete guia.acciones.voz; guia.temas = guia.temas.filter((t) => t.id !== "voz"); } // sin grabaciones no la ofrece
+  const claveVoz = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const buscaVoz = (t) => voces[claveVoz(t)] || voces[claveVoz(t.match(/^[^.:!?…]+/)?.[0])];
+  const conVoz = () => leer(localStorage, "elo_voz", false) === true, salida = () => leer(localStorage, "elo_salida", "");
+  /** El paciente puede oír lo mismo que la computadora: con su pantalla abierta sólo se habla por una bocina elegida aparte. */
+  const conPaciente = () => Date.now() - leer(localStorage, PAC, 0) < 65000;
+  let aparte = false;
+  const puedeHablar = () => conVoz() && !enCorrida() && !document.hidden && (!conPaciente() || aparte);
+  const bocinas = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput" && d.label); } catch { return []; } };
+  /** La pantalla del paciente suena por la bocina predeterminada: elegir ésa misma no cuenta como otra. Si no se puede saber, tampoco. */
+  async function verBocinas() {
+    const l = await bocinas(), d = l.find((x) => x.deviceId === "default"), s = l.find((x) => x.deviceId === salida());
+    aparte = !!d && !!s && !d.label.endsWith(s.label) && (d.label.includes(" - ") || d.groupId !== s.groupId);
+  }
+  let son = null, boca = 0;
+  function callar() { habla.turno = (habla.turno || 0) + 1; if (son) { son.a.pause(); son = null; animar(); } }
+  async function habla(texto) {
+    callar(); const v = buscaVoz(texto); if (!v || !conVoz() || enCorrida()) return false;
+    const turno = habla.turno, a = new Audio("voz/" + v[0] + ".mp3");
+    await verBocinas(); if (turno !== habla.turno || !puedeHablar()) return false;
+    try {
+      if (salida()) await a.setSinkId(salida());
+    } catch { if (conPaciente()) return false; } // la bocina elegida ya no está: antes callado que por los audífonos
+    if (turno !== habla.turno || !puedeHablar()) return false;
+    son = { a, v: v[1] }; a.onended = () => { if (son?.a === a) { son = null; animar(); } };
+    try { await a.play(); } catch { if (son?.a === a) son = null; return false; }
+    animar(); return true;
+  }
+
   // ---------- el dibujo: un alambre de 72 puntos que cambia de forma ----------
   const SVG = "http://www.w3.org/2000/svg", N = 72, molde = document.createElementNS(SVG, "path");
   const trazo = (d) => { molde.setAttribute("d", d); const L = molde.getTotalLength(); return Array.from({ length: N }, (_, i) => { const p = molde.getPointAtLength((L * i) / (N - 1)); return [p.x, p.y]; }); };
@@ -78,6 +109,12 @@
     const golpe = fuera && !calma.matches && (ahora - fuera.desde) % 3000 < 560 ? 7 * Math.abs(Math.sin(((ahora - fuera.desde) % 3000) / 560 * Math.PI * 2)) : 0;
     const tira = golpe ? [rastro[0] + HACIA[forma]?.[0] * golpe || 0, rastro[1] + HACIA[forma]?.[1] * golpe || 0] : viaje ? rastro : [0, 0];
     if (tira[0] || tira[1]) meta = meta.map(([x, y], i) => { const k = (i / (N - 1)) ** 2.4; return [x + tira[0] * k, y + tira[1] * k]; });
+    // Al hablar, la barra de la «e» es el labio de arriba y la panza la quijada.
+    const abre = son ? parseInt(son.v[Math.floor(son.a.currentTime * 1000 / CADA)] || "0", 36) / 35 : 0; boca += (abre - boca) * Math.min(1, dt * 60);
+    if (boca > .02 && !calma.matches && !f.nodo && forma !== "listo" && forma !== "piensa") {
+      const quijada = forma === "e" || forma === "saluda";
+      meta = meta.map(([x, y], i) => (i < 18 && y < 6 && Math.abs(x) < 31 ? [x, y + (quijada ? -4 : 9) * boca * (1 - (x / 31) ** 2)] : quijada && y > 8 && i < 66 ? [x, y + 6 * boca * (1 - (x / 34) ** 2)] : [x, y]));
+    }
     const fin = f.nodo || meta[N - 1];
     if (calma.matches) {
       P = meta.map((p) => [...p]); V = P.map(() => [0, 0]);
@@ -93,7 +130,7 @@
     }
     if (viaje) viajar(ahora); else if (fuera) seguir(); else enCasa();
     pintar();
-    if (mov > .35 || viaje || fuera || (f.vivo && !calma.matches) || parpadeo > t) requestAnimationFrame(cuadro);
+    if (mov > .35 || viaje || fuera || son || boca > .02 || (f.vivo && !calma.matches) || parpadeo > t) requestAnimationFrame(cuadro);
     else { girando = false; previo = 0; antesEn = null; }
   }
   const cerrarOjos = () => { if (calma.matches) return; parpadeo = performance.now() / 1000 + .09; animar(); };
@@ -173,7 +210,7 @@
 
   let regreso = 0;
   async function senalar(el, texto, botones = [], ms = 16000) {
-    clearTimeout(regreso); cerrar(false);
+    clearTimeout(regreso); cerrar(false); poner(localStorage, "elo_visto", true); // ya se conocen: el saludo sobra
     for (let d = el.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
     const r = el.getBoundingClientRect(), barra = pie.contains(el) ? innerHeight : pie.getBoundingClientRect().top;
     if (r.top < 60 || r.bottom > barra - 8) el.scrollIntoView({ block: r.height > innerHeight * .6 ? "start" : "center", behavior: "instant" });
@@ -185,14 +222,14 @@
     figura.classList.add("fuera"); fuera = null; pose("e"); mira = [0, 0];
     await saltar(() => lado.elo, 1.12);
     if (turno !== senalar.turno || enCorrida()) return;
-    globo.hidden = false; globo.style.visibility = ""; marca.hidden = false;
+    globo.hidden = false; globo.style.visibility = ""; marca.hidden = false; habla(texto);
     let foto = "";
     fuera = { el, desde: performance.now() - 2500, lugar: () => { const q = el.getBoundingClientRect(), f = [q.left, q.top, q.width, q.height, innerWidth, innerHeight].map(Math.round).join(); if (f !== foto) { foto = f; lado = mejorLado(el, globo.offsetWidth, globo.offsetHeight); if (forma !== lado.dir) pose(lado.dir); } return lado.elo; }, caja: () => lado.globo };
     seguir(); pose(lado.dir); mira = { der: [1, .2], izq: [-1, .2], arriba: [.4, -1], abajo: [.3, 1] }[lado.dir]; animar();
     if (ms) regreso = setTimeout(volver, ms);
   }
   function volver() {
-    clearTimeout(regreso); senalar.turno = (senalar.turno || 0) + 1;
+    clearTimeout(regreso); callar(); senalar.turno = (senalar.turno || 0) + 1;
     if (!figura.classList.contains("fuera")) return;
     fuera = null; marca.hidden = true; if (globo.classList.contains("nota")) globo.hidden = true;
     pose("e"); mira = [0, 0];
@@ -307,6 +344,11 @@
   async function preguntar(texto) {
     texto = texto.trim().slice(0, 500); if (!texto || ocupado) return;
     const antes = charla.map(({ de, texto: t }) => ({ de, texto: t }));
+    // Callarse o hablar se hace aquí mismo; no depende de lo que conteste el modelo.
+    const orden = claveVoz(texto), calla = /\b(callate|silenciate|no hables|deja de hablar)\b|^silencio$/.test(orden);
+    if (Object.keys(voces).length && (calla || /^(elo )?(habla|hablame|activa (tu|la) voz|quiero (oirte|que hables))( elo)?( por favor)?$/.test(orden))) {
+      anotar({ de: "yo", texto }); ponerVoz(!calla); contestar({ texto: calla ? "Listo, ya no hablo. Si me quieres oír otra vez, pulsa «Activar voz»." : "¿En qué te ayudo?" }); return;
+    }
     anotar({ de: "yo", texto }); ocupado = true; pidiendo = new AbortController(); pose("piensa"); mira = [.3, -1]; mostrarCharla();
     let r = null;
     try { r = await spark({ pregunta: texto, charla: antes, donde: donde() }, 70000); if (typeof r.respuesta !== "string") r = null; } catch { /* sigue con el manual */ }
@@ -315,8 +357,8 @@
     const lesion = r.lesion?.regiones?.every?.((x) => guia.regiones[x]) && r.lesion.regiones.length ? r.lesion : null;
     contestar(lesion ? { texto: enPalabras(lesion), lesion } : { texto: r.respuesta, accion: guia.acciones[r.accion] ? r.accion : "", duda: r.duda });
   }
-  function contestar(m) { anotar({ de: "elo", ...m }); pose(m.duda ? "duda" : "e", m.duda ? 5000 : 0); mira = [.2, -.7]; cerrarOjos(); empujar("hy", -110); if (!enCorrida() && !globo.hidden) mostrarCharla(); }
-  const decir = (texto) => { anotar({ de: "elo", texto }); volver(); abrir(); };
+  function contestar(m) { anotar({ de: "elo", ...m }); pose(m.duda ? "duda" : "e", m.duda ? 5000 : 0); mira = [.2, -.7]; cerrarOjos(); empujar("hy", -110); if (!enCorrida() && !globo.hidden) { mostrarCharla(); habla(m.texto); } }
+  const decir = (texto) => { anotar({ de: "elo", texto }); volver(); abrir(); habla(texto); };
 
   function ideas() {
     const T = (texto, tema) => ({ texto, tema }), sigue = { texto: "Llévame a lo que sigue", accion: "siguiente" }, tour = { texto: "Enséñame la app", accion: "recorrido" };
@@ -359,6 +401,11 @@
     form.onsubmit = (e) => { e.preventDefault(); const t = caja.value; caja.value = ""; preguntar(t); };
     globo.append(form, crear("p", "pie-elo", (conSpark === false ? "Sin la Spark contesto con el manual." : "No escribas nombres de pacientes.")));
     if (charla.length) globo.lastChild.append(" ", boton("Borrar la charla", () => { charla = []; poner(sessionStorage, "elo_charla", charla); mostrarCharla(); }, "texto"));
+    if (Object.keys(voces).length) {
+      const b = boton(conVoz() ? "Silenciar" : "Activar voz", () => { ponerVoz(!conVoz()); mostrarCharla(); if (conVoz()) habla([...charla].reverse().find((m) => m.de === "elo" && buscaVoz(m.texto))?.texto || "¿En qué te ayudo?"); }, "texto");
+      b.id = "eloVoz"; globo.lastChild.append(" ", b);
+      if (conVoz() && conPaciente() && !aparte) globo.append(crear("p", "pie-elo", "Con la pantalla del paciente abierta me quedo callado, para que no me oiga. En Ajustes puedes elegir otra bocina."));
+    }
     globo.hidden = false; acomodar(sobreLaBarra()); c.scrollTop = c.scrollHeight;
     if (foco || !globo.dataset.abierto) caja.focus({ preventScroll: true });
     globo.dataset.abierto = "1"; casa.setAttribute("aria-expanded", "true");
@@ -367,11 +414,11 @@
     if (enCorrida()) return;
     if (tapada()) { const w = [...document.querySelectorAll("#protocolo, #postproceso")].find(visible)?.contentWindow; if (w?.Elo) { w.focus(); w.Elo.abrir(); } return; }
     if (figura.classList.contains("fuera")) volver();
-    mostrarCharla(); mira = [.2, -.7]; animar();
+    poner(localStorage, "elo_visto", true); mostrarCharla(); mira = [.2, -.7]; animar();
     if (!abrir.tibio && !ocupado) { abrir.tibio = true; pidiendo = new AbortController(); spark({ calentar: true }, 8000).then(() => (conSpark = true), () => { conSpark = false; abrir.tibio = false; }); }
   }
   function cerrar(foco = true) {
-    if (globo.hidden) return;
+    callar(); if (globo.hidden) return;
     globo.hidden = true; delete globo.dataset.abierto; casa.setAttribute("aria-expanded", "false"); mira = [0, 0];
     if (foco && globo.contains(document.activeElement)) casa.focus({ preventScroll: true });
     animar();
@@ -422,7 +469,7 @@
   function alCambiarFase() {
     if (enCorrida() && quieto) { fase = document.body.dataset.fase; return; } // ya se guardó al preparar
     if ((casa.disabled = quieto = enCorrida())) { // en la corrida sólo queda vivo «Detener»
-      pidiendo?.abort(); ocupado = false; clearTimeout(regreso); senalar.turno = (senalar.turno || 0) + 1;
+      callar(); boca = 0; pidiendo?.abort(); ocupado = false; clearTimeout(regreso); senalar.turno = (senalar.turno || 0) + 1;
       const f = document.activeElement; if (globo.contains(f) || f === casa) f.blur();
       viaje = fuera = null; globo.hidden = marca.hidden = true; delete globo.dataset.abierto; casa.setAttribute("aria-expanded", "false"); figura.classList.remove("fuera");
       vuelta++; forma = "e"; mira = [0, -.4]; P = FORMA.e.P.map((p) => [...p]); V = P.map(() => [0, 0]); Object.assign(S, S0, { my: -.4 }); alza = ladeo = 0; for (const k in SV) SV[k] = 0; enCasa(); pintar();
@@ -438,8 +485,30 @@
   // ---------- mostrarlo o no ----------
   const aplicar = () => { const no = leer(localStorage, "elo_oculto", false) === true; document.documentElement.classList.toggle("elo-oculto", no); if ($("aElo")) $("aElo").checked = !no; if (!no) reubicar(); };
   $("aElo")?.addEventListener("change", (e) => { poner(localStorage, "elo_oculto", !e.target.checked); cerrar(false); aplicar(); if (e.target.checked) pose("saluda", 2200); });
-  window.addEventListener("storage", (e) => { if (e.key === "elo_oculto") aplicar(); if (e.key === PEND && e.newValue) encargo(); });
-  aplicar(); enCasa(); pintar();
+  window.addEventListener("storage", (e) => { if (e.key === "elo_oculto") aplicar(); if (e.key === "elo_voz") { if (!conVoz()) callar(); ajustesVoz(); } if (e.key === PEND && e.newValue) encargo(); });
+  function ponerVoz(si) { poner(localStorage, "elo_voz", si); if (!si) callar(); ajustesVoz(); }
+  /** Las bocinas de la computadora, por su nombre. El navegador sólo los da si tiene permiso; la app de escritorio sí. */
+  async function ajustesVoz() {
+    verBocinas();
+    const v = $("aEloVoz"), s = $("aEloSalida"); if (!v) return;
+    v.checked = conVoz(); v.closest("label").hidden = !Object.keys(voces).length; s.closest("label").hidden = $("notaEloVoz").hidden = !conVoz() || !Object.keys(voces).length;
+    const l = (await bocinas()).filter((d) => !["default", "communications"].includes(d.deviceId));
+    const o = (t, x) => { const e = crear("option", "", t); e.value = x; return e; };
+    s.replaceChildren(o("La de la computadora", ""), ...l.map((d) => o(d.label, d.deviceId)));
+    if (salida() && !l.some((d) => d.deviceId === salida())) s.append(o("La que elegiste no está conectada", salida()));
+    s.value = salida();
+  }
+  if (SECCION === "sesion") {
+    $("aEloVoz").onchange = (e) => { ponerVoz(e.target.checked); habla("¿En qué te ayudo?"); };
+    $("aEloSalida").onchange = (e) => { poner(localStorage, "elo_salida", e.target.value); habla("¿En qué te ayudo?"); };
+    navigator.mediaDevices?.addEventListener?.("devicechange", ajustesVoz);
+    // Las otras secciones no saben si el paciente está conectado: ésta lo anota.
+    const anotaPaciente = () => { try { if (conectada) localStorage.setItem(PAC, Date.now()); else localStorage.removeItem(PAC); } catch { /* sin almacén no hay voz */ } };
+    anotaPaciente(); setInterval(anotaPaciente, 1000);
+  }
+  setInterval(async () => { if (son && conPaciente()) await verBocinas(); if (son && !puedeHablar()) callar(); }, 300);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) callar(); });
+  aplicar(); ajustesVoz(); enCasa(); pintar();
   // Un iframe oculto no tiene medidas: cuando aparece se acomoda y revisa si le dejaron un encargo.
   new IntersectionObserver(() => { reubicar(); if (visible(casa)) encargo(); else if (tapada()) { volver(); cerrar(false); } }).observe(casa);
   window.addEventListener("focus", () => encargo(0));
@@ -451,5 +520,5 @@
     globo.hidden = false; acomodar(sobreLaBarra()); setTimeout(() => { if (globo.classList.contains("saludo")) cerrar(false); }, 9000);
   }
   if (SECCION === "sesion") setTimeout(saludar, 2600);
-  window.Elo = { llevar, abrir, cerrar, volver, pose, preguntar, delManual, enCorrida, get senalado() { return fuera?.el || null; } };
+  window.Elo = { llevar, abrir, cerrar, volver, pose, preguntar, delManual, enCorrida, habla, buscaVoz, callar, get senalado() { return fuera?.el || null; }, get hablando() { return !!son; }, get boca() { return boca; } };
 })();

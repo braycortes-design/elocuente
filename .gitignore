@@ -21,6 +21,10 @@ dossier/
 entregas/
 *.zip
 
+# La voz grabada de Elo no se publica. Sin ella la app funciona igual, en silencio
+app/voz/
+app/voz_elo.js
+
 # Configuración local (clave del servidor de análisis)
 config.json
 

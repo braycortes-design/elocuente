@@ -21,6 +21,8 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Servid
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{srv.server_port}/app/"
 GUIA = json.loads((t := (RAIZ / "app/guia_elo.js").read_text())[t.index("window.GuiaElo = ") + 17:].strip().rstrip(";"))
+CON_VOZ = (RAIZ / "app/voz_elo.js").is_file()  # las grabaciones de Elo no van en el repositorio
+if not CON_VOZ: GUIA["acciones"].pop("voz"); GUIA["temas"] = [x for x in GUIA["temas"] if x["id"] != "voz"]
 PAGINA = {"sesion": "index.html", "planear": "copiloto.html", "resultados": "analisis.html"}
 SOLO_ESCRITORIO = {"rm_previa", "demo3d"}
 CORTA = {"nombre": "Prueba corta", "instrucciones": "Mira la cruz", "secuencia": [{"condicion": "tarea", "duracion": 1.6, "estimulo": {"clase": "texto", "texto": "YA"}}]}
@@ -103,6 +105,44 @@ with sync_playwright() as p:
     n = len(GUIA["recorrido"]); revisar("El recorrido pasa por las tres secciones hasta el final", [x[1] for x in pasos] == [f"{i + 1} de {n}" for i in range(n)] and {x[0] for x in pasos} == set(PAGINA.values()), pasos)
     ctx.close()
 
+    # ---- la voz ----
+    if not CON_VOZ:
+        ctx = contexto(); c = abre(ctx, "index.html"); c.click("#elo")
+        revisar("Sin grabaciones no ofrece la voz", c.locator("#eloVoz").count() == 0 and c.evaluate("document.querySelector('#aEloVoz').closest('label').hidden && Elo.delManual('¿puedes hablar?').accion !== 'voz'")); ctx.close()
+    else:
+        voces = json.loads((v := (RAIZ / "app/voz_elo.js").read_text())[v.index("window.VozElo = ") + 16:].strip().rstrip(";"))
+        revisar("Cada grabación existe", all((RAIZ / f"app/voz/{x[0]}.mp3").stat().st_size > 2000 for x in voces.values()))
+        ctx = contexto(); c = abre(ctx, "index.html")
+        dichas = [a["dice"] for a in GUIA["acciones"].values() if a.get("dice")] + [r["texto"] for r in GUIA["recorrido"]] + [x["texto"] for x in GUIA["temas"]]
+        faltan = c.evaluate("l => l.filter(x => !Elo.buscaVoz(x))", dichas); revisar("Todo lo que señala tiene su grabación con el texto actual", not faltan, faltan)
+        c.evaluate("Elo.llevar('codigo')"); espera_nota(c); revisar("Viene en silencio", not c.evaluate("Elo.hablando") and c.evaluate("localStorage.elo_voz") is None)
+        c.evaluate("Elo.volver()"); c.wait_for_timeout(700); c.click("#elo"); c.click("#eloVoz"); c.wait_for_function("Elo.hablando", timeout=4000); c.wait_for_function("Elo.boca > .3", timeout=4000)
+        revisar("Al activarla habla y mueve la boca", c.inner_text("#eloVoz") == "Silenciar")
+        c.wait_for_function("!Elo.hablando && Elo.boca < .05", timeout=6000); revisar("Y la cierra al terminar", True)
+        pregunta(c, "¿habla el paciente durante la tarea?"); pregunta(c, "¿qué hago si pide silencio?"); revisar("Una duda no prende ni apaga la voz", c.evaluate("localStorage.elo_voz") == "true")
+        r = pregunta(c, "cállate por favor"); revisar("«Cállate» lo silencia de verdad", "ya no hablo" in r and c.evaluate("localStorage.elo_voz") == "false" and c.inner_text("#eloVoz") == "Activar voz", r)
+        pregunta(c, "háblame"); c.wait_for_function("Elo.hablando", timeout=4000); revisar("Y «háblame» lo activa", c.evaluate("localStorage.elo_voz") == "true")
+        c.keyboard.press("Escape"); c.evaluate("void Elo.llevar('codigo')"); c.wait_for_function("Elo.hablando", timeout=6000); c.mouse.click(700, 60); revisar("Se calla cuando lo mandan a su lugar", not c.evaluate("Elo.hablando"))
+        c.set_input_files("#archivo", {"name": "corta.json", "mimeType": "application/json", "buffer": json.dumps(CORTA).encode()}); c.wait_for_function("document.querySelector('#nombre').textContent.includes('Prueba corta')")
+        with ctx.expect_page() as nueva: c.click("#bAbrir")
+        nueva.value.wait_for_load_state(); c.wait_for_function("conectada && ultimoEstado?.estado === 'listo'"); c.bring_to_front(); c.wait_for_function("localStorage.elo_paciente")
+        c.evaluate("void Elo.llevar('codigo')"); espera_nota(c); c.wait_for_timeout(300); revisar("Con la pantalla del paciente abierta calla, porque puede oírlo", not c.evaluate("Elo.hablando"))
+        c.evaluate("Elo.volver()"); c.wait_for_timeout(700); c.click("#elo"); revisar("Y explica por qué", "para que no me oiga" in c.inner_text(".elo-globo")); c.keyboard.press("Escape")
+        d = abre(ctx, "copiloto.html"); d.evaluate("void Elo.llevar('resonador')"); espera_nota(d); d.wait_for_timeout(300); revisar("En las otras secciones también calla", not d.evaluate("Elo.hablando")); d.close(); c.bring_to_front()
+        c.evaluate("localStorage.elo_salida = JSON.stringify('bocina-que-no-existe')"); c.evaluate("void Elo.llevar('codigo')"); espera_nota(c); c.wait_for_timeout(300); revisar("Si la bocina elegida ya no está, no usa la del paciente", not c.evaluate("Elo.hablando"))
+        # Bocinas simuladas: «Altavoces» es la de la computadora, la misma por la que oye el paciente.
+        c.evaluate("""() => { Elo.volver(); HTMLMediaElement.prototype.setSinkId = async () => {}; const s = (deviceId, label, groupId) => ({ kind: 'audiooutput', deviceId, label, groupId });
+            window.otra = s('u', 'Bocina USB', 'g2'); navigator.mediaDevices.enumerateDevices = async () => [s('default', 'Predeterminado - Altavoces', 'g1'), s('a', 'Altavoces', 'g1'), ...(window.otra ? [window.otra] : [])]; localStorage.elo_salida = '"a"'; }""")
+        larga = "void Elo.habla('En Ajustes puedes probar los botones y el trigger antes de que entre el paciente.')"
+        c.wait_for_timeout(700); c.evaluate(larga); c.wait_for_timeout(500); revisar("Elegir la misma bocina del paciente no cuenta como otra", not c.evaluate("Elo.hablando"))
+        c.evaluate("localStorage.elo_salida = '\"u\"'"); c.evaluate(larga); c.wait_for_function("Elo.hablando", timeout=4000); revisar("Por una bocina aparte sí habla con el paciente conectado", True)
+        c.evaluate("window.guardada = window.otra, window.otra = null"); c.wait_for_function("!Elo.hablando", timeout=1200); revisar("Si la desenchufan se calla a media frase", True); c.evaluate("window.otra = window.guardada")
+        # Hablando por otra bocina, se corta en cuanto se prepara la tarea.
+        c.evaluate("void Elo.habla('En Ajustes puedes probar los botones y el trigger antes de que entre el paciente.')"); c.wait_for_function("Elo.hablando", timeout=4000)
+        c.evaluate("enviar({ t: 'armar' })"); c.wait_for_function("document.body.dataset.fase === 'espera'"); c.wait_for_timeout(60); revisar("Al preparar la tarea se corta a media frase", not c.evaluate("Elo.hablando"))
+        c.evaluate("void Elo.habla('Elige aquí la tarea.')"); c.wait_for_timeout(300); revisar("Y durante la corrida no habla ni con otra bocina", not c.evaluate("Elo.hablando"))
+        ctx.close()
+
     # ---- en la corrida no existe ----
     ctx = contexto(); c = abre(ctx, "index.html")
     c.set_input_files("#archivo", {"name": "corta.json", "mimeType": "application/json", "buffer": json.dumps(CORTA).encode()}); c.wait_for_function("document.querySelector('#nombre').textContent.includes('Prueba corta')")
@@ -137,7 +177,8 @@ with sync_playwright() as p:
     # ---- la primera vez saluda, una sola vez ----
     ctx = contexto(visto=False); c = abre(ctx, "index.html"); espera_nota(c); revisar("Saluda la primera vez", "soy Elo" in nota(c), nota(c))
     c.click("#lista button.par >> nth=2"); revisar("El saludo no estorba los clics", c.is_hidden(".elo-globo") and "sel" in (c.get_attribute("#lista button.par >> nth=2", "class") or ""))
-    c.reload(); c.wait_for_timeout(3200); revisar("No vuelve a saludar", c.is_hidden(".elo-globo"))
+    c.reload(); c.wait_for_timeout(3200); revisar("No vuelve a saludar", c.is_hidden(".elo-globo")); ctx.close()
+    ctx = contexto(visto=False); c = abre(ctx, "index.html"); c.evaluate("void Elo.llevar('codigo')"); espera_nota(c); c.wait_for_timeout(2700); revisar("Si ya lo usaron, el saludo no tapa lo que señala", "código" in nota(c), nota(c))
 
 revisar("Sin errores en la página", not errores, errores)
 print(f"\n{len(fallos)} fallas"); sys.exit(bool(fallos))

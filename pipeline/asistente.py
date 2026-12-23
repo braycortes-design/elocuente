@@ -45,7 +45,11 @@ turnos = threading.BoundedSemaphore(2)
 
 def guia():
     texto = GUIA.read_text(encoding="utf-8")
-    return json.loads(texto[texto.index("window.GuiaElo = ") + 17:].rstrip().rstrip(";"))
+    g = json.loads(texto[texto.index("window.GuiaElo = ") + 17:].rstrip().rstrip(";"))
+    if not GUIA.with_name("voz_elo.js").is_file():  # sin grabaciones Elo no habla, y no debe ofrecerlo
+        g["acciones"].pop("voz", None)
+        g["temas"] = [t for t in g["temas"] if t["id"] != "voz"]
+    return g
 
 
 def palabras(texto):
@@ -146,6 +150,8 @@ def revisar(g, pregunta, texto, accion):
     tema = next(iter(cercanos(g, pregunta, 1, 4)), None)  # para moverla hace falta más parecido que para contestar
     if accion == "ninguna" and tema and vale(tema["accion"]) and not texto.startswith("De eso no sé"):
         accion = tema["accion"]
+    if accion == "voz":  # quién lo oye importa: siempre el texto revisado, no una versión del modelo
+        texto = next(x["texto"] for x in g["temas"] if x["id"] == "voz")
     return texto, accion
 
 

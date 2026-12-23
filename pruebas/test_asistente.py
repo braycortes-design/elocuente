@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lo que no se le confía al modelo de Elo: botones inventados, lugares que no existen, respuestas cortadas y datos de más."""
-import http.server, json, sys, threading, unittest
+import http.server, json, shutil, sys, tempfile, threading, unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
 import asistente as a
@@ -104,6 +105,15 @@ class TestAsistente(unittest.TestCase):
 
         r = self.preguntar("hola", dice("Usa el .bval. De eso no sé, sólo ayudo con Elocuente."))[1]["respuesta"]
         self.assertEqual(r, "Usa el .bval.")
+
+    def test_sin_grabaciones_no_ofrece_hablar(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(a, "GUIA", Path(shutil.copy(a.GUIA, d))):
+            g = a.guia(); self.assertNotIn("voz", g["acciones"]); self.assertNotIn("voz", [t["id"] for t in g["temas"]])
+
+    @unittest.skipUnless(a.GUIA.with_name("voz_elo.js").is_file(), "sin las grabaciones de Elo")
+    def test_de_su_voz_contesta_el_manual(self):
+        r = self.preguntar("¿el paciente te oye?", dice("Puedo hablar por la bocina del resonador.", "voz"))[1]
+        self.assertEqual(r["accion"], "voz"); self.assertIn("me quedo callado para que no me oiga", r["respuesta"]); self.assertNotIn("resonador", r["respuesta"])
 
     def test_ocupado_y_sin_modelo(self):
         a.turnos.acquire(); a.turnos.acquire()

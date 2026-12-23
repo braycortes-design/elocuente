@@ -18,13 +18,13 @@ protocol.registerSchemesAsPrivileged([{ scheme: "elocuente", privileges: {
 
 // Mismo origen para ambas ventanas y para IndexedDB. No abre un puerto de red.
 const tipos = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
-  ".svg": "image/svg+xml", ".png": "image/png" };
+  ".svg": "image/svg+xml", ".png": "image/png", ".mp3": "audio/mpeg" };
 async function recurso(request) {
   const { url } = request;
   if (url.startsWith(origen + "api/")) return analisis.api(request);
   const archivo = url.slice(origen.length);
   const tipo = tipos[path.extname(archivo)];
-  if (!url.startsWith(origen) || !tipo || !/^(?:marca\/(?:rc\/)?|fuentes\/)?[\w.-]+$/.test(archivo))
+  if (!url.startsWith(origen) || !tipo || !/^(?:marca\/(?:rc\/)?|fuentes\/|voz\/)?[\w.-]+$/.test(archivo))
     return new Response(null, { status: 404 });
   try {
     const contenido = await fs.readFile(path.join(__dirname, "web", archivo));
@@ -32,7 +32,7 @@ async function recurso(request) {
       archivo === "index.html" ? "connect-src 'self' blob:; frame-src 'self';" : "connect-src blob:;";
     return new Response(contenido, { headers: {
       "Content-Type": tipo, "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; " + acceso
+      "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; media-src 'self' data: blob:; base-uri 'none'; form-action 'none'; " + acceso
     } });
   } catch { return new Response(null, { status: 404 }); }
 }
@@ -227,7 +227,8 @@ else {
     const permitido = (wc, permiso) => permiso === "fullscreen" ? !!paciente && wc === paciente.webContents :
       permiso === "serial" && !!consola && wc === consola.webContents;
     ses.setPermissionRequestHandler((wc, permiso, responder) => responder(permitido(wc, permiso)));
-    ses.setPermissionCheckHandler((wc, permiso) => permitido(wc, permiso));
+    // «media» y «speaker-selection» sólo sirven aquí para nombrar las bocinas y elegir por cuál habla Elo: pedir el micrófono o la cámara se sigue negando arriba.
+    ses.setPermissionCheckHandler((wc, permiso) => permitido(wc, permiso) || ["media", "speaker-selection"].includes(permiso) && !!consola && wc === consola.webContents);
     // La Lumina usa un convertidor USB de FTDI (0x0403). No se ofrece ningún otro puerto.
     const deFTDI = p => [parseInt(p.vendorId, 10), parseInt(p.vendorId, 16)].includes(0x0403);
     ses.setDevicePermissionHandler(({ deviceType, device }) => deviceType === "serial" && (device.vendorId === undefined || deFTDI(device)));

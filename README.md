@@ -66,7 +66,7 @@ La rutina que resulta se ajusta ahí mismo (quitar, agregar, ordenar, repetir) y
 
 El [atlas 3D del Copiloto](app/copiloto.html) permite marcar varios puntos en ambos hemisferios y revisar la combinación de regiones. Cuando la anatomía admite varias interpretaciones se pide precisar la región. Las propuestas de paradigmas y vías proceden de [las reglas de Elocuente](app/copiloto_reglas.js). Las marcas pertenecen a la plantilla y no delimitan la lesión ni localizan fibras del paciente.
 
-Elo, el ayudante de la barra de abajo, dice qué sigue, contesta dudas de uso y señala el botón que buscas. Con la Spark conectada contesta un modelo local; sin ella busca en su manual. No interpreta estudios, y durante la corrida no se mueve ni toma el teclado ([cómo funciona](escritorio/LEEME.md#elo-el-ayudante)).
+Elo, el ayudante de la barra de abajo, dice qué sigue, contesta dudas de uso y señala el botón que buscas. Con la Spark conectada contesta un modelo local; sin ella busca en su manual. También puede decirlo en voz alta, si la app trae sus grabaciones, que no van en este repositorio. No interpreta estudios, y durante la corrida no se mueve ni toma el teclado ([cómo funciona](escritorio/LEEME.md#elo-el-ayudante)).
 
 En la [aplicación para Mac y Windows](escritorio/LEEME.md), abre **Planear → Planear desde la RM previa**. Basta con el T1 3D y el FLAIR 3D del mismo estudio. Puedes girar el cerebro, revisar la máscara provisional de hiperintensidad FLAIR y ver qué parcelas del [atlas Harvard-Oxford](https://fsl.fmrib.ox.ac.uk/fsl/docs/other/datasets.html) se superponen con ella. El Copiloto propone paradigmas y tractos de interés antes de adquirir BOLD o difusión. Comprueba el registro y los cortes y confirma las regiones para actualizar el plan.
 

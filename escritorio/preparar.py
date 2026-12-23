@@ -143,18 +143,22 @@ def preparar(base):
     for f in ["proyeccion.js", "ensayos.js", "escritorio.css", "suite.js", "modulos.css",
               "topografia.js", "topografia.css", "motor_3d.js", "estudio3d.js", "estudio3d.css", "revision_rm.js", "revision_rm.css"]:
         shutil.copyfile(AQUI / f, web / f)
+    CON_VOZ = (WEB / "voz_elo.js").is_file()  # las grabaciones de Elo no van en el repositorio
     # Lista explícita. No se copian respaldos, otros sitios ni configuración del servidor.
     for f in ["tema.js", "tema.css", "base.css", "elo.css", "elo.js", "guia_elo.js", "sesion.css", "marca.js", "comun.js", "lumina.js", "editor.js", "almacen.js",
               "paradigmas.js", "paradigmas_clinicos.js", "copiloto_reglas.js", "equipo.js", "rutina.js", "motor_diseno.js",
               "atlas.js", "atlas_visor.js", "atlas_datos.js", "atlas.css", "FreeSurfer.txt",
               "fuentes/atkinson.css", "fuentes/hanken.css", "fuentes/OFL.txt",
               "marca/favicon.svg", "marca/app-192.png", "marca/app-512.png",
+              *(["voz_elo.js", *(str(x.relative_to(WEB)) for x in sorted((WEB / "voz").glob("*.mp3")))] if CON_VOZ else []),
               *("marca/rc/" + n + ".png" for n in ["anillo", "anillo2", "cerebro", "deco", "disco", "letras"])]:
         (web / f).parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(WEB / f, web / f)
     for pagina in ("index", "paciente", "copiloto", "analisis"):
         html = (WEB / (pagina + ".html")).read_text()
         html = re.sub(r'(?m)^.*<script src="nav_dock.js"></script>.*$', "", html)
+        if not CON_VOZ:
+            html = html.replace('<script src="voz_elo.js"></script>\n', "")
         if pagina == "index":
             html = consola(html)
         elif pagina == "paciente":

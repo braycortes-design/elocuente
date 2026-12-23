@@ -29,7 +29,7 @@ const nota = (donde) => donde.locator(".elo-globo.nota:not([hidden])");
 
 async function probar() {
   await new Promise((ok, fallo) => api.once("error", fallo).listen(0, "localhost", ok));
-  const app = await _electron.launch({ executablePath: path.resolve(process.argv[2]), args: [path.resolve(process.argv[3]), "--user-data-dir=" + perfil] });
+  const app = await _electron.launch({ executablePath: path.resolve(process.argv[2]), args: [path.resolve(process.argv[3]), "--user-data-dir=" + perfil, "--use-fake-device-for-media-stream"] });
   try {
     const c = await app.firstWindow(), errores = [];
     c.setDefaultTimeout(8000);
@@ -44,6 +44,14 @@ async function probar() {
     await expect(c.locator(".elo-charla .elo").last()).toContainText("Probar botones y trigger");
     await expect(c.locator(".elo-globo")).toContainText("Sin la Spark");
     console.log("OK sin la Spark contesta con el manual"); await c.keyboard.press("Escape");
+
+    // La voz sale de los archivos de la app; el micrófono sigue negado.
+    // Las grabaciones no van en el repositorio: sin ellas no debe ofrecer la voz.
+    const conVoz = await c.evaluate(() => !!window.VozElo); await c.click("#elo"); assert.equal(await c.locator("#eloVoz").count(), conVoz ? 1 : 0);
+    if (conVoz) { await c.click("#eloVoz"); await c.waitForFunction(() => Elo.hablando); await c.waitForFunction(() => Elo.boca > .3); await c.click("#eloVoz"); assert.equal(await c.evaluate(() => Elo.hablando), false); }
+    assert.match(await c.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: true }).then(() => "permitido", (e) => e.name)), /NotAllowed/);
+    assert.ok((await c.evaluate(async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput" && d.label).length)) > 0);
+    console.log(conVoz ? "OK habla con sus grabaciones, ofrece las bocinas y no abre el micrófono" : "OK sin grabaciones no ofrece la voz, y no abre el micrófono"); await c.keyboard.press("Escape");
 
     // Conexión con clave desde Resultados; la misma conexión sirve en las tres secciones.
     await c.click("#irPostproceso"); const post = c.frameLocator("#postproceso");
