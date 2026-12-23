@@ -29,7 +29,7 @@ async function recurso(request) {
   try {
     const contenido = await fs.readFile(path.join(__dirname, "web", archivo));
     const acceso = ["analisis.html", "copiloto.html"].includes(archivo) ? "connect-src 'self' blob:;" :
-      archivo === "index.html" ? "connect-src blob:; frame-src 'self';" : "connect-src blob:;";
+      archivo === "index.html" ? "connect-src 'self' blob:; frame-src 'self';" : "connect-src blob:;";
     return new Response(contenido, { headers: {
       "Content-Type": tipo, "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; " + acceso

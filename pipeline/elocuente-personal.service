@@ -1,5 +1,5 @@
 [Unit]
-Description=Elocuente · Análisis para la Mac vinculada por Tailscale
+Description=Elocuente · Análisis para los equipos vinculados por Tailscale
 After=network-online.target
 
 [Service]

@@ -15,6 +15,8 @@ La descripción general y la instalación están en el [README](../README.md).
 | `SUITE_PYH` | `~/venvs/hdlab/bin/python` | pydicom y Pillow (series DICOM) |
 | `SUITE_CACHE` | `~/casos/suite_cache` | Caché de los pasos lentos (GLM, segmentación, registro, tractos) |
 | `SUITE_HILOS` | `16` | Hilos para AFNI, FSL y DIPY |
+| `ELOCUENTE_OLLAMA` | `http://127.0.0.1:11434` | Dirección de Ollama, para Elo |
+| `ELOCUENTE_MODELO` | `qwen3:30b-a3b-instruct-2507-q4_K_M` | Modelo local de Elo |
 | `SUITE_DEMO_BIDS` | `~/datos/ds000114` | Datos públicos del caso de demostración |
 
 También necesita `dcm2niix` y `tcsh` en el PATH, y `storescu` de dcmtk si va a mandar series al PACS. Para el PACS
@@ -86,6 +88,7 @@ Todo lo que está bajo `/api` pide la cabecera `X-Clave`.
 | `GET /nombre` | Nombre MagicDNS de la máquina (público; sirve para armar la liga HTTPS). |
 | `GET /api/salud` | Estado del servidor, si hay demo, si hay PACS configurado y la cola. |
 | `POST /api/demo` | Crea y encola el caso de demostración. |
+| `POST /api/asistente` | Pregunta para Elo (`pregunta`, `charla`, `donde`). Regresa `respuesta`, `accion` y, si describe una lesión, `lesion`. No guarda nada. |
 | `POST /api/casos` | Crea un caso con sus corridas (JSON) y regresa el `id`. |
 | `PUT /api/casos/<id>/archivos/<rol>/<archivo>` | Sube un archivo; el rol es `t1`, `dwi`, `lesion` o `bold<n>`. |
 | `POST /api/casos/<id>/analizar` | Revisa que esté todo y encola el análisis. |

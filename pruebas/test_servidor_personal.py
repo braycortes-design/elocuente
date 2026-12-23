@@ -19,18 +19,66 @@ import servidor_personal as sp
 
 
 class TestVinculo(unittest.TestCase):
+    VINCULO = {"usuario": 37, "servidor": "100.64.0.1", "nodo": "spark", "equipos": [
+        {"id": "mac-sintetica", "origen": "100.64.0.2", "sistema": "macOS", "nombre": "Mac"}]}
+
+    @staticmethod
+    def par(estable, usuario=37, **cambio):
+        return {"UserProfile": {"ID": usuario}, "Node": {"StableID": estable, "User": usuario, **cambio}}
+
+    @staticmethod
+    def equipo(nombre, estable, ip, **cambio):
+        return {"HostName": nombre, "DNSName": nombre.lower() + ".red.ts.example.", "ID": estable, "UserID": 37,
+                "OS": "windows", "Online": True, "TailscaleIPs": [ip], **cambio}
+
     def test_nodo_y_propietario(self):
-        identidad = {"usuario": 37, "mac": "mac-sintetica"}
-        par = {"UserProfile": {"ID": 37}, "Node": {"StableID": "mac-sintetica", "User": 37}}
-        self.assertTrue(sp.verificar_par(identidad, par))
+        v = self.VINCULO; mac = v["equipos"][0]
+        self.assertTrue(sp.verificar_par(v, mac, self.par("mac-sintetica")))
         for cambio in [{"User": 1}, {"StableID": "otra"}, {"Tags": ["servidor"]}, {"Expired": True}]:
-            self.assertFalse(sp.verificar_par(identidad, dict(par, Node={**par["Node"], **cambio})))
-        self.assertFalse(sp.verificar_par(identidad, dict(par, UserProfile={"ID": 9})))
-        self.assertFalse(sp.verificar_par(identidad, {}))
-        with patch.object(sp, "tailscale", side_effect=OSError):
-            simulado = type("Red", (), {"identidad":dict(identidad, origen="mac")})()
-            self.assertFalse(sp.RedPersonal.verify_request(simulado, None, ("mac", 0)))
-            self.assertFalse(sp.RedPersonal.verify_request(simulado, None, ("otra", 0)))
+            self.assertFalse(sp.verificar_par(v, mac, self.par("mac-sintetica", **cambio)))
+        self.assertFalse(sp.verificar_par(v, mac, dict(self.par("mac-sintetica"), UserProfile={"ID": 9})))
+        self.assertFalse(sp.verificar_par(v, mac, {}))
+        self.assertFalse(sp.verificar_par(v, None, self.par("mac-sintetica")))
+
+    def test_vinculo_de_versiones_anteriores(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "vinculo.json"
+            ruta.write_text(json.dumps({"usuario": 37, "mac": "mac-sintetica", "origen": "100.64.0.2", "servidor": "100.64.0.1", "nodo": "spark"}))
+            v = sp.leer_vinculo(ruta)
+            self.assertEqual(v, self.VINCULO)
+            self.assertTrue(sp.verificar_par(v, sp.equipo_de(v, "100.64.0.2"), self.par("mac-sintetica")))
+
+    def test_agregar_y_quitar_sin_reiniciar(self):
+        pc = self.equipo("PC-Prueba", "pc-1", "100.64.0.9")
+        ajeno, etiquetado = self.equipo("Ajena", "x", "100.64.0.10", UserID=5), self.equipo("Servidor", "y", "100.64.0.11", Tags=["tag:s"])
+        apagada, linux = self.equipo("Apagada", "z", "100.64.0.12", Online=False), self.equipo("Otra", "w", "100.64.0.13", OS="linux")
+        red = {"Peer": {str(i): x for i, x in enumerate([pc, ajeno, etiquetado, apagada, linux])}}
+        quien = {"100.64.0.2": self.par("mac-sintetica"), "100.64.0.9": self.par("pc-1")}
+        def tailscale(*orden):
+            return red if orden[0] == "status" else quien[orden[-1]]
+        with tempfile.TemporaryDirectory() as d, patch.object(sp, "DIRECTORIO", Path(d)), patch.object(sp, "tailscale", side_effect=tailscale), patch("builtins.print"):
+            sp.guardar_vinculo(self.VINCULO)
+            self.assertEqual((Path(d) / "vinculo.json").stat().st_mode & 0o777, 0o600)
+            srv = sp.RedPersonal.__new__(sp.RedPersonal); srv.vinculo, srv.leido = sp.leer_vinculo(), sp.RedPersonal.fecha()
+            entra = lambda ip: srv.verify_request(None, (ip, 0))
+            self.assertTrue(entra("100.64.0.2")); self.assertFalse(entra("100.64.0.9"))
+            for nombre in ("Ajena", "Servidor", "Apagada", "Otra", "no-existe"):
+                with self.assertRaises(SystemExit): sp.agregar(nombre)
+            sp.agregar("pc-prueba")
+            self.assertTrue(entra("100.64.0.9")); self.assertTrue(entra("100.64.0.2")); self.assertFalse(entra("100.64.0.10"))
+            sp.agregar("PC-Prueba")  # repetirlo no lo duplica
+            self.assertEqual([e["nombre"] for e in sp.leer_vinculo()["equipos"]], ["Mac", "PC-Prueba"])
+            quien["100.64.0.9"] = self.par("otro-nodo")  # la misma dirección, otro equipo
+            self.assertFalse(entra("100.64.0.9"))
+            quien["100.64.0.9"] = self.par("pc-1"); sp.quitar("PC-Prueba")
+            self.assertFalse(entra("100.64.0.9")); self.assertTrue(entra("100.64.0.2"))
+            with self.assertRaises(SystemExit): sp.quitar("PC-Prueba")
+
+    def test_sin_tailscale_no_entra_nadie(self):
+        srv = sp.RedPersonal.__new__(sp.RedPersonal); srv.vinculo = self.VINCULO; srv.leido = None
+        with tempfile.TemporaryDirectory() as d, patch.object(sp, "DIRECTORIO", Path(d)), patch.object(sp, "tailscale", side_effect=OSError):
+            for ip in ("100.64.0.2", "100.64.0.9"):
+                self.assertFalse(srv.verify_request(None, (ip, 0)))
 
 
 class TestAnalisisSinBold(unittest.TestCase):
@@ -47,7 +95,7 @@ class TestAnalisisSinBold(unittest.TestCase):
         cls.confianza = ssl.create_default_context(cafile=str(cert))
         cls.srv = sp.base.http.server.ThreadingHTTPServer(("localhost", 0), sp.Personal)
         cls.srv.socket = tls.wrap_socket(cls.srv.socket, server_side=True)
-        cls.srv.identidad = {"origen": cls.srv.server_address[0]}
+        cls.srv.vinculo = {"equipos": [{"id": "x", "origen": cls.srv.server_address[0]}]}
         cls.srv.config = {"pacs": None}
         cls.srv.trabajos = sp.Trabajos(raiz / "trabajos", ejecutar=cls.ejecutar)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -98,6 +146,19 @@ class TestAnalisisSinBold(unittest.TestCase):
         self.assertTrue(salud["ok"])
         self.assertFalse(salud["pacs"])
 
+    def test_asistente_exige_equipo_vinculado(self):
+        import asistente
+        cuerpo = json.dumps({"pregunta": "¿qué sigue?"}).encode()
+        with patch.object(asistente, "responder", return_value=(200, {"respuesta": "Abre la pantalla.", "accion": "siguiente"})) as r:
+            self.assertEqual(self.enviar("POST", "/api/asistente", cuerpo, headers={})[0], 403)
+            with patch.dict(self.srv.vinculo, equipos=[]):
+                self.assertEqual(self.enviar("POST", "/api/asistente", cuerpo)[0], 403)
+            r.assert_not_called()
+            codigo, dato = self.enviar("POST", "/api/asistente", cuerpo)
+            self.assertEqual((codigo, dato["accion"]), (200, "siguiente"))
+            self.assertEqual(self.enviar("POST", "/api/asistente", b"x" * (asistente.MAX_BYTES + 1))[0], 413)
+            self.assertEqual(self.enviar("POST", "/api/asistente", b"{no")[0], 400)
+
     def test_cola_sin_corridas(self):
         ruta = "/api/topografias"
         codigo, nuevo = self.enviar("POST", ruta)
@@ -123,7 +184,7 @@ class TestAnalisisSinBold(unittest.TestCase):
                     codigo, respuesta = self.enviar("GET", ruta, headers=headers)
                     self.assertEqual(codigo, 403)
                     self.assertEqual(set(respuesta), {"error"})
-                with patch.dict(self.srv.identidad, origen="nodo-no-autorizado"):
+                with patch.dict(self.srv.vinculo, equipos=[]):
                     self.assertEqual(self.enviar("GET", ruta)[0], 403)
                 exportador.assert_not_called()
 

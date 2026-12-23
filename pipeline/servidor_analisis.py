@@ -266,6 +266,9 @@ class Manejador(http.server.BaseHTTPRequestHandler):
         partes = urllib.parse.urlparse(self.path).path.strip("/").split("/")
         if not self.autorizado():
             return
+        if partes == ["api", "asistente"]:
+            import asistente
+            return asistente.atender(self)
         if partes == ["api", "demo"]:
             import suite
             cid = secrets.token_hex(8)

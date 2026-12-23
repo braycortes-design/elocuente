@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Servidor opcional para una Mac del mismo propietario en Tailscale.
+"""Servidor opcional para los equipos del mismo propietario en Tailscale.
 
 Es independiente del servidor con clave. No lee su configuración ni sirve su
-carpeta de casos. Usa el nodo concreto fijado al vincular y la identidad que
-tailscaled atribuye a cada conexión, además de TLS con certificado privado.
+carpeta de casos. Sólo atiende a los nodos concretos que se vincularon (Mac o
+Windows) y comprueba la identidad que tailscaled atribuye a cada conexión,
+además de TLS con certificado privado.
+
+    servidor_personal.py --vincular          crea el certificado y vincula la Mac
+    servidor_personal.py --lista             equipos vinculados
+    servidor_personal.py --agregar NOMBRE    vincula otro equipo tuyo, conectado en ese momento
+    servidor_personal.py --quitar NOMBRE     le retira el acceso
+
+Los cambios de la lista valen desde la siguiente conexión, sin reiniciar.
 """
 import argparse
 import ipaddress
@@ -35,12 +43,67 @@ def privada(nodo):
                     if ipaddress.ip_address(ip) in ipaddress.ip_network("100.64.0.0/10")))
 
 
-def verificar_par(identidad, par):
+def leer_vinculo(ruta=None):
+    """El vínculo guardado. Los primeros traían una sola Mac, sin lista de equipos."""
+    v = json.loads((ruta or DIRECTORIO / "vinculo.json").read_text())
+    if "equipos" not in v:
+        v["equipos"] = [dict(id=v.pop("mac"), origen=v.pop("origen"), sistema="macOS", nombre="Mac")]
+    return v
+
+
+def guardar_vinculo(v):
+    # Se reemplaza de una vez: el servicio puede leerlo mientras se escribe.
+    nuevo = DIRECTORIO / "vinculo.json.nuevo"
+    nuevo.write_text(json.dumps(v))
+    nuevo.chmod(0o600)
+    nuevo.replace(DIRECTORIO / "vinculo.json")
+
+
+def equipo_de(vinculo, origen):
+    return next((e for e in vinculo.get("equipos", []) if e.get("origen") == origen), None)
+
+
+def verificar_par(vinculo, equipo, par):
     nodo = par.get("Node") or {}
-    return bool(identidad.get("usuario") and identidad.get("mac") and
-                nodo.get("StableID") == identidad["mac"] and
-                nodo.get("User") == identidad["usuario"] == (par.get("UserProfile") or {}).get("ID") and
+    return bool(vinculo.get("usuario") and equipo and equipo.get("id") and
+                nodo.get("StableID") == equipo["id"] and
+                nodo.get("User") == vinculo["usuario"] == (par.get("UserProfile") or {}).get("ID") and
                 not nodo.get("Tags") and not nodo.get("Expired") and not nodo.get("IsWireGuardOnly"))
+
+
+def describir(par):
+    return dict(id=par["ID"], origen=privada(par), sistema=par["OS"], nombre=par.get("HostName") or "equipo")
+
+
+def agregar(nombre):
+    """Vincula un equipo del mismo propietario. Se pide por su nombre para no abrir la puerta a otro."""
+    v, red = leer_vinculo(), tailscale("status", "--json")
+    buscado = nombre.strip().lower()
+    hay = [p for p in red["Peer"].values()
+           if buscado in ((p.get("HostName") or "").lower(), (p.get("DNSName") or "").split(".")[0].lower())]
+    if len(hay) != 1:
+        raise SystemExit("No hay un equipo con ese nombre." if not hay else "Hay varios con ese nombre. Usa el de Tailscale.")
+    par = hay[0]
+    if par.get("OS") not in ("macOS", "windows") or par.get("UserID") != v["usuario"] or par.get("Tags"):
+        raise SystemExit("Sólo se vincula una Mac o una PC con Windows de la misma cuenta.")
+    if not par.get("Online"):
+        raise SystemExit("Enciende el equipo y conecta Tailscale para comprobar su identidad.")
+    nuevo = describir(par)
+    if not verificar_par(v, nuevo, tailscale("whois", "--json", nuevo["origen"])):
+        raise SystemExit("La identidad del equipo no se pudo confirmar.")
+    v["equipos"] = [e for e in v["equipos"] if e["id"] != nuevo["id"] and e["origen"] != nuevo["origen"]] + [nuevo]
+    guardar_vinculo(v)
+    print("Vinculado:", nuevo["nombre"], "(" + nuevo["sistema"] + ")")
+
+
+def quitar(nombre):
+    v = leer_vinculo()
+    quedan = [e for e in v["equipos"] if e["nombre"].lower() != nombre.strip().lower()]
+    if len(quedan) == len(v["equipos"]):
+        raise SystemExit("Ese equipo no está vinculado.")
+    v["equipos"] = quedan
+    guardar_vinculo(v)
+    print("Ya no tiene acceso:", nombre)
 
 
 def vincular():
@@ -53,37 +116,51 @@ def vincular():
     if len(candidatos) != 1 or not candidatos[0].get("Online"):
         raise SystemExit("Se necesita una única Mac del propietario y debe estar conectada.")
     mac = candidatos[0]
-    identidad = dict(usuario=yo["UserID"], mac=mac["ID"], origen=privada(mac),
-                     servidor=privada(yo), nodo=yo["ID"])
-    if not verificar_par(identidad, tailscale("whois", "--json", identidad["origen"])):
+    equipo = describir(mac)
+    vinculo = dict(usuario=yo["UserID"], servidor=privada(yo), nodo=yo["ID"], equipos=[equipo])
+    if not verificar_par(vinculo, equipo, tailscale("whois", "--json", equipo["origen"])):
         raise SystemExit("La identidad de la Mac no se pudo confirmar.")
     DIRECTORIO.mkdir(mode=0o700, parents=True, exist_ok=False)
     subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
                     "-sha256", "-days", "365", "-nodes", "-subj", "/CN=Elocuente",
-                    "-addext", "subjectAltName=IP:" + identidad["servidor"],
+                    "-addext", "subjectAltName=IP:" + vinculo["servidor"],
                     "-addext", "extendedKeyUsage=serverAuth", "-keyout", str(DIRECTORIO / "privada.pem"),
                     "-out", str(DIRECTORIO / "servidor.pem")], check=True, stderr=subprocess.DEVNULL)
-    (DIRECTORIO / "vinculo.json").write_text(json.dumps(identidad))
+    guardar_vinculo(vinculo)
     print("Mac verificada y vinculada. El certificado público ya está disponible para el instalador.")
 
 
 class RedPersonal(base.http.server.ThreadingHTTPServer):
-    def __init__(self, identidad, contexto):
-        self.identidad = identidad
+    def __init__(self, vinculo, contexto):
+        self.vinculo, self.leido = vinculo, self.fecha()
         self.contexto = contexto
         self.config = {"pacs": None}
-        super().__init__((identidad["servidor"], PUERTO), Personal, bind_and_activate=False)
+        super().__init__((vinculo["servidor"], PUERTO), Personal, bind_and_activate=False)
         self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"tailscale0")
         self.server_bind()
         self.server_activate()
 
-    def verify_request(self, request, client_address):
-        if client_address[0] != self.identidad["origen"]:
-            return False
+    @staticmethod
+    def fecha():
         try:
-            par = tailscale("whois", "--json", client_address[0])
-            return verificar_par(self.identidad, par)
-        except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
+            return (DIRECTORIO / "vinculo.json").stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def al_dia(self):
+        """Relee la lista si cambió. El servidor, su nodo y su dueño quedan como al arrancar."""
+        fecha = self.fecha()
+        if fecha != self.leido:
+            equipos = leer_vinculo()["equipos"] if fecha else []
+            self.vinculo, self.leido = {**self.vinculo, "equipos": equipos}, fecha
+        return self.vinculo
+
+    def verify_request(self, request, client_address):
+        try:
+            vinculo = self.al_dia()
+            equipo = equipo_de(vinculo, client_address[0])
+            return bool(equipo) and verificar_par(vinculo, equipo, tailscale("whois", "--json", client_address[0]))
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError, KeyError):
             return False
 
     def process_request_thread(self, request, client_address):
@@ -111,7 +188,7 @@ class Personal(base.Manejador):
     def autorizado(self):
         # verify_request ya exigió el nodo concreto antes de aceptar TLS.
         if (isinstance(self.connection, ssl.SSLSocket) and
-                self.client_address[0] == self.server.identidad["origen"] and
+                equipo_de(self.server.vinculo, self.client_address[0]) and
                 self.headers.get("X-Elocuente") == "escritorio" and not self.headers.get("Origin")):
             return True
         self.close_connection = True
@@ -154,17 +231,17 @@ class Personal(base.Manejador):
 
 
 def servir():
-    identidad = json.loads((DIRECTORIO / "vinculo.json").read_text())
+    vinculo = leer_vinculo()
     yo = tailscale("status", "--json")["Self"]
-    if (yo["ID"] != identidad["nodo"] or yo["UserID"] != identidad["usuario"]
-            or privada(yo) != identidad["servidor"] or yo.get("Tags")):
+    if (yo["ID"] != vinculo["nodo"] or yo["UserID"] != vinculo["usuario"]
+            or privada(yo) != vinculo["servidor"] or yo.get("Tags")):
         raise SystemExit("La identidad de la Spark ha cambiado.")
     contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     contexto.load_cert_chain(DIRECTORIO / "servidor.pem", DIRECTORIO / "privada.pem")
     almacen = Path.home() / ".local" / "share" / "elocuente-personal"
     base.CASOS = str(almacen / "casos")
     os.makedirs(base.CASOS, mode=0o700, exist_ok=True)
-    with RedPersonal(identidad, contexto) as servidor:
+    with RedPersonal(vinculo, contexto) as servidor:
         servidor.trabajos = Trabajos(almacen / "temporales")
         threading.Thread(target=base.trabajador, daemon=True).start()
         servidor.serve_forever()
@@ -174,5 +251,17 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("--vincular", action="store_true")
+    parser.add_argument("--lista", action="store_true")
+    parser.add_argument("--agregar", metavar="NOMBRE")
+    parser.add_argument("--quitar", metavar="NOMBRE")
     args = parser.parse_args()
-    vincular() if args.vincular else servir()
+    if args.vincular:
+        vincular()
+    elif args.lista:
+        print("\n".join(e["nombre"] + " (" + e["sistema"] + ")" for e in leer_vinculo()["equipos"]) or "Ninguno")
+    elif args.agregar:
+        agregar(args.agregar)
+    elif args.quitar:
+        quitar(args.quitar)
+    else:
+        servir()

@@ -144,7 +144,7 @@ def preparar(base):
               "topografia.js", "topografia.css", "motor_3d.js", "estudio3d.js", "estudio3d.css", "revision_rm.js", "revision_rm.css"]:
         shutil.copyfile(AQUI / f, web / f)
     # Lista explícita. No se copian respaldos, otros sitios ni configuración del servidor.
-    for f in ["tema.js", "tema.css", "base.css", "sesion.css", "marca.js", "comun.js", "lumina.js", "editor.js", "almacen.js",
+    for f in ["tema.js", "tema.css", "base.css", "elo.css", "elo.js", "guia_elo.js", "sesion.css", "marca.js", "comun.js", "lumina.js", "editor.js", "almacen.js",
               "paradigmas.js", "paradigmas_clinicos.js", "copiloto_reglas.js", "equipo.js", "rutina.js", "motor_diseno.js",
               "atlas.js", "atlas_visor.js", "atlas_datos.js", "atlas.css", "FreeSurfer.txt",
               "fuentes/atkinson.css", "fuentes/hanken.css", "fuentes/OFL.txt",

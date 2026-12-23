@@ -1,0 +1,48 @@
+/* Elo, el ayudante. Vive en la barra de abajo; sólo sale de ahí cuando se le pide que señale algo. */
+.elo-casa { flex: none; width: 66px; height: 66px; margin: -4px 4px -4px -8px; padding: 0; border: 0; border-radius: var(--radio); background: none; color: inherit; cursor: pointer; }
+.elo-casa:disabled { cursor: default; opacity: 1; }
+.elo-figura { position: fixed; left: 0; top: 0; z-index: 61; width: 72px; height: 79px; margin: -43px 0 0 -36px; overflow: visible; pointer-events: none; will-change: transform; }
+.elo-figura.fuera { pointer-events: auto; cursor: pointer; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .4)); }
+.elo-figura .orilla { stroke: var(--pie); stroke-width: 16; }
+.elo-figura.fuera .orilla { stroke: var(--panel); }
+.elo-figura .alambre { stroke: var(--marca-haz); stroke-width: 10.5; }
+.elo-figura .brillo { stroke: #fff; stroke-width: 2.2; opacity: .5; }
+.elo-figura path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.elo-figura .nodo { fill: var(--marca-nodo); }
+.elo-figura .ojo { fill: #fff; stroke: #0f2230; stroke-width: 2; }
+.elo-figura .pupila { fill: #0f2230; } .elo-figura .luz { fill: #fff; }
+.elo-figura .ceja { stroke: var(--texto); stroke-width: 4; }
+.elo-marca { position: fixed; left: 0; top: 0; z-index: 59; box-sizing: border-box; border: 3px solid var(--marca-nodo); border-radius: 9px; pointer-events: none; animation: elo-marca .5s cubic-bezier(.2, .8, .2, 1); }
+@keyframes elo-marca { from { opacity: 0; outline: 14px solid transparent; } 40% { outline: 6px solid color-mix(in srgb, var(--marca-nodo) 45%, transparent); } to { outline: 0 solid transparent; } }
+
+.elo-globo { position: fixed; left: 0; top: 0; z-index: 60; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); padding: 16px 18px; border: 1px solid var(--borde-fuerte); border-radius: var(--radio); background: var(--panel); color: var(--texto); box-shadow: 0 14px 40px rgba(0, 0, 0, .38); font-size: 16px; line-height: 1.45; }
+.elo-globo::after { content: ""; position: absolute; width: 14px; height: 14px; background: inherit; border: solid var(--borde-fuerte); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.elo-globo[data-pico=abajo]::after { left: var(--pico, 40px); bottom: -8px; }
+.elo-globo[data-pico=arriba]::after { left: var(--pico, 40px); top: -8px; transform: rotate(225deg); }
+.elo-globo[data-pico=izq]::after { top: var(--pico, 24px); left: -8px; transform: rotate(135deg); }
+.elo-globo[data-pico=der]::after { top: var(--pico, 24px); right: -8px; transform: rotate(-45deg); }
+.elo-globo.nota { width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 13px 16px; }
+.elo-globo.saludo { pointer-events: none; }
+.elo-globo p { margin: 0; text-wrap: pretty; }
+.elo-globo .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.elo-globo .fila small { margin-left: auto; color: var(--tenue); font-size: 14px; }
+.elo-charla { max-height: min(44vh, 340px); overflow: auto; overscroll-behavior: contain; }
+.elo-charla .yo { margin: 16px 0 5px; color: var(--tenue); font-size: 15px; overflow-wrap: anywhere; }
+.elo-charla .yo:first-child { margin-top: 0; }
+.elo-charla .elo + .elo { margin-top: 10px; }
+.elo-charla .espera { color: var(--tenue); }
+.elo-ideas { display: grid; margin: 10px -10px 0; }
+.elo-ideas button { font: inherit; text-align: left; padding: 9px 10px; border: 0; border-radius: var(--radio); background: none; color: var(--acento-osc); cursor: pointer; }
+.elo-ideas button:hover { background: var(--hover); }
+.elo-globo form { display: flex; gap: 8px; margin: 14px 0 0; }
+.elo-globo input { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; margin: 0; padding: 0 12px; font: inherit; border: 1px solid var(--borde-fuerte); border-radius: var(--radio); background: var(--campo); color: var(--texto); }
+.elo-globo input::placeholder { color: var(--tenue); opacity: 1; }
+.elo-globo button.texto { font: inherit; padding: 0 2px; border: 0; background: none; color: var(--tenue); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.elo-globo button.texto:hover { color: var(--texto); }
+.elo-globo .pie-elo { margin-top: 10px; color: var(--tenue); font-size: 14px; }
+/* Sin barra a la vista no tiene dónde estar, salvo que esté señalando o platicando. */
+.elo-globo[hidden] ~ .elo-figura.sin-casa:not(.fuera) { display: none; }
+.elo-oculto .elo-casa, .elo-oculto .elo-figura, .elo-oculto .elo-globo, .elo-oculto .elo-marca { display: none; }
+@media (max-width: 1000px) { .pie:has(.elo-casa) .donde { flex-basis: calc(100% - 90px); } }
+@media (prefers-reduced-motion: reduce) { .elo-marca { animation: none; } }
+@media print { .elo-casa, .elo-figura, .elo-globo, .elo-marca { display: none !important; } }

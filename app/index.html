@@ -251,6 +251,7 @@
   }
 </style>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="elo.css">
 <link rel="stylesheet" href="sesion.css">
 </head>
 <body data-modo="sesion" data-fase="preparar">
@@ -419,6 +420,7 @@
         <div>
           <h2>Esta aplicación</h2>
           <button class="tema" id="bTema"></button>
+          <label class="chk"><input type="checkbox" id="aElo" checked> Mostrar a Elo, el ayudante</label>
           <details id="ayudaInstalacion">
             <summary>Abrir como aplicación</summary>
             <p>Instala esta consola para abrir Elocuente desde el escritorio o el Dock.</p>
@@ -672,7 +674,7 @@ function pintarRutina() {
     c.append(f); return;
   }
   const l = protocolosGuardados();
-  const f = nodo("div", "fila"); f.append(boton("Armar la rutina del caso", () => irA("protocolo"), "b"), boton("Abrir un archivo", () => $("archivo").click(), "texto"));
+  const f = nodo("div", "fila"); f.append(boton("Armar la rutina del caso", () => irA("protocolo"), "b"), boton("Abrir un archivo", () => $("archivo").click(), "texto")); f.lastChild.id = "abrirArchivo";
   c.append(f);
   if (!l.length) return;
   const sel = nodo("select"); sel.setAttribute("aria-label", "Protocolos guardados"); sel.add(new Option("Abrir una rutina guardada…", "")); sel.style.marginTop = "10px";
@@ -1490,5 +1492,7 @@ Tema.alCambiar(() => pintarTodo());
 })();
 </script>
 <script src="nav_dock.js"></script><!-- mini navegador del CUID NeuroHub (copia de ~/cuidhub/static/nav_dock.js; por HTTPS no se puede cargar del hub) -->
+<script src="guia_elo.js"></script>
+<script src="elo.js"></script>
 </body>
 </html>

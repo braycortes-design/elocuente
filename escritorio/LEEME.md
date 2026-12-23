@@ -1,6 +1,6 @@
 # Elocuente para Mac y Windows
 
-La versión 0.10.0 cambia el diseño: tres secciones (**Planear**, **Sesión** y **Resultados**), una barra abajo que dice qué sigue y un color para cada tipo de tarea. Abre en oscuro y el modo claro está en **Ajustes**. La 0.9.2 mide el TR con los triggers durante la corrida y ajusta las dinámicas. La 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Planear** a **Sesión**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
+La versión 0.11.0 trae a [Elo](#elo-el-ayudante), que dice qué sigue, contesta dudas y te lleva al botón que buscas, y conecta sola la Spark también desde Windows. La 0.10.0 cambió el diseño: tres secciones (**Planear**, **Sesión** y **Resultados**), una barra abajo que dice qué sigue y un color para cada tipo de tarea. Abre en oscuro y el modo claro está en **Ajustes**. La 0.9.2 mide el TR con los triggers durante la corrida y ajusta las dinámicas. La 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Planear** a **Sesión**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
 
 ## Instalación
 
@@ -10,7 +10,7 @@ La versión 0.10.0 cambia el diseño: tres secciones (**Planear**, **Sesión** y
 
 Para verificar la aplicación descomprimida en la Mac puedes ejecutar en Terminal `codesign --verify --deep --strict --verbose=2 /Applications/Elocuente.app`. Si falla, usa la consola web para el ensayo.
 
-En Windows, descomprime `Elocuente-Windows.zip` completo en una carpeta propia y abre **Elocuente.exe**. `Elocuente-Windows-ARM.zip` es sólo para equipos con procesador Snapdragon. El paquete no lleva firma de editor, así que Windows mostrará un aviso la primera vez: comprueba la suma SHA-256 y elige **Más información → Ejecutar de todas formas**. El servidor personal de la Spark está vinculado a una Mac; en Windows usa la dirección y la clave del servidor.
+En Windows, descomprime `Elocuente-Windows.zip` completo en una carpeta propia y abre **Elocuente.exe**. `Elocuente-Windows-ARM.zip` es sólo para equipos con procesador Snapdragon. El paquete no lleva firma de editor, así que Windows mostrará un aviso la primera vez: comprueba la suma SHA-256 y elige **Más información → Ejecutar de todas formas**. Si esa PC ya está [vinculada con la Spark](#vincular-un-equipo), se conecta sola al abrir, igual que la Mac. Si no lo está, usa la dirección y la clave del servidor.
 
 ## Primer ensayo con proyector
 
@@ -111,11 +111,11 @@ La biblioteca incluye 12 plantillas clínicas y 3 ejemplos, algunos con tareas s
 
 ## Resultados
 
-La edición personal intenta conectar al abrir con Tailscale activo. Si la Spark no estaba disponible, abre la línea **Servidor** en **Resultados** y pulsa **Reconectar mi Spark**. La autorización corresponde a la Mac vinculada en Tailscale. Cualquiera que tenga acceso a esa sesión del equipo podría usarla. La edición personal no tiene envío al PACS.
+La edición personal intenta conectar al abrir con Tailscale activo. Si la Spark no estaba disponible, abre la línea **Servidor** en **Resultados** y pulsa **Reconectar mi Spark**. La autorización corresponde a cada equipo vinculado en Tailscale, no a la persona: cualquiera que use la sesión de ese equipo podría usarla. Por eso conviene vincular sólo equipos personales y no estaciones compartidas. La edición personal no tiene envío al PACS.
 
 Para usar el servidor habitual, abre la línea **Servidor**, pulsa **Desconectar** e introduce su dirección y clave. La aplicación recuerda la dirección manual. La clave se mantiene en memoria durante la conexión y se elimina al desconectar o cerrar la consola. La API por IP usa el puerto 8790 y la conexión HTTPS usa el 8791.
 
-Antes de enviar, comprueba el código de cada corrida, el TR, el orden de cortes y la correspondencia con sus archivos BOLD. Revisa las corridas excluidas, en especial los ensayos y las simulaciones. Selecciona el T1 y las series opcionales disponibles en la Mac. **Analizar** envía los archivos elegidos a la Spark y muestra el avance. El reporte se abre en una ventana aislada. Para comprobar el servicio sin cargar estudios propios, usa **Caso de demostración** si el servidor lo ofrece.
+Antes de enviar, comprueba el código de cada corrida, el TR, el orden de cortes y la correspondencia con sus archivos BOLD. Revisa las corridas excluidas, en especial los ensayos y las simulaciones. Selecciona el T1 y las series opcionales disponibles en el equipo. **Analizar** envía los archivos elegidos a la Spark y muestra el avance. El reporte se abre en una ventana aislada. Para comprobar el servicio sin cargar estudios propios, usa **Caso de demostración** si el servidor lo ofrece.
 
 La prueba de sincronía del Copiloto usa la entrada de teclado; para la Lumina usa **Probar botones y trigger** en Ajustes. El registro USB serie adicional sigue disponible en la versión web compatible.
 
@@ -129,9 +129,31 @@ Al abrir el visor aparece un mapa funcional a la vez. Puedes superponer otros. C
 
 **Demo 3D** abre el ejemplo público ds000114 con una lesión simulada, cuatro mapas de tareas y cuatro haces. Es independiente del caso en pantalla. Uso exclusivo de investigación y demostración.
 
+## Elo, el ayudante
+
+Elo es el alambre con ojos de la barra de abajo. Haz clic en él o pulsa F1. **Llévame a lo que sigue** lo manda al botón que toca, **Enséñame la app** recorre las tres secciones y en la caja puedes escribir tu duda. Señala los botones, pero los pulsas tú: no prepara, no detiene, no analiza y no manda imágenes.
+
+En **Planear** puedes describir la lesión con palabras, por ejemplo «glioma en la ínsula izquierda que llega a Broca». Te dice qué regiones marcaría y sólo las marca si aceptas; también se puede deshacer. Si el lado no está escrito, o sólo dices de qué lado del cuerpo está el síntoma, te pide elegirlo.
+
+Con la Spark conectada contesta un modelo de lenguaje que corre en ella. Las preguntas no salen a internet, no se guardan y no llevan el código del participante. Aun así, no escribas nombres. Sin la Spark contesta buscando en su manual. No interpreta estudios ni opina sobre dominancia, márgenes o seguridad en resonancia, y como cualquier modelo puede equivocarse.
+
+Desde que preparas la tarea hasta que termina, no se mueve, no se abre y no toma el teclado. Tampoco aparece en la pantalla del paciente ni en lo impreso. Se oculta en **Ajustes → Esta aplicación**.
+
+El servidor usa [Ollama](https://ollama.com) en la misma máquina, con `qwen3:30b-a3b-instruct-2507-q4_K_M`. `ELOCUENTE_MODELO` elige otro y `ELOCUENTE_OLLAMA` cambia la dirección. Lo que sabe está en `app/guia_elo.js`; si cambias el nombre de un botón, cámbialo también ahí. `python3 -B pipeline/asistente.py "¿cómo cambio el TR?"` lo prueba desde la terminal.
+
+## Vincular un equipo
+
+La Spark reconoce a cada equipo por su identidad en Tailscale. Con el equipo encendido y conectado con tu cuenta, ejecuta en la Spark:
+
+```sh
+python3 -B pipeline/servidor_personal.py --agregar NOMBRE
+```
+
+`NOMBRE` es el que aparece en Tailscale. Sirve para Mac y para Windows, vale desde la siguiente conexión y no hace falta reiniciar. `--lista` muestra los equipos vinculados y `--quitar NOMBRE` les retira el acceso.
+
 ## Preparación de una compilación local
 
-La edición personal se prepara en la Spark con una única Mac conectada del mismo propietario. Ejecuta `python3 -B pipeline/servidor_personal.py --vincular` una sola vez y activa `pipeline/elocuente-personal.service` como servicio de usuario. Añade como cuarto argumento de `mac.py` el certificado público `~/.config/elocuente-personal/servidor.pem`. El certificado se genera con un año de vigencia. El vínculo y la clave privada se quedan en la Spark. Para retirar el acceso, detén y deshabilita el servicio de usuario. El instalador personal se distribuye exclusivamente en la red privada.
+La edición personal se prepara en la Spark con una única Mac conectada del mismo propietario. Ejecuta `python3 -B pipeline/servidor_personal.py --vincular` una sola vez y activa `pipeline/elocuente-personal.service` como servicio de usuario. Añade el certificado público `~/.config/elocuente-personal/servidor.pem` como cuarto argumento de `mac.py` y tercero de `windows.py`. El certificado se genera con un año de vigencia. El vínculo y la clave privada se quedan en la Spark. Para retirar el acceso a todos, detén y deshabilita el servicio de usuario. El instalador personal se distribuye exclusivamente en la red privada.
 
 En la máquina de desarrollo se usaron Python 3 con CairoSVG y Pillow, Node.js, ZIP con soporte de enlaces simbólicos, Electron 45.8.2, @electron/packager 20.3.1 y rcodesign 0.29.0. Para generar el ejemplo desde `demo/reporte/datos`, el empaquetador ejecuta `herramientas/demo_escena.py` con el Python de DIPY de la suite. El exportador `pipeline/escena_cerebral.py` usa el entorno de gráficos de la suite con VTK, NumPy, SciPy y NiBabel. La Mac de destino sólo necesita la aplicación. Para añadir la malla DKT al ejemplo, `ELOCUENTE_DKT_DEMO` debe apuntar al NIfTI de etiquetas de la ejecución verificada de FastSurfer sobre el sujeto público. El generador comprueba las huellas de la imagen y de las etiquetas. Sin esa variable se genera el ejemplo con la superficie de intensidad.
 

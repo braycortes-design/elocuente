@@ -102,16 +102,16 @@ async function estadoInicial(promesa) {
     const estado = await promesa;
     if (!estado) return;
     $("bPersonal").hidden = !!estado.salud;
-    $("srvAyuda").textContent = "La conexión personal reconoce esta Mac por Tailscale. Puedes usar otro servidor con su clave.";
+    $("srvAyuda").textContent = "La Spark reconoce este equipo por Tailscale. También puedes usar otro servidor con su clave.";
     if (estado.error) {
-      $("srvNota").textContent = "Spark personal sin conexión. Comprueba Tailscale.";
+      $("srvNota").textContent = "No responde. Revisa que Tailscale esté encendido y que este equipo ya esté vinculado.";
       return;
     }
     salud = estado.salud;
     $("srvUrl").value = estado.origen;
     $("srvEstado").className = "ok";
     $("srvEstado").textContent = "Spark conectada";
-    $("srvNota").textContent = salud.ocupado ? "Servidor ocupado" : "Mac vinculada";
+    $("srvNota").textContent = salud.ocupado ? "Servidor ocupado" : "Equipo vinculado";
   } finally { conectando = false; $("servidor").open = !salud; revisar(); }
 }
 $("bPersonal").onclick = () => estadoInicial(parent.conectarSpark());

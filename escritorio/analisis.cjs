@@ -10,7 +10,7 @@ const path = require("node:path");
 const tls = require("node:tls");
 
 // La edición personal contiene únicamente el certificado público de la Spark.
-// El servidor identifica la Mac por su nodo de Tailscale, sin contraseña en el ZIP.
+// El servidor identifica cada equipo por su nodo de Tailscale, sin contraseña en el ZIP.
 function perfilPersonal() {
   let pem;
   try { pem = readFileSync(path.join(__dirname, "servidor.pem"), "utf8"); }
@@ -49,7 +49,7 @@ function permitido(method, ruta) {
     return method === "PUT" && (/^archivos\/(t1|flair|t2|t1c)\/[0-9]{1,9}\.(?:nii(?:\.gz)?|dcm)$/.test(topografia[1])
       || ["archivos/opciones/1.json","archivos/correccion/1.bin","archivos/anterior/1.eloc"].includes(topografia[1]));
   }
-  if (method === "POST" && ["/api/demo", "/api/casos"].includes(ruta)) return true;
+  if (method === "POST" && ["/api/demo", "/api/casos", "/api/asistente"].includes(ruta)) return true;
   const caso = /^\/api\/casos\/[0-9a-f]{16}\/(.+)$/.exec(ruta);
   if (!caso) return false;
   const accion = caso[1];
@@ -138,7 +138,7 @@ async function api(request) {
     const { method, body, headers } = request;
     if (search || !permitido(method, pathname)) return error(403, "Operación no disponible.");
     if (pathname.startsWith("/api/topografias") && !conexion.personal)
-      return error(403, "Conecta la Spark vinculada a esta Mac para revisar la topografía.");
+      return error(403, "Conecta la Spark vinculada a este equipo para revisar la topografía.");
     const bytes = Number(headers.get("X-Bytes"));
     if (body && (!Number.isSafeInteger(bytes) || bytes < 0)) return error(400, "Tamaño incorrecto.");
     return await peticion(conexion, pathname, method, body, bytes);
