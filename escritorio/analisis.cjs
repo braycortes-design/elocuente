@@ -149,4 +149,6 @@ function certificadoInforme(url, host, pem) {
   try { return new X509Certificate(pem).fingerprint256 === perfil.cert.fingerprint256; }
   catch { return false; }
 }
-module.exports = { conectar, personal, desconectar, api, informe, destino, permitido, certificadoInforme };
+// Las versiones nuevas sólo se piden a la Spark vinculada, con su certificado; nunca a un servidor con clave.
+const deLaSpark = perfil && (ruta => peticion({ origen: perfil.origen, personal: true }, ruta, "GET"));
+module.exports = { deLaSpark, conectar, personal, desconectar, api, informe, destino, permitido, certificadoInforme };

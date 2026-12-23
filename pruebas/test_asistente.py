@@ -103,8 +103,45 @@ class TestAsistente(unittest.TestCase):
         r = self.preguntar("hola", dice("**Hola** — soy `Elo`.\n\n# Adiós"))[1]["respuesta"]
         self.assertEqual(r, "Hola , soy Elo. Adiós".replace(" ,", ","))
 
-        r = self.preguntar("hola", dice("Usa el .bval. De eso no sé, sólo ayudo con Elocuente."))[1]["respuesta"]
+        r = self.preguntar("hola", dice("Usa el .bval. " + a.NO_SE))[1]["respuesta"]
         self.assertEqual(r, "Usa el .bval.")
+
+    def test_frase_con_la_que_abre(self):
+        """Sólo abre con frases suyas que vienen al caso, sin decirlas dos veces."""
+        di = next(t["di"] for t in a.guia()["temas"] if t["id"] == "trigger")
+        abre = lambda x, resp: json.dumps({"abre": x, "respuesta": resp, "accion": "ninguna", "lado": "ninguno", "regiones": []})
+        r = self.preguntar("no llega el trigger", abre("trigger", "Revisa el cable."))[1]; self.assertEqual((r["abre"], r["respuesta"]), (di, "Revisa el cable."))
+        self.assertIn("inicio_manual", r["luego"]); self.assertIn("trigger", Modelo.vistos[-1]["format"]["properties"]["abre"]["enum"])
+        r = self.preguntar("no llega el trigger", abre("ninguna", di + " Revisa el cable."))[1]; self.assertEqual((r["abre"], r["respuesta"]), (di, "Revisa el cable."))
+        r = self.preguntar("no llega el trigger", abre("ninguna", di))[1]; self.assertIn("ventana de Elocuente", r["respuesta"])
+        r = self.preguntar("no llega el trigger", abre("trigger", "Revisa el cable."), charla=[{"de": "elo", "texto": di + " Mira la ventana."}])[1]; self.assertEqual(r["abre"], "")
+        r = self.preguntar("no llega el trigger", abre("mapas", "Revisa el cable."))[1]; self.assertEqual(r["abre"], "")
+        r = self.preguntar("no llega el trigger", abre("trigger", a.NO_SE))[1]; self.assertEqual((r["abre"], r["luego"]), ("", []))
+
+    def test_sigue_el_hilo(self):
+        """«¿y un audio?» se entiende por lo que se preguntó antes; sin charla se busca solo."""
+        antes = [{"de": "yo", "texto": "como agrego una imagen a mi paradigma"}, {"de": "elo", "texto": "Abre «Paradigmas»."}]
+        self.preguntar("y un audio?", dice("x"), charla=antes); self.assertIn("Nuevo paradigma", Modelo.vistos[-1]["messages"][-1]["content"])
+        self.preguntar("no se oye el audio", dice("x"), charla=antes); q = Modelo.vistos[-1]["messages"][-1]["content"]; self.assertIn("volumen", q)
+        self.preguntar("y un audio?", dice("x")); self.assertIn("volumen", Modelo.vistos[-1]["messages"][-1]["content"])
+
+    def test_no_inventa_cifras(self):
+        r = self.preguntar("cuanto dura", dice("Dura 7 min 35 s. La ves junto a cada tarea."))[1]; self.assertEqual(r["respuesta"], "La ves junto a cada tarea.")
+        r = self.preguntar("cuanto dura", dice("Dura 7 min 35 s."), donde={"tarea": "Pies, dura 7 min 35 s"})[1]; self.assertEqual(r["respuesta"], "Dura 7 min 35 s.")
+        r = self.preguntar("¿cuántos canales tiene la antena?", dice("Tiene 64 canales."))[1]; self.assertNotIn("64", r["respuesta"])
+
+    def test_no_promete_hacer_nada(self):
+        for x in ("Cambiaré el TR a 2.5 s y recalcularemos las dinámicas.", "Listo, ya lo cambié.", "He puesto el TR en 2.5."):
+            r = self.preguntar("ponme el tr en 2.5", dice(x, "tr"))[1]; self.assertEqual((r["respuesta"], r["accion"]), ("Eso lo cambias tú, yo no puedo. Te llevo ahí.", "tr"), x)
+        r = self.preguntar("ponme el tr en 2.5", dice("Si lo cambias, pon en el Philips las dinámicas nuevas.", "tr"))[1]; self.assertTrue(r["respuesta"].startswith("Si lo cambias"))
+
+    def test_la_platica_es_coherente(self):
+        g = a.guia(); ids = {t["id"] for t in g["temas"]}
+        for t in g["temas"]:
+            self.assertTrue(t["pregunta"] and t["di"] and set(t["luego"]) <= ids - {t["id"]}, t["id"])
+        quien = lambda x: [p["id"] for p in g["platica"] if a.re.fullmatch(p["si"], x)]
+        for x, y in {"hola": "hola", "muchas gracias": "gracias", "cuentame un chiste": "chiste", "otro": "", "no sirve tu app ya me harte": "calma", "me aburro": "aburrido", "no sirve el trigger": "", "como estas": "como_estas", "gracias por nada": "gracias"}.items():
+            self.assertEqual(quien(x), [y] if y else [], x)
 
     def test_sin_grabaciones_no_ofrece_hablar(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(a, "GUIA", Path(shutil.copy(a.GUIA, d))):

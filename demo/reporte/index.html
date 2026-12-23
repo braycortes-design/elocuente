@@ -9,8 +9,9 @@
 :root {
   --fondo: #101417; --panel: #161b1f; --campo: #1c2227; --linea: #2b343a; --texto: #e4e8ea; --tenue: #8e989e;
   --acento: #3a9ea3; --texto-acento: #071416; --alerta: #e88a5f; --ok: #72c06c; --medio: #d6b350;
-  --leng: #f0a23c; --mano: #6cc46a; --vis: #c9a0ff; --cst: #40d678; --af: #e05ac8; --lesion: #ff4d4d; --reposo: #3fd2c2;
-  --p1: #ff5a4a; --p2: #4a8cff; --p3: #f0c23c; --ambos: #2fd0a8; --solo-afni: #ff9d3c; --solo-fsl: #b58cff;
+  --leng: #f0a23c; --vis: #c9a0ff; --cst: #40d678; --af: #e05ac8; --lesion: #f4f6f7; --reposo: #3fd2c2;
+  --ambos: #2fd0a8; --solo-afni: #ff9d3c; --solo-fsl: #b58cff;
+  --d-cst: #b9f27c; --d-af: #ffa3dc; --d-slf: #35c4a4; --d-fat: #5aa9ff; --d-ifof: #45dcf0; --d-uf: #c9b08a; --d-or: #a98bff; --d-cg: #cfd8dc;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: dark;
@@ -18,11 +19,11 @@
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
   --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --texto: #1f2320; --tenue: #61655f;
   --acento: #2f6f73; --texto-acento: #ffffff; --alerta: #a5542d; --ok: #3f7a3a; --medio: #8a6d14;
-  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #23884a; --af: #a8338f; --reposo: #13877c; --p1: #c62f22; --p2: #2456c4; --p3: #9a7a0c; color-scheme: light; } }
+  --leng: #b86a0c; --vis: #7a4cc0; --cst: #23884a; --af: #a8338f; --reposo: #13877c; --lesion: #59646a; --d-cst: #5f8f1e; --d-af: #c0569b; --d-slf: #0f7f68; --d-fat: #2468b8; --d-ifof: #0d8296; --d-uf: #83683a; --d-or: #6a45c9; --d-cg: #5c6a70; color-scheme: light; } }
 :root[data-theme="light"] {
   --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --texto: #1f2320; --tenue: #61655f;
   --acento: #2f6f73; --texto-acento: #ffffff; --alerta: #a5542d; --ok: #3f7a3a; --medio: #8a6d14;
-  --leng: #b86a0c; --mano: #3a8a38; --vis: #7a4cc0; --cst: #23884a; --af: #a8338f; --reposo: #13877c; --p1: #c62f22; --p2: #2456c4; --p3: #9a7a0c; color-scheme: light; }
+  --leng: #b86a0c; --vis: #7a4cc0; --cst: #23884a; --af: #a8338f; --reposo: #13877c; --lesion: #59646a; --d-cst: #5f8f1e; --d-af: #c0569b; --d-slf: #0f7f68; --d-fat: #2468b8; --d-ifof: #0d8296; --d-uf: #83683a; --d-or: #6a45c9; --d-cg: #5c6a70; color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -67,6 +68,11 @@ button[aria-pressed="true"] { background: var(--acento); color: var(--texto-acen
 .capa { display: inline-flex; align-items: center; gap: 6px; user-select: none; }
 .capa input { margin: 0; accent-color: var(--acento); }
 .chip { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 12px; font-size: 12.5px; }
+.leyenda:empty { display: none; }
+.leyenda > span { display: inline-flex; align-items: center; gap: 7px; }
+.leyenda i { width: 84px; height: 9px; }
+.leyenda b { font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--tenue); }
 input[type=range] { width: 130px; accent-color: var(--acento); }
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .lectura { font-family: var(--mono); font-size: 12px; color: var(--tenue); padding: 0 12px 10px; min-height: 18px; font-variant-numeric: tabular-nums; }
@@ -91,6 +97,9 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 #estruct { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; line-height: 1.5; background: var(--campo); border: 1px solid var(--linea); border-radius: 6px; padding: 12px 14px; max-height: 520px; overflow: auto; }
 .fila-botones { margin: 8px 0; }
 #cumple tr.grupo td { font-weight: 700; color: var(--tenue); font-size: 12px; padding-top: 12px; }
+#bMov { margin-top: 14px; } #bMov table { margin: 8px 0; } #mov .ver { font-size: 12px; padding: 2px 4px; border: 0; background: none; color: var(--acento); text-decoration: underline; }
+#dsi { margin: 12px 0 4px; } #dsiNotas { margin-top: 10px; } #dsi .chip { margin-right: 6px; } #dsi td small { display: block; color: var(--tenue); font-size: 12px; } #dsiNotas ul { margin: 0; padding-left: 18px; } #dsiNotas li { margin: 4px 0; }
+#dsi button, #dsiNotas button { font-size: 12px; padding: 2px 4px; border: 0; background: none; color: var(--acento); text-decoration: underline; }
 #segunda th .chip { margin-right: 4px; } #segunda th.n { white-space: nowrap; font-family: var(--sans); }
 #segundaNotas h3 { font-size: 12.5px; font-weight: 600; margin: 10px 0 2px; }
 #segundaNotas ul { margin: 0; padding-left: 18px; } #segundaNotas li { margin: 3px 0; }
@@ -162,8 +171,10 @@ a { color: var(--acento); }
       <div class="lienzo"><canvas id="gl"></canvas><div class="cargando" id="cargando"><span><svg class="marca animada" viewBox="0 0 64 64" aria-hidden="true"><path class="m-barra" d="M18 32 H42" stroke="var(--marca-barra)" stroke-width="4" stroke-linecap="round"/><path class="m-fibra" style="--i:0" d="M52.00 32.00 A18.4 18.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:1" d="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:2" d="M52.00 32.00 A22.6 22.6 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><circle class="m-nodo" cx="52.00" cy="32.00" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="m-nodo" cx="46.86" cy="45.38" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/></svg>Cargando volúmenes…</span></div></div>
       <div id="byAviso" hidden><strong id="byTitulo"></strong> · FDR BY ≤ 0.05 · <span class="chip" style="background:#ffb24a"></span> positivo · <span class="chip" style="background:#52bbff"></span> negativo
         <button type="button" id="volverVisual">Volver al mapa descriptivo</button></div>
+      <div class="leyenda" id="leyenda" aria-label="Escala de color de los mapas encendidos"></div>
       <div class="controles" id="ajustesCapas">
         <div class="grupo" id="capas"><span class="rot">Capas</span></div>
+        <div class="grupo" id="capasDsi" hidden><span class="rot">Tractos con DSI Studio</span></div>
       </div>
       <div class="controles">
         <div class="grupo"><span class="rot">Vista</span>
@@ -237,6 +248,12 @@ a { color: var(--acento); }
       <section class="bloque" id="bMotor">
         <h2 id="tMotor">Motor</h2>
         <table id="motor"><thead><tr><th>Tarea</th><th class="n">t máx</th><th>Lado</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
+        <div id="bMov" hidden>
+          <h3 class="sub3">Cada movimiento contra los otros</h3>
+          <p class="nota">Es una segunda lectura, no el mapa oficial: en lugar del reposo, cada movimiento se compara con los otros de su corrida, para ver dónde destaca. Usa el mismo modelo y el mismo umbral. Una zona que no sale aquí puede servir a varios movimientos y no se descarta. El bisturí, las distancias y el DICOM no usan esta capa.</p>
+          <table id="mov"><thead><tr><th>Movimiento</th><th class="n" title="Mapa oficial">Contra reposo mL</th><th class="n">Contra los otros mL</th><th class="n" title="Volumen que pasa el umbral en las dos comparaciones">En las dos mL</th><th></th></tr></thead><tbody></tbody></table>
+          <p class="nota" id="movNota"></p>
+        </div>
       </section>
 
       <section class="bloque" id="bReposo" hidden>
@@ -250,6 +267,13 @@ a { color: var(--acento); }
         <h2>Tractos · CSD probabilística guiada por atlas</h2>
         <table id="tractos"><thead><tr><th>Haz</th><th class="n">Fibras</th><th class="n">FA</th><th class="n">Largo mm</th><th class="n">Vol. mL</th></tr></thead><tbody></tbody></table>
         <p class="nota" id="distancias"></p>
+      </section>
+
+      <section class="bloque" id="bDsi" hidden>
+        <h2>Tractos, segunda opinión con DSI Studio</h2>
+        <p class="nota" id="dsiIntro"></p>
+        <div class="nota" id="dsiNotas"></div>
+        <table id="dsi"><thead><tr><th>Vía</th><th class="n">Vol. mL</th><th class="n les" title="Distancia mínima entre la lesión y cualquier fibra">A la lesión mm</th><th class="n les" title="La misma distancia con el tracto oficial">Con Elocuente mm</th><th></th></tr></thead><tbody></tbody></table>
       </section>
 
       <section class="bloque" id="bSegunda" hidden>
@@ -311,6 +335,27 @@ a { color: var(--acento); }
   $("caso").textContent = R.caso;
   let BI = null;
   if (R.bisturi) try { BI = await (await fetch("datos/" + R.bisturi.archivo)).json(); } catch (e) { BI = null; }
+
+  // ---------- Color de los mapas ----------
+  // Un mapa solo se ve en rojo-amarillo, la escala habitual de FSL. Con varios encendidos, el primero la conserva y
+  // cada uno de los demás lleva la suya, para no confundir una tarea con otra. Cada escala va del umbral al tope.
+  const ESCALAS = { calor: [[255, 40, 0], [255, 255, 0]], azul: [[25, 85, 255], [130, 235, 255]], violeta: [[135, 60, 225], [235, 195, 255]],
+    verde: [[25, 150, 40], [175, 255, 110]], rosa: [[215, 25, 120], [255, 180, 215]], reposo: [[20, 160, 150], [190, 255, 235]] };
+  const TURNO = ["calor", "azul", "violeta", "verde", "rosa"];
+  const degradado = (e) => `linear-gradient(90deg, rgb(${ESCALAS[e][0]}), rgb(${ESCALAS[e][1]}))`;
+  const usarEscala = (m, e) => { m.escala = e; document.documentElement.style.setProperty(m.var, degradado(e)); };
+  let turno = 0;
+  R.mapas.forEach((m, i) => {
+    m.var = "--mapa" + i;
+    m.propia = m.fuente === "reposo" ? "reposo" : TURNO[turno < TURNO.length ? turno++ : 1 + (turno++ - 1) % (TURNO.length - 1)];
+    const e = BI?.estructuras.find((x) => x.tipo !== "haz" && (m.lab ? x.id === "fmri_" + m.lab : x.nombre === m.nombre));
+    if (e) e.var = m.var;
+  });
+  const colorear = (encendidos) => {
+    const solo = encendidos.filter(Boolean).length === 1 ? R.mapas[encendidos.indexOf(true)] : null;
+    for (const m of R.mapas) usarEscala(m, m === solo ? "calor" : solo && m.propia === "calor" ? solo.propia : m.propia);
+  };
+  colorear(R.mapas.map((m) => m.visible));
 
   // ---------- Hallazgos ----------
   // Cada sección aparece sólo si el caso trae ese dato (sin lenguaje, sin difusión, etc.).
@@ -430,6 +475,45 @@ a { color: var(--acento); }
       const li = v.li_rango ? `${fmt(v.li_rango[0])} a ${fmt(v.li_rango[1])}` : "–";
       tr.insertAdjacentHTML("beforeend", `<tr><td>${n}</td><td class="n">${v.estable_pct != null ? v.estable_pct.toFixed(0) + " %" : "–"}</td><td class="n det">${vols}</td><td class="n">${li}</td></tr>`);
     }
+  }
+  const MV = R.movimientos;
+  if (MV && (MV.mapas.length || MV.omitidas.length)) {
+    $("bMov").hidden = false; $("mov").hidden = !MV.mapas.length;
+    for (const v of MV.mapas) {
+      const f = $("mov").tBodies[0].insertRow();
+      f.insertCell().textContent = v.nombre;
+      for (const x of [v.reposo_ml, v.otros_ml, v.ambos_ml]) { const c = f.insertCell(); c.className = "n"; c.textContent = x.toFixed(1); }
+      const c = f.insertCell();
+      if (v.mm) { const b = document.createElement("button"); b.type = "button"; b.className = "ver"; b.textContent = "Ver"; b.setAttribute("aria-label", `Ver dónde ${v.nombre} destaca sobre los otros movimientos`); b.onclick = () => { verMov?.(); ir(v.mm); }; c.append(b); }
+    }
+    $("movNota").textContent = MV.omitidas.map((o) => `${o.serie}: sin esta comparación, ${o.motivo}.`).join(" ");
+  }
+  const DS = R.segunda_tractos;
+  if (DS?.vias?.length) {
+    $("bDsi").hidden = false;
+    const conLesion = DS.vias.some((v) => v.lesion_mm != null);
+    $("dsiIntro").textContent = "Otro programa sobre la misma difusión. El bisturí, las distancias oficiales y el DICOM siguen con los tractos de Elocuente. "
+      + (conLesion ? `Además del corticoespinal y el arqueado, se siguen las vías que en el atlas pasan a ${DS.eleccion.regla_mm} mm o menos de la lesión. ` : "")
+      + "Este método no está validado aquí. Que no salgan fibras no demuestra que falte el haz.";
+    if (!conLesion) for (const c of $("dsi").querySelectorAll(".les")) c.hidden = true;
+    const boton = (texto, aria, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = texto; b.setAttribute("aria-label", aria); b.onclick = f; return b; };
+    const mm = (x) => x == null ? "–" : x === 0 ? "contacto" : x.toFixed(1), dichas = new Set();   // la función se dice una vez por vía
+    for (const v of [...DS.vias].sort((a, b) => conLesion ? (a.lesion_mm ?? 1e3) - (b.lesion_mm ?? 1e3) : 0)) {
+      const f = $("dsi").tBodies[0].insertRow(), n = f.insertCell(), chip = document.createElement("span"), det = document.createElement("small");
+      chip.className = "chip"; chip.style.background = `var(--d-${v.via.toLowerCase()})`; det.textContent = !v.fibras ? v.motivo || "sin fibras" : dichas.has(v.via) ? "" : v.funcion;
+      if (v.fibras) dichas.add(v.via);
+      n.append(chip, v.nombre, det);
+      for (const x of [v.fibras ? v.vol_ml.toFixed(1) : "–", ...(conLesion ? [mm(v.lesion_mm), mm(v.elocuente_mm)] : [])]) { const c = f.insertCell(); c.className = "n"; c.textContent = x; }
+      const c = f.insertCell();
+      if (v.fibras) c.append(boton("Ver", `Ver ${v.nombre.toLowerCase()} en el visor`, () => { verDsi?.(v.via); ir(v.cerca_mm); }));
+    }
+    const ul = document.createElement("ul");
+    for (const n of DS.notas) {
+      const li = document.createElement("li"); li.textContent = n.texto;
+      if (n.mm) { li.append(" "); li.append(boton("Ver", "Ver en el visor: " + n.texto, () => { verDsi?.(n.via); ir(n.mm); })); }
+      ul.append(li);
+    }
+    $("dsiNotas").append(ul);
   }
   const SV = R.segunda_via;
   if (SV) {
@@ -628,6 +712,23 @@ a { color: var(--acento); }
     for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
     return URL.createObjectURL(new Blob([b]));
   }
+  // Marca la orilla de la máscara con 3 y la capa que le sigue con 2. El interior se queda en 1, así «dentro de la lesión»
+  // se sigue leyendo igual.
+  function contornear(vol) {
+    const [, nx, ny, nz] = vol.hdr.dims, img = vol.img, paso = [1, nx, nx * ny];
+    for (const valor of [3, 2]) {
+      const orilla = [];
+      for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) {
+        if (img[i] !== 1) continue;
+        const fuera = valor === 3 ? (v) => !v : (v) => v === 3;
+        if ((valor === 3 && (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1)) || paso.some((p) => fuera(img[i - p]) || fuera(img[i + p]))) orilla.push(i);
+      }
+      for (const i of orilla) img[i] = valor;
+    }
+    nv.updateGLVolume();
+  }
+  let verDsi;          // enciende una vía de DSI Studio cuando ya cargó el visor
+  let verMov;          // enciende la capa «contra los otros» cuando ya cargó el visor
   let zonasIdx = -1;   // volumen lleno (sin rayas) de las zonas ciegas, sólo para leer la causa en la cruz
   const nv = new niivue.Niivue({ backColor: [0, 0, 0, 1], show3Dcrosshair: true, isColorbar: false, dragAndDropEnabled: false,
     multiplanarForceRender: true, isRadiologicalConvention: true, sagittalNoseLeft: true, meshXRay: 0.3, meshThicknessOn2D: 4, crosshairColor: [0.23, 0.62, 0.64, 1],
@@ -637,24 +738,21 @@ a { color: var(--acento); }
       if (d.mm) medirPunta(d.mm, d.values); } });
   await nv.attachToCanvas($("gl"));
   nv.setRadiologicalConvention(true);
-  // Escalas que empiezan en color claro: con «green» de NiiVue el umbral se pinta negro y parece fondo.
-  nv.addColormap("mano", { R: [0, 70, 190], G: [0, 170, 255], B: [0, 60, 120], A: [0, 255, 255], I: [0, 1, 255] });
-  nv.addColormap("vis", { R: [0, 150, 230], G: [0, 100, 200], B: [0, 230, 255], A: [0, 255, 255], I: [0, 1, 255] });
-  nv.addColormap("leng", { R: [0, 235, 255], G: [0, 110, 235], B: [0, 20, 90], A: [0, 255, 255], I: [0, 1, 255] });
-  nv.addColormap("p1", { R: [0, 220, 255], G: [0, 40, 200], B: [0, 30, 160], A: [0, 255, 255], I: [0, 1, 255] });
-  nv.addColormap("p2", { R: [0, 30, 170], G: [0, 90, 220], B: [0, 230, 255], A: [0, 255, 255], I: [0, 1, 255] });
-  nv.addColormap("p3", { R: [0, 230, 255], G: [0, 170, 240], B: [0, 20, 150], A: [0, 255, 255], I: [0, 1, 255] });
-  nv.addColormap("reposo", { R: [0, 20, 190], G: [0, 160, 255], B: [0, 150, 235], A: [0, 255, 255], I: [0, 1, 255] });
+  // El umbral arranca en un color vivo: con las escalas de NiiVue sale negro y parece fondo.
+  for (const [nombre, [a, b]] of Object.entries(ESCALAS))
+    nv.addColormap(nombre, { R: [0, a[0], b[0]], G: [0, a[1], b[1]], B: [0, a[2], b[2]], A: [0, 255, 255], I: [0, 1, 255] });
   // Zonas ciegas: 1 sin señal y 2 caída en blanco, 3 tSNR bajo en gris, 4 cavidad en gris verdoso.
   nv.addColormap("ciega", { R: [0, 255, 250, 175, 150], G: [0, 255, 250, 175, 190], B: [0, 255, 250, 175, 160], A: [0, 230, 230, 200, 200], I: [0, 64, 128, 191, 255] });
   nv.addColormap("rob", { R: [0, 90, 170, 255], G: [0, 60, 140, 255], B: [0, 160, 230, 255], A: [0, 120, 200, 255], I: [0, 80, 170, 255] });
-  nv.addColormap("lesion", { R: [0, 255, 255], G: [0, 60, 60], B: [0, 60, 60], A: [0, 150, 150], I: [0, 1, 255] });
+  // Lesión: contorno blanco (3) con filo negro por dentro (2), visible sobre sustancia blanca y gris; el interior (1) queda
+  // libre para ver el T1. En rojo se confundiría con la activación.
+  nv.addColormap("lesion", { R: [0, 0, 0, 255, 255], G: [0, 0, 0, 255, 255], B: [0, 0, 0, 255, 255], A: [0, 0, 255, 255, 255], I: [0, 51, 153, 200, 255] });
   const vols = [{ url: await blob(R.anat), name: R.anat, colormap: "gray", opacity: 1, cal_min: 8, cal_max: 235 }];
-  for (const m of R.mapas) vols.push({ url: await blob(m.archivo), name: m.archivo, colormap: m.colormap, cal_min: m.umbral ?? R.umbral, cal_max: m.tope, opacity: m.visible ? 0.85 : 0 });
-  if (BI?.lesion) vols.push({ url: await blob(BI.lesion.archivo), name: BI.lesion.archivo, colormap: "lesion", cal_min: 0.5, cal_max: 1, opacity: 0.6 });
+  for (const m of R.mapas) vols.push({ url: await blob(m.archivo), name: m.archivo, colormap: m.escala, cal_min: m.umbral ?? R.umbral, cal_max: m.tope, opacity: m.visible ? 0.85 : 0 });
+  if (BI?.lesion) vols.push({ url: await blob(BI.lesion.archivo), name: BI.lesion.archivo, colormap: "lesion", cal_min: 0.5, cal_max: 3, opacity: 1 });
   // Capas subumbrales al final, para no mover los índices de mapas y lesión que usa el bisturí.
   const iSub = vols.length;
-  for (const m of R.mapas) if (m.sub) vols.push({ url: await blob(m.sub), name: m.sub, colormap: m.colormap, cal_min: 2, cal_max: m.umbral ?? R.umbral, opacity: 0 });
+  for (const m of R.mapas) if (m.sub) vols.push({ url: await blob(m.sub), name: m.sub, colormap: m.escala, cal_min: 2, cal_max: m.umbral ?? R.umbral, opacity: 0 });
   const iRob = vols.length;
   for (const m of R.mapas) if (m.robustez) vols.push({ url: await blob(m.robustez), name: m.robustez, colormap: "rob", cal_min: 10, cal_max: 100, opacity: 0 });
   const iZonas = R.zonas ? vols.length : -1;
@@ -673,12 +771,35 @@ a { color: var(--acento); }
     iAcuerdo.set(j, vols.length);
     vols.push({ url: await blob(m.acuerdo), name: m.acuerdo, colormap: "acuerdo", cal_min: 0, cal_max: 3, opacity: 0 });
   }
+  // Cada movimiento contra los otros. Con un solo mapa va en azul sobre su rojo-amarillo; con varios, en el color de su
+  // mapa, que queda atenuado debajo mientras la capa está encendida.
+  const iMov = new Map();
+  for (const [j, m] of R.mapas.entries()) if (m.movimiento) {
+    iMov.set(j, vols.length);
+    vols.push({ url: await blob(m.movimiento), name: m.movimiento, colormap: m.escala, cal_min: m.umbral ?? R.umbral, cal_max: m.movimiento_tope, opacity: 0 });
+  }
+  // NiiVue vuelve a subir todas las capas a la tarjeta de video con cada una que agrega. Se sube la primera y al final todas juntas.
+  const subir = nv.updateGLVolume;
+  nv.updateGLVolume = () => { if (nv.volumes.length === 1) subir.call(nv); };
   try { await nv.loadVolumes(vols); }
   catch (e) { $("cargando").textContent = "No se pudieron cargar los volúmenes."; return; }
-  const fibras = [];
-  for (const t of R.tractos) fibras.push({ url: await blob(t.archivo), name: t.archivo, rgba255: t.rgba });
-  await nv.loadMeshes(fibras);
-  nv.meshes.forEach((m) => { nv.setMeshProperty(m.id, "fiberRadius", 0); nv.setMeshProperty(m.id, "fiberColor", "Fixed"); });
+  finally { nv.updateGLVolume = subir; }
+  nv.updateGLVolume();
+  if (BI?.lesion) contornear(nv.volumes[R.mapas.length + 1]);
+  // loadMeshes, addMesh y setMeshProperty vuelven a subir todos los volúmenes en cada paso: aquí se prepara sólo el tracto.
+  const bajarTracto = async (archivo, rgba) => {
+    const m = await niivue.NVMesh.loadFromUrl({ url: await blob(archivo), gl: nv.gl, name: archivo, rgba255: rgba });
+    m.fiberRadius = 0; m.fiberColor = "Fixed"; m.updateMesh(nv.gl);
+    return m;
+  };
+  nv.meshes = await Promise.all(R.tractos.map((t) => bajarTracto(t.archivo, t.rgba)));
+  // NiiVue dibuja las fibras finas sin mirar su opacidad: para apagar un tracto hay que sacarlo de la lista.
+  const fibrasTodas = [...nv.meshes], fibrasApagadas = new Set();
+  const verFibras = (mallas, on) => {
+    for (const m of mallas) on ? fibrasApagadas.delete(m) : fibrasApagadas.add(m);
+    nv.meshes = fibrasTodas.filter((m) => !fibrasApagadas.has(m));
+    nv.drawScene();
+  };
   $("cargando").hidden = true;
   if (R.inicio_mm) { nv.scene.crosshairPos = nv.mm2frac(R.inicio_mm); nv.createOnLocationChange(); }
   nv.setRenderAzimuthElevation(240, 18);
@@ -686,23 +807,73 @@ a { color: var(--acento); }
 
   // Capas
   const capas = $("capas");
-  R.mapas.forEach((m, i) => agregarCapa(m.nombre, m.var, m.visible, (on) => nv.setOpacity(i + 1, on ? 0.85 : 0)));
-  if (BI?.lesion) agregarCapa(BI.lesion.simulada ? "Lesión (simulada)" : "Lesión", "--lesion", true, (on) => nv.setOpacity(R.mapas.length + 1, on ? 0.6 : 0));
-  R.tractos.forEach((t, i) => agregarCapa(t.nombre, t.var, true, (on) => { nv.setMeshProperty(nv.meshes[i].id, "opacity", on ? 1 : 0); nv.drawScene(); }));
+  let conMov = false;
+  const encendidos = R.mapas.map((m) => m.visible);
+  const conSub = R.mapas.map((m, i) => i).filter((i) => R.mapas[i].sub);
+  const pintarMapas = () => {
+    colorear(encendidos);
+    const solo = encendidos.filter(Boolean).length === 1;
+    R.mapas.forEach((m, i) => {
+      const mov = conMov && iMov.has(i), v = nv.volumes;
+      v[i + 1].colormap = m.escala;
+      v[i + 1].opacity = encendidos[i] ? (mov ? (solo ? 0.6 : 0.25) : 0.85) : 0;
+      if (m.sub) v[iSub + conSub.indexOf(i)].colormap = m.escala;
+      if (!iMov.has(i)) return;
+      m.escalaMov = solo ? "azul" : m.escala;
+      v[iMov.get(i)].colormap = m.escalaMov;
+      v[iMov.get(i)].opacity = encendidos[i] && mov ? 0.95 : 0;
+    });
+    nv.updateGLVolume();
+    leyenda();
+  };
+  // Barra de color de cada mapa encendido, con el t del umbral y el del tope de la escala.
+  function leyenda() {
+    const barra = (nombre, escala, vol) => `<span>${nombre} <b>${vol.cal_min.toFixed(1)}</b><i style="background:${degradado(escala)}"></i><b>${Math.max(vol.cal_max, vol.cal_min).toFixed(1)}</b></span>`;
+    $("leyenda").innerHTML = R.mapas.map((m, i) => !encendidos[i] ? "" : barra(m.nombre + (m.fuente === "reposo" ? "" : ", t"), m.escala, nv.volumes[i + 1])
+      + (conMov && iMov.has(i) ? barra("contra los otros, t", m.escalaMov, nv.volumes[iMov.get(i)]) : "")).join("");
+  }
+  R.mapas.forEach((m, i) => agregarCapa(m.nombre, m.var, m.visible, (on) => { encendidos[i] = on; pintarMapas(); }));
+  if (BI?.lesion) agregarCapa(BI.lesion.simulada ? "Lesión (simulada)" : "Lesión", "--lesion", true, (on) => nv.setOpacity(R.mapas.length + 1, on ? 1 : 0));
+  R.tractos.forEach((t, i) => agregarCapa(t.nombre, t.var, true, (on) => verFibras([fibrasTodas[i]], on)));
   if (R.mapas.some((m) => m.robustez)) agregarCapa("Robustez (% de variantes)", "--vis", false, (on) => {
     let k = 0; R.mapas.forEach((m, j) => { if (m.robustez) { nv.setOpacity(iRob + k, on && nv.volumes[j + 1].opacity > 0 ? 0.85 : 0); k++; } });
   });
   if (iAcuerdo.size) agregarCapa("Acuerdo AFNI y FSL", "--ambos", false, (on) => {
     for (const [j, i] of iAcuerdo) nv.setOpacity(i, on && nv.volumes[j + 1].opacity > 0 ? 0.95 : 0);
   });
+  if (iMov.size) {
+    const casilla = agregarCapa("Contra los otros movimientos", "--tenue", false, (on) => { conMov = on; pintarMapas(); });
+    verMov = () => { if (!casilla.checked) casilla.click(); };
+  }
+  // Tractos de DSI Studio, apagados al abrir. Cada vía se baja la primera vez que se enciende.
+  if (DS?.vias?.some((v) => v.fibras)) {
+    $("capasDsi").hidden = false;
+    const casillas = {};
+    // El lienzo es negro en los dos temas: aquí van siempre los tonos claros.
+    const TONOS = { CST: [185, 242, 124], AF: [255, 163, 220], SLF: [53, 196, 164], FAT: [90, 169, 255], IFOF: [69, 220, 240], UF: [201, 176, 138], OR: [169, 139, 255], CG: [207, 216, 220] };
+    for (const via of new Set(DS.vias.filter((v) => v.fibras).map((v) => v.via))) {
+      const lados = DS.vias.filter((v) => v.via === via && v.fibras), rgba = [...TONOS[via], 255];
+      let mallas = null;
+      casillas[via] = agregarCapa(lados[0].nombre.replace(/ (izquierd|derech)[oa]$/, ""), `--d-${via.toLowerCase()}`, false, async (on) => {
+        mallas ??= Promise.all(lados.map(async (v) => {
+          const m = await bajarTracto(v.archivo, rgba);
+          fibrasTodas.push(m); fibrasApagadas.add(m);
+          return m;
+        }));
+        verFibras(await mallas, casillas[via].checked);
+      }, $("capasDsi"));
+    }
+    verDsi = (via) => { const c = casillas[via]; if (c && !c.checked) c.click(); };
+  }
   if (R.zonas) agregarCapa("Zonas ciegas (rayado)", "--tenue", true, (on) => nv.setOpacity(iZonas, on ? 0.75 : 0));
   if (R.mapas.some((m) => m.sub)) agregarCapa("Subumbral, atenuado", "--tenue", false, (on) => {
     R.mapas.forEach((m, k) => { if (m.sub) nv.setOpacity(iSub + R.mapas.filter((x, j) => j < k && x.sub).length, on && nv.volumes[k + 1].opacity > 0 ? 0.3 : 0); });
   });
-  function agregarCapa(nombre, variable, on, f) {
-    const id = "capa" + capas.children.length;
-    capas.insertAdjacentHTML("beforeend", `<label class="capa" for="${id}"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="chip" style="background:var(${variable})"></span>${nombre}</label>`);
+  function agregarCapa(nombre, variable, on, f, grupo = capas) {
+    const id = "capa" + document.querySelectorAll(".capa").length;
+    grupo.insertAdjacentHTML("beforeend", `<label class="capa" for="${id}"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="chip" style="background:var(${variable})"></span>${nombre}</label>`);
     $(id).addEventListener("change", (e) => f(e.target.checked));
+    return $(id);
   }
 
   // Vistas
@@ -717,8 +888,9 @@ a { color: var(--acento); }
   const restablecer = () => {
     $("umbral").value = tareas[0]?.umbral ?? R.umbral;
     $("umbralTxt").textContent = new Set(tareas.map(m => m.umbral)).size > 1 ? "por corrida" : (+$("umbral").value).toFixed(2);
-    R.mapas.forEach((m, i) => { nv.volumes[i + 1].cal_min = m.umbral ?? R.umbral; });
+    R.mapas.forEach((m, i) => { for (const k of [i + 1, iMov.get(i)]) if (k) nv.volumes[k].cal_min = m.umbral ?? R.umbral; });
     nv.updateGLVolume();
+    leyenda();
   };
   $("ajusteUmbral").hidden = !tareas.length;
   $("porMapa").onclick = restablecer;
@@ -726,8 +898,9 @@ a { color: var(--acento); }
   restablecer();
   $("umbral").addEventListener("input", (e) => {
     const u = +e.target.value; $("umbralTxt").textContent = u.toFixed(2);
-    R.mapas.forEach((m, i) => { if (m.fuente !== "reposo") nv.volumes[i + 1].cal_min = u; });
+    R.mapas.forEach((m, i) => { if (m.fuente !== "reposo") for (const k of [i + 1, iMov.get(i)]) if (k) nv.volumes[k].cal_min = u; });
     nv.updateGLVolume();
+    leyenda();
   });
   let opacidades;
   for (const btn of document.querySelectorAll("[data-by]")) {
@@ -739,7 +912,7 @@ a { color: var(--acento); }
       nv.volumes.forEach((v, i) => { if (i && i !== iZonas && !(BI?.lesion && i === R.mapas.length + 1))
         nv.setOpacity(i, i === seleccion.indice ? 0.9 : 0); });
       $("byTitulo").textContent = seleccion.nombre;
-      $("ajustesCapas").hidden = $("ajusteUmbral").hidden = true;
+      $("leyenda").hidden = $("ajustesCapas").hidden = $("ajusteUmbral").hidden = true;
       $("byAviso").hidden = false;
       $("gl").scrollIntoView({block: "nearest"});
     };
@@ -748,7 +921,7 @@ a { color: var(--acento); }
     opacidades?.forEach((valor, i) => { if (i) nv.setOpacity(i, valor); });
     opacidades = null;
     $("byAviso").hidden = true;
-    $("ajustesCapas").hidden = $("ajusteUmbral").hidden = false;
+    $("leyenda").hidden = $("ajustesCapas").hidden = $("ajusteUmbral").hidden = false;
   };
 
   // Tema

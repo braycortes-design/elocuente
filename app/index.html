@@ -176,8 +176,6 @@
   .manos .bot small { display: block; font-weight: 400; font-size: 12px; color: var(--tenue); }
   #pVeredicto { min-height: 42px; line-height: 1.45; font-size: 14px; }
   #pVeredicto.ok { color: var(--ok); } #pVeredicto.mal { color: var(--alerta); }
-  #estadoTxt { font-size: 20px; font-weight: 700; margin: 12px 0 2px; }
-  #estadoSub { color: var(--tenue); font-size: 14px; min-height: 20px; }
   #avisoPac { color: var(--alerta); font-size: 14px; margin-top: 6px; }
   .vivo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; }
   .vivo .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -274,7 +272,7 @@
 <main>
   <section id="lado" aria-label="Tareas">
     <div class="quien no-editor">
-      <label for="aSujeto">Participante <input type="text" id="aSujeto" placeholder="Código, no el nombre" autocomplete="off" spellcheck="false"></label>
+      <label for="aSujeto">Código del participante <input type="text" id="aSujeto" placeholder="VOL01" title="Un código, no el nombre" autocomplete="off" spellcheck="false"></label>
       <button class="b" id="bOtro" type="button" title="Empezar con otro participante">Otro</button>
     </div>
     <div class="fila m-editor" style="margin-top:0"><button class="b prim" id="bNuevo">Nuevo paradigma</button><button class="b" id="bImportar">Abrir archivo</button></div>
@@ -342,7 +340,7 @@
       </div>
       <div id="antes" class="m-sesion">
         <h2 id="antesTit">Antes de empezar</h2>
-        <div id="rLista"></div>
+        <div id="rLista" class="revision"></div>
       </div>
 
       <div class="m-editor">
@@ -444,6 +442,7 @@
   <section id="derecha" aria-label="Pantalla del paciente">
     <h2>Lo que ve el paciente</h2>
     <div id="vista"></div>
+    <div class="decir m-sesion" id="decir"><h2>Dile al paciente</h2><p id="consigna"></p></div>
     <span id="conexion" class="no">Pantalla del paciente: <b>cerrada</b></span>
     <div class="no-editor no-corriendo">
       <!-- monitores del navegador -->
@@ -461,17 +460,16 @@
       <div class="fila" id="filaCompleta" hidden><button class="b" id="bCompleta">Pantalla completa en el proyector</button></div>
       <div id="infoPantalla" class="nota"></div>
     </div>
-    <div class="decir m-sesion" id="decir"><h2>Dile al paciente</h2><p id="consigna"></p></div>
   </section>
 
-  <div id="barra" class="pie">
+  <div id="barra" class="pie"><div class="dentro">
     <div class="donde" role="status"><div id="estadoTxt">Sin pantalla</div><div id="estadoSub"></div></div>
     <button class="b quieto" id="bManual" type="button">Iniciar ya <kbd>espacio</kbd></button>
     <button class="b" id="bRepetir" type="button">Repetir esta tarea</button>
     <button class="b" id="bArmar" type="button">Preparar</button>
     <button class="b peligro" id="bDetener" type="button">Detener</button>
     <button class="b prim" id="bSiguiente" type="button"></button>
-  </div>
+  </div></div>
 </main>
 <dialog id="dPrueba">
   <h2>Probar botones y trigger</h2>
@@ -892,7 +890,7 @@ function revisarMonitores() {
   const extendido = !!screen.isExtended || (pantallas && pantallas.screens.length > 1);
   if (!extendido)
     return solo(pantallas ? "Chrome ve un solo monitor" : "Un solo monitor (o en espejo)",
-      "Conecta la pantalla externa como <b>extendida</b>, no duplicada. Mac: Ajustes del Sistema → Pantallas → el monitor externo → «Usar como: Pantalla extendida» (⌘+F1 alterna el espejo). Windows: tecla Windows + P → Extender.",
+      "<details class='pliegue'><summary>Cómo conectar la pantalla</summary><p>Conéctala como <b>extendida</b>, no duplicada. Mac: Ajustes del Sistema → Pantallas → el monitor externo → «Usar como: Pantalla extendida» (⌘+F1 alterna el espejo). Windows: tecla Windows + P → Extender.</p></details>",
       "Buscar monitores");
   $("bConfigMon").textContent = "Elegir monitores";
   $("mTitulo").textContent = pantallas ? `${pantallas.screens.length} monitores conectados` : "Monitor externo detectado";
@@ -1345,7 +1343,7 @@ function pintarGuia() {
   else if (f === "corriendo") { t = "Corriendo"; sub = `Bloque ${m.idx + 1} de ${m.n_bloques}, ${(m.condicion || "").replace(/_/g, " ")}`; }
   else if (f === "espera") {
     t = a.inicio === "manual" ? "Preparada, inicio a mano" : "Esperando el trigger";
-    sub = a.simular ? "El trigger simulado llega solo." : a.inicio === "manual" ? "Pulsa Espacio cuando el Philips empiece a adquirir." : "Corre la secuencia en el Philips. Si el trigger no llega, pulsa Espacio cuando empiece a adquirir.";
+    sub = a.simular ? "El trigger simulado llega solo." : a.inicio === "manual" ? "Pulsa Espacio cuando el Philips empiece a adquirir." : "Corre la secuencia. Si no llega, pulsa Espacio en cuanto empiece a adquirir.";
   }
   else if (a.simular) { t = "Lista para practicar"; sub = "Elocuente simulará los triggers."; }
   else if (ensayo) { t = "Lista para ensayar"; sub = "Esta prueba no necesita el resonador."; }
@@ -1358,6 +1356,8 @@ function pintarGuia() {
   for (const [id, v] of Object.entries(ver)) if ($(id).hidden === v) $(id).hidden = !v;
   $("bArmar").classList.toggle("prim", !s && !ensayo); $("bManual").classList.toggle("prim", ensayo && f === "preparar"); $("bManual").classList.toggle("quieto", !(ensayo && f === "preparar"));
   $("tecnico").hidden = !(f === "corriendo" || f === "fin");
+  const L = f === "preparar" && !practica() ? puntosRevision().filter((x) => x.estado !== "na") : [];
+  if (!(f === "fin" && fin.abortado)) PF.avance(f === "corriendo" ? m.t_seg / m.total : L.length ? L.filter((x) => x.estado !== "falta").length / L.length : f === "preparar" && !conectada ? 0 : 1);
 }
 $("bSiguiente").onclick = (e) => { const h = haceSiguiente; if (e.detail) $("bSiguiente").blur(); h?.(); pintarRevision(); pintarGuia(); };
 document.addEventListener("change", () => { pintarRevision(); pintarGuia(); }); // cualquier ajuste puede cambiar qué sigue

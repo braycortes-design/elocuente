@@ -37,7 +37,7 @@ async function probar() {
     c.on("console", (m) => { if (/Content Security Policy|Refused to/.test(m.text())) errores.push(m.text()); });
     await c.waitForSelector("#lista .par"); await c.evaluate(() => document.querySelector("#splash")?.click());
     await expect(c.locator("#elo")).toBeVisible();
-    const preguntar = async (donde, texto) => { await donde.locator(".elo-globo input").fill(texto); await donde.locator(".elo-globo input").press("Enter"); await expect(donde.locator(".elo-charla .espera")).toHaveCount(0, { timeout: 12000 }); };
+    const preguntar = async (donde, texto) => { await donde.locator(".elo-globo textarea").fill(texto); await donde.locator(".elo-globo textarea").press("Enter"); await expect(donde.locator(".elo-charla .espera")).toHaveCount(0, { timeout: 12000 }); };
 
     // Sin conexión: el manual.
     await c.click("#elo"); await preguntar(c, "no llega el trigger");
@@ -69,7 +69,8 @@ async function probar() {
     await c.click("#elo"); await preguntar(c, "¿dónde va el TR?");
     await expect(c.locator(".elo-charla .elo").last()).toHaveText(respuesta.respuesta);
     assert.ok(pedidos.some((q) => q.calentar)); assert.ok(!JSON.stringify(pedidos).includes("P-SECRETO")); assert.equal(pedidos.at(-1).donde.seccion, "Sesión");
-    console.log("OK con la Spark contesta el modelo y no viaja el código del participante");
+    assert.ok(await c.locator(".elo-ideas button").count() > 0); await expect(c.locator(".elo-globo textarea")).toBeFocused(); await expect(c.locator(".elo-globo")).not.toContainText("Borrar");
+    console.log("OK con la Spark contesta el modelo, no viaja el código y se puede seguir preguntando");
     await c.click(".elo-charla .prim"); await expect(nota(c)).toContainText("TR"); await expect(c.locator("#aTr")).toBeVisible();
 
     // De Sesión a Planear, con la lesión descrita en palabras.
@@ -77,16 +78,16 @@ async function probar() {
     await c.mouse.click(600, 20); await c.click("#elo"); await preguntar(c, "lesión en la mano derecha y motora suplementaria");
     await c.click(".elo-charla .prim");
     const plan = c.frameLocator("#protocolo");
-    await expect(nota(plan)).toContainText("Ya quedó marcado", { timeout: 9000 });
+    await expect(nota(plan)).toContainText("ya está marcado", { timeout: 9000 });
     await expect(plan.locator("#regiones input:checked")).toHaveCount(2); await expect(plan.locator("#hemisferio")).toHaveValue("der");
     await expect(plan.locator("#bRutina")).toBeEnabled();
     console.log("OK marca la lesión en Planear cuando se acepta desde otra sección");
 
     // Lo que sólo existe en la app de escritorio.
     const marco = (id) => c.frames().find((f) => f.url().includes(id));
-    await marco("copiloto").evaluate(() => { Elo.volver(); void Elo.llevar("rm_previa"); }); await expect(nota(plan)).toContainText("RM previa");
+    await marco("copiloto").evaluate(() => { Elo.volver(); void Elo.llevar("rm_previa"); }); await expect(nota(plan)).toContainText("resonancia previa");
     await marco("copiloto").evaluate(() => { Elo.volver(); void Elo.llevar("demo3d"); });
-    await expect(nota(post)).toContainText("ejemplo público", { timeout: 9000 }); await expect(c.locator("#irPostproceso")).toHaveAttribute("aria-current", "page");
+    await expect(nota(post)).toContainText("Es público", { timeout: 9000 }); await expect(c.locator("#irPostproceso")).toHaveAttribute("aria-current", "page");
     for (const a of ["servidor", "corridas", "t1", "difusion", "lesion", "analizar"]) {
       await marco("analisis").evaluate((x) => { Elo.volver(); void Elo.llevar(x); }, a); await expect(nota(post)).toBeVisible();
     }

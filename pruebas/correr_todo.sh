@@ -4,17 +4,21 @@
 # Sin Electron se omiten las de escritorio y se dice cuáles. Los registros quedan en una carpeta temporal.
 cd "$(dirname "$0")/.." || exit 1
 PYWEB=${PYWEB:-$HOME/venvs/sketch/bin/python}; PYNII=${PYNII:-$HOME/venvs/dipy/bin/python}; PYVTK=${PYVTK:-$HOME/venvs/hnseg/bin/python}
+PYFIG=${PYFIG:-$HOME/miniconda/envs/hippunfold24/bin/python}  # nibabel, scipy y matplotlib
 SAL=$(mktemp -d); export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1; [ -n "$2" ] && export NODE_PATH=$2
 export SAL; LISTA=$SAL/lista
 poner() { printf '%s\t%s\n' "$1" "$2" >> "$LISTA"; }
 for f in pruebas/test_*.py; do
-  n=$(basename "$f" .py); case $n in test_escena_cerebral) py=$PYVTK;; *) py=$PYNII;; esac; poner "$n" "$py $f"
+  n=$(basename "$f" .py); case $n in test_escena_cerebral) py=$PYVTK;; test_repetibilidad) py=$PYFIG;; *) py=$PYNII;; esac; poner "$n" "$py $f"
 done
 poner prueba_proyeccion "$PYWEB pruebas/prueba_proyeccion.py"
 poner prueba_lumina "$PYWEB pruebas/prueba_lumina.py"
 poner prueba_tr_vivo "$PYWEB pruebas/prueba_tr_vivo.py"
 poner prueba_desempeno "$PYWEB pruebas/prueba_desempeno.py"
 poner prueba_guia "$PYWEB pruebas/prueba_guia.py"
+poner prueba_movimientos_web "env PYNII=$PYNII $PYWEB pruebas/prueba_movimientos_web.py"
+poner prueba_dsi_web "env PYNII=$PYNII $PYWEB pruebas/prueba_dsi_web.py"
+poner prueba_colores_web "env PYNII=$PYNII $PYWEB pruebas/prueba_colores_web.py"
 poner prueba_elo "$PYWEB pruebas/prueba_elo.py"
 poner prueba_espacio "$PYWEB pruebas/prueba_espacio.py $SAL/espacio"
 poner prueba_paciente "$PYWEB pruebas/prueba_paciente.py $SAL/paciente"

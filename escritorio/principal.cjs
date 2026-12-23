@@ -3,6 +3,8 @@ const { app, BrowserWindow, Menu, protocol, screen, session, ipcMain, dialog, po
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const analisis = require("./analisis.cjs");
+const paquetes = require("./paquetes.cjs");
+const { version } = require("./package.json"); // la que está corriendo, no la del instalador
 
 const mac = process.platform === "darwin";
 const origen = "elocuente://app/";
@@ -41,6 +43,25 @@ function esConsola(evento) {
   return consola && evento.sender === consola.webContents &&
     evento.senderFrame === evento.sender.mainFrame && evento.senderFrame.url === inicio;
 }
+const dirPaquetes = path.join(app.getPath("userData"), "actualizaciones");
+const versiones = require("./actualizar.cjs").crear({ dir: dirPaquetes, version, ocupada: () => !!disponible(),
+  avisar: e => { if (consola && !consola.isDestroyed()) consola.webContents.send("version", { ...e, vinculada: true }); } });
+ipcMain.handle("version", async e => {
+  if (!esConsola(e)) return null;
+  let estrenada = "";
+  try { if (paquetes.confirmar(dirPaquetes, version)) estrenada = JSON.parse(JSON.parse(await fs.readFile(path.join(dirPaquetes, `elocuente-${version}.json`), "utf8")).datos).notas; }
+  catch { /* sin permisos de escritura: la app funciona igual */ }
+  versiones.buscar();
+  return { ...versiones.estado(), vinculada: !!analisis.deLaSpark, estrenada };
+});
+ipcMain.handle("buscar-version", async e => esConsola(e) ? { ...await versiones.buscar(true), vinculada: !!analisis.deLaSpark } : null);
+ipcMain.handle("bajar-version", e => esConsola(e) && versiones.bajar());
+ipcMain.handle("paciente-abierto", e => esConsola(e) && !!disponible());
+ipcMain.handle("reiniciar", e => {
+  if (!esConsola(e) || versiones.estado().fase !== "lista" || disponible()) return;
+  session.defaultSession.flushStorageData();
+  app.relaunch(); app.quit();
+});
 ipcMain.handle("conectar", (e, servidor, clave) => esConsola(e) && analisis.conectar(servidor, clave));
 ipcMain.handle("personal", e => esConsola(e) && analisis.personal());
 ipcMain.handle("guardar-previa", async (e, json) => {
@@ -182,6 +203,7 @@ function abrir() {
     if (!mac) hija.on("leave-full-screen", () => { hija.setAlwaysOnTop(false); monitorProyeccion = null; avisarProyeccion(false); });
     hija.on("closed", () => { paciente = null; monitorProyeccion = null; despierto(false); Menu.getApplicationMenu().getMenuItemById("pantalla").enabled = false; });
   });
+  consola.on("focus", () => versiones.buscar());
   consola.on("moved", actualizar);
   consola.once("ready-to-show", () => consola.show());
   consola.on("closed", () => {
@@ -192,12 +214,23 @@ function abrir() {
   consola.loadURL(inicio);
 }
 
+async function buscarDesdeMenu() {
+  abrir();
+  const { fase, nueva, notas } = await versiones.buscar(true);
+  if (["nueva", "lista", "error"].includes(fase)) {
+    const { response } = await dialog.showMessageBox(consola, { message: `Hay una versión nueva, la ${nueva}`, detail: notas, buttons: ["Actualizar", "Ahora no"], defaultId: 0, cancelId: 1 });
+    if (response === 0) consola?.webContents.send("actualizar-ya");
+  } else dialog.showMessageBox(consola, { buttons: ["Entendido"], message: disponible() ? "Cierra la pantalla del paciente para buscar actualizaciones." :
+    fase === "reinstalar" ? `La versión ${nueva} necesita que instales la app otra vez.` : fase === "sin-respuesta" ? "La Spark no respondió. Revisa Tailscale." :
+    fase === "bajando" ? "La actualización se está descargando." : `Tienes la versión más reciente, la ${version}.` });
+}
 function menu() {
-  app.setAboutPanelOptions({ applicationName: "Elocuente", applicationVersion: app.getVersion(),
+  app.setAboutPanelOptions({ applicationName: "Elocuente", applicationVersion: version, version: "",
     copyright: "RadCortex · Demostración de estímulos para fMRI" });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: "Elocuente", submenu: [
       { label: "Acerca de Elocuente", click: () => app.showAboutPanel() },
+      { label: "Buscar actualizaciones…", visible: !!analisis.deLaSpark, click: buscarDesdeMenu },
       { type: "separator" }, { role: "hide", label: "Ocultar Elocuente" },
       { role: "quit", label: "Salir de Elocuente" }
     ] },

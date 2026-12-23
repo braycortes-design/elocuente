@@ -296,5 +296,8 @@ window.PF = (function () {
     return /leng|palabra|verbo|rima|oraci|ant[oó]nim|fluencia|sem[aá]ntic|fonol/i.test(n) ? "lenguaje" : /reposo|resting/i.test(n) ? "reposo" : /visual|tablero/i.test(n) ? "visual" : "motor";
   }
 
-  return { DOMINIOS, dominio, compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, trEnVivo, avisoTr, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
+  /** Hasta dónde va el alambre del rincón de Elo, de 0 a 1. */
+  function avance(x) { document.querySelector(".pie")?.style.setProperty("--avance", Math.max(0, Math.min(1, x || 0)).toFixed(3)); }
+
+  return { avance, DOMINIOS, dominio, compararPulsos, botonesQuePide, desempeno, resumenDesempeno, EQUIPOS, clasificar, boton, revisarPulsos, trEnVivo, avisoTr, CLASES, NOMBRE_CLASE, expandir, validar, total, mmss, contenido, resumen, medios, esImagen, nombreItem, colorCondicion };
 })();

@@ -66,7 +66,7 @@ La rutina que resulta se ajusta ahí mismo (quitar, agregar, ordenar, repetir) y
 
 El [atlas 3D del Copiloto](app/copiloto.html) permite marcar varios puntos en ambos hemisferios y revisar la combinación de regiones. Cuando la anatomía admite varias interpretaciones se pide precisar la región. Las propuestas de paradigmas y vías proceden de [las reglas de Elocuente](app/copiloto_reglas.js). Las marcas pertenecen a la plantilla y no delimitan la lesión ni localizan fibras del paciente.
 
-Elo, el ayudante de la barra de abajo, dice qué sigue, contesta dudas de uso y señala el botón que buscas. Con la Spark conectada contesta un modelo local; sin ella busca en su manual. También puede decirlo en voz alta, si la app trae sus grabaciones, que no van en este repositorio. No interpreta estudios, y durante la corrida no se mueve ni toma el teclado ([cómo funciona](escritorio/LEEME.md#elo-el-ayudante)).
+Elo, el ayudante que vive junto al botón que sigue, dice qué sigue, contesta dudas de uso y señala el botón que buscas. Con la Spark conectada contesta un modelo local; sin ella busca en su manual. También puede decirlo en voz alta, si la app trae sus grabaciones, que no van en este repositorio. No interpreta estudios, y durante la corrida no se mueve ni toma el teclado ([cómo funciona](escritorio/LEEME.md#elo-el-ayudante)).
 
 En la [aplicación para Mac y Windows](escritorio/LEEME.md), abre **Planear → Planear desde la RM previa**. Basta con el T1 3D y el FLAIR 3D del mismo estudio. Puedes girar el cerebro, revisar la máscara provisional de hiperintensidad FLAIR y ver qué parcelas del [atlas Harvard-Oxford](https://fsl.fmrib.ox.ac.uk/fsl/docs/other/datasets.html) se superponen con ella. El Copiloto propone paradigmas y tractos de interés antes de adquirir BOLD o difusión. Comprueba el registro y los cortes y confirma las regiones para actualizar el plan.
 
@@ -96,6 +96,10 @@ virtual, la curva de lateralidad, la tabla motora, el reposo, el control de cali
 serie 9100 es una Secondary Capture a color para cualquier PACS. La 9101 es una MR monocromática de 12 bit con la
 activación y los tractos grabados a intensidad máxima, para Brainlab o StealthStation. Las dos comparten el
 `FrameOfReferenceUID` del T1.
+
+Con un mapa encendido, la activación va en rojo-amarillo, la escala habitual de FSL, y la barra dice el t del umbral y
+el del tope. Con varios, el primero la conserva y cada uno de los demás lleva la suya, para no confundir la mano con el
+pie. La lesión es un contorno blanco con filo negro: en rojo se confundiría con la activación.
 
 <img src="docs/img/app_reporte.png" width="100%" alt="Reporte web del voluntario de ds000114 con el visor en tres planos y 3D, la curva de lateralidad, la tabla motora y los tractos">
 
@@ -197,6 +201,7 @@ lateralidad, y sin difusión no hay tractos.
 | 5′ | Segunda vía | FSL FEAT y `p9_fsl.py` | Repite el análisis de cada tarea con otro programa y marca en qué coincide con AFNI. No cambia el mapa oficial. |
 | 6 | Tractos | FSL `eddy`, DIPY y `p3_tractos.py` | Corrige corrientes de Foucault y movimiento; CST y arqueado de los dos lados con CSD probabilística. |
 | 7 | Bisturí virtual | `p6_bisturi.py` | Distancia de la lesión a cada activación, red y haz. |
+| 7′ | Segunda opinión de los tractos | DSI Studio y `p10_dsi.py` | Repite CST y arqueado con otro programa, mide en qué coinciden y agrega las vías cercanas a la lesión. No cambia los tractos oficiales. Opcional. |
 | 8 | DICOM | `p4_dicom.py` | Serie a color para PACS y serie de 12 bit para neuronavegación. |
 | 9 | Reporte | `p5_reporte.py` | Visor, bisturí, lateralidad, reposo, tractos, calidad y método. |
 
@@ -330,8 +335,10 @@ quedan las fibras que no salen de su territorio y tocan los dos extremos: el CST
 arqueado de frontal a temporal. También se descartan las que pasan más de 4 mm al otro hemisferio (la línea media
 sale del MNI llevado a la difusión); en el CST el filtro sólo actúa por encima del bulbo, para no cortar la
 decusación. Sin él, unas cuantas fibras del arqueado derecho cruzaban por el cuerpo calloso y el bisturí las contaba
-como contacto con una lesión izquierda. Al final, un registro rígido de b0 a T1 por información mutua deja las fibras en
-milímetros del T1 (`.tck`), con un mapa de densidad por haz.
+como contacto con una lesión izquierda. Del CST también salen las fibras que recorren más de 5 mm dentro del cerebelo
+(atlas estructural MNI, probabilidad mayor de 50 %): en el puente el seguimiento pasaba al pedúnculo cerebeloso medio.
+En el voluntario de ds000114 eran 320 de 1090 a la izquierda y 123 de 1505 a la derecha. Al final, un registro rígido
+de b0 a T1 por información mutua deja las fibras en milímetros del T1 (`.tck`), con un mapa de densidad por haz.
 
 ## Bisturí virtual
 
@@ -399,6 +406,31 @@ no tenemos con qué justificar un peso. Si los dos registros al T1 difieren más
 compara; ese límite es criterio nuestro. En los dos casos con que la probamos la etapa tardó 2 y 6 minutos. Las corridas con fase invertida todavía no pasan por FEAT. Los dos programas
 parten de los mismos datos: que coincidan habla del procesamiento, no demuestra función. Se apaga con
 `"segunda_via": false` en `caso.json`.
+
+**Segunda opinión de los tractos con DSI Studio** (`p10_dsi.py`). AutoTrack parte de la misma difusión, ya corregida por
+`eddy`, y sigue el corticoespinal y el arqueado de los dos lados. Si hay lesión, agrega las vías que en el atlas de DSI
+Studio pasan a 20 mm o menos de ella, entre longitudinal superior II y III, frontal oblicuo, frontooccipital inferior,
+uncinado, radiación óptica y cíngulo; sin lesión, agrega frontal oblicuo, frontooccipital y radiación óptica. El reporte
+da la distancia de cada vía a la lesión junto a la de Elocuente, qué parte de cada haz tiene fibras del otro programa a
+4 mm o menos y dónde está lo que sólo dibuja uno. En el visor es una capa que abre apagada. Los tractos oficiales, el
+bisturí, las distancias y el DICOM no la usan. Los límites de 20 y 4 mm son criterio nuestro. La hemos corrido con un solo voluntario
+sano: ahí señaló que nuestro corticoespinal izquierdo mandaba una rama de 3.3 mL al cerebelo, y con eso agregamos el
+filtro del cerebelo. No hay validación contra estimulación cortical ni subcortical. Las 14 vías tardaron 4 minutos y medio, y
+menos de uno cuando ya estaban en caché.
+
+DSI Studio no viene con Elocuente. Corre aparte, en un contenedor de Docker sin red, y su licencia (CC BY-NC-SA 4.0)
+no permite uso comercial. Si no está instalado, la etapa se omite y lo demás sale igual. Se apaga con
+`"segunda_tractos": false` en `caso.json`; la carpeta y la imagen se cambian con las variables de
+[docs/REFERENCIA.md](docs/REFERENCIA.md).
+
+**Cada movimiento contra los otros** (`entre_movimientos.py`). Cuando una corrida trae dos o más movimientos y no tiene
+bloques de control, el reporte agrega una segunda lectura: la mano contra el pie y los labios, y así con cada uno. El
+mapa oficial sigue siendo el movimiento contra el reposo, y el bisturí, las distancias y el DICOM no usan esta capa. Se
+calcula con lo que dejó 3dREMLfit (coeficientes, matriz y ruido de cada vóxel), sin repetir el análisis. Con la misma
+fórmula se rehacen los mapas contra el reposo; si no salen iguales a los de AFNI, la capa no se publica y el reporte lo
+dice. Sólo marca donde el propio movimiento activa más que el reposo (t ≥ 2), para que una zona que el pie desactiva no
+parezca de la mano. En el visor viene apagada; al encenderla, el mapa oficial queda atenuado debajo. Una zona que no
+sale aquí puede servir a varios movimientos y no se descarta. Se apaga con `"entre_movimientos": false`.
 
 **Hoja de cumplimiento** (`cumplimiento.py`). Evalúa 36 exigencias de ACR, OHBM, ASFNR, dictado ASFNR, AAN, ESNR y
 COBIDAS (detalle en `docs/investigacion_bold/NORMAS_BOLD.md`). Cada una queda como cumple, no cumple, dispensada,
@@ -488,6 +520,13 @@ dentro del componente. La de lenguaje coincide menos (r = 0.54, Dice 0.41); el c
 los temporales y deja fuera las semillas frontales. Ésa es la razón de que el LI en reposo salga sólo como orientación.
 
 Las dos comparaciones se repiten con `validacion/feat_vs_afni.py` y `validacion/melodic_vs_semillas.py`.
+
+**¿Sale el mismo mapa otro día?** `validacion/repetibilidad.py` compara dos sesiones de la misma persona ya procesadas por la
+suite, y `validacion/repetibilidad_grupo.py` junta a varias. Con los 10 voluntarios de ds000114 (1.5 T, dos sesiones), el
+Dice mediano en la región de cada tarea fue 0.44 con los dedos, 0.54 con el pie, 0.47 con los labios y 0.58 con verbos, y
+la lateralidad de las dos regiones de lenguaje juntas quedó del mismo lado en 9 de 10. `validacion/contraste_motor.py` mide
+lo mismo para la capa de cada movimiento contra los otros: se repitió mejor que contra el reposo en 6 de 10 con los dedos,
+10 de 10 con el pie y 4 de 10 con los labios. Es una medida de repetibilidad, no de exactitud.
 
 ## Caja de trigger
 

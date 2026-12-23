@@ -31,6 +31,8 @@ with sync_playwright() as p:
     fase = lambda: c.get_attribute("body", "data-fase")
     sigue = lambda: c.inner_text("#bSiguiente") if c.is_visible("#bSiguiente") else ""
 
+    rincon = lambda: c.evaluate("(() => { const p = document.querySelector('.pie'), r = p.getBoundingClientRect(); return [r.height, r.top, +getComputedStyle(p).getPropertyValue('--avance')] })()")
+
     # ---- al abrir ----
     revisar("Abre en la sesión con un solo botón destacado y encendido", c.get_attribute("body", "data-modo") == "sesion" and destacados() == ["bSiguiente"] and c.is_enabled("#bSiguiente"), destacados())
     revisar("El editor y los ajustes no estorban", ver("editor", "pEditor", "bNuevo", "bEliminar", "ajustes", "aTr") == [], ver("editor", "pEditor", "bNuevo", "bEliminar", "ajustes", "aTr"))
@@ -63,12 +65,15 @@ with sync_playwright() as p:
     vistos.append(sigue())
     revisar("Pide las cosas en el orden en que se hacen", [x.split(" ")[0] for x in vistos] == ["Abrir", "Mostrar", "Probar", "Probar", "Ya"] and "botones" in vistos[2] and "trigger" in vistos[3], vistos)
     revisar("En ningún paso hay dos botones destacados", destacados() == ["bSiguiente"], destacados())
-    c.click("#bSiguiente"); q.wait_for_function("estado === 'armado'"); c.wait_for_function("ultimoEstado.estado === 'armado'")
-    revisar("Confirmar la secuencia también la prepara", fase() == "espera" and ver("bSiguiente", "bArmar", "bManual", "bDetener", "bRepetir") == ["bManual", "bDetener"] and c.inner_text("#bDetener") == "Cancelar", ver("bSiguiente", "bArmar", "bManual", "bDetener", "bRepetir"))
+    antes = rincon(); c.click("#bSiguiente"); q.wait_for_function("estado === 'armado'"); c.wait_for_function("ultimoEstado.estado === 'armado'")
+    espera = rincon(); revisar("Confirmar la secuencia también la prepara", fase() == "espera" and ver("bSiguiente", "bArmar", "bManual", "bDetener", "bRepetir") == ["bManual", "bDetener"] and c.inner_text("#bDetener") == "Cancelar", ver("bSiguiente", "bArmar", "bManual", "bDetener", "bRepetir"))
     c.evaluate("() => { for (let i = 0; i < 2; i++) setTimeout(() => enviar({t:'entrada', entrada:{tipo:'trigger'}, epoca: performance.timeOrigin + performance.now()}), i * 1000); }")
     c.wait_for_function("ultimoEstado.estado === 'corriendo' && document.body.dataset.fase === 'corriendo'")
     quedan = c.evaluate("[...document.querySelectorAll('#centro button, #derecha button, #barra button')].filter(b => b.checkVisibility() && !b.disabled).map(b => b.id)")
     revisar("Corriendo sólo queda «Detener»", quedan == ["bDetener"], quedan)
+    corre = rincon(); c.wait_for_timeout(500); luego = rincon()
+    revisar("El rincón de Elo mide lo mismo antes, en la espera y corriendo", antes[:2] == espera[:2] == corre[:2], [antes, espera, corre])
+    revisar("Su línea avanza con la corrida", 0 <= corre[2] < luego[2] <= 1, [corre, luego])
     revisar("Corriendo se ven reloj, triggers y vista, no la lista de antes", c.is_visible("#vTiempo") and c.is_visible("#vTrig") and c.is_visible("#vista") and not c.is_visible("#antes"))
 
     # ---- cierre ----
@@ -96,6 +101,14 @@ with sync_playwright() as p:
     c.set_viewport_size({"width": 1000, "height": 620}); c.wait_for_timeout(200)
     fuera = c.evaluate("[...document.querySelectorAll('header button, header a, #barra button, #barra .donde')].filter(b => b.checkVisibility()).filter(b => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < 0; }).map(b => b.id || b.textContent)")
     revisar("A 1000 × 620 el botón principal y las secciones caben", fuera == [], fuera)
+
+    # ---- Resultados: la lista de lo que falta ----
+    r = ctx.new_page(); r.set_viewport_size({"width": 1440, "height": 820}); r.goto(f"http://127.0.0.1:{srv.server_port}/analisis.html"); r.wait_for_selector("#pendientes > div")
+    falta = lambda: r.locator("#pendientes .falta").count(); n = falta(); lleno = lambda: r.evaluate("+getComputedStyle(document.querySelector('.pie')).getPropertyValue('--avance')")
+    revisar("Resultados cuenta lo que falta", n >= 3 and str(n) in r.inner_text("#tit") and r.is_disabled("#bAnalizar"), r.inner_text("#tit"))
+    r.click('#pendientes button[aria-label="Agregar: Difusión"]'); revisar("Cada renglón lleva a donde se pone, aunque esté plegado", r.evaluate("document.activeElement.closest('[data-rol]')?.dataset.rol") == "dwi" and r.locator("#masSeries").get_attribute("open") is not None)
+    a = lleno(); r.set_input_files('[data-rol=t1] input[data-k=arch]', {"name": "t1.nii.gz", "mimeType": "application/gzip", "buffer": b"x"})
+    revisar("Al elegir el T1 se palomea y la línea avanza", falta() == n - 1 and lleno() > a and "1 archivo" in r.inner_text("#pendientes .ok"), [falta(), a, lleno()])
 
 revisar("Sin errores de JavaScript", not errores, errores)
 print(f"\n{'TODO BIEN' if not fallos else 'FALLARON ' + str(len(fallos))}"); sys.exit(bool(fallos))

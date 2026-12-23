@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Elo, el ayudante: lleva a donde dice, no estorba en la corrida y no manda datos de más."""
-import functools, http.server, json, sys, threading
+import functools, http.server, json, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from navegador import abrir
@@ -11,12 +11,15 @@ def revisar(nombre, bien, detalle=""):
     print(("OK    " if bien else "FALLA ") + nombre + ("" if bien else f"  → {detalle}")); bien or fallos.append(nombre)
 
 class Servidor(http.server.SimpleHTTPRequestHandler):
-    respuesta = None
+    respuesta, tarda = None, 0
     def log_message(self, *a): pass
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); pedidos.append(q)
         r = {"ok": True} if q.get("calentar") else Servidor.respuesta
-        b = json.dumps(r or {"error": "no"}).encode(); self.send_response(200 if r else 503); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        if not q.get("calentar"): time.sleep(Servidor.tarda)
+        b = json.dumps(r or {"error": "no"}).encode(); self.send_response(200 if r else 503); self.send_header("Content-Length", str(len(b))); self.end_headers()
+        try: self.wfile.write(b)
+        except BrokenPipeError: pass  # la página ya no la quiso
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Servidor, directory=str(RAIZ)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{srv.server_port}/app/"
@@ -43,7 +46,7 @@ with sync_playwright() as p:
     ctx = contexto(reduced_motion="reduce")
     for seccion, pagina in PAGINA.items():
         c = abre(ctx, pagina)
-        revisar(f"{seccion}: vive en la barra y no la agranda", c.evaluate("(() => { const p = document.querySelector('.pie').getBoundingClientRect(), e = document.querySelector('#elo').getBoundingClientRect(); return p.height < 100 && e.top >= p.top && e.bottom <= p.bottom })()"), c.evaluate("document.querySelector('.pie').getBoundingClientRect().height"))
+        revisar(f"{seccion}: vive en su rincón y el rincón no le quita alto al centro", c.evaluate("(() => { const p = document.querySelector('.pie').getBoundingClientRect(), e = document.querySelector('#elo').getBoundingClientRect(); const m = [...document.querySelectorAll('main > section')].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0].getBoundingClientRect(); return p.height < 200 && p.width < innerWidth * .4 && m.bottom >= innerHeight - 1 && e.top >= p.top && e.bottom <= p.bottom })()"), c.evaluate("document.querySelector('.pie').getBoundingClientRect().height"))
         mal = []
         for k, a in GUIA["acciones"].items():
             if a["seccion"] != seccion or k in SOLO_ESCRITORIO: continue
@@ -60,8 +63,8 @@ with sync_playwright() as p:
     c = abre(ctx, "index.html"); c.click("#elo")
     revisar("Se abre con ideas y el cursor en la caja", c.locator(".elo-ideas button").count() >= 3 and c.evaluate("document.activeElement.closest('.elo-globo') !== null"))
     def pregunta(c, texto):
-        c.fill(".elo-globo input", texto); c.keyboard.press("Enter"); c.wait_for_function("!document.querySelector('.elo-charla .espera') && document.querySelector('.elo-charla p:last-of-type')?.className !== 'yo'")
-        return c.inner_text(".elo-charla .elo >> nth=-1")
+        c.fill(".elo-globo textarea", texto); c.keyboard.press("Enter"); c.wait_for_function("!document.querySelector('.elo-charla .espera') && document.querySelector('.elo-charla p:last-of-type')?.className !== 'yo'")
+        return c.evaluate("(() => { const p = [...document.querySelectorAll('.elo-charla p')], i = p.findLastIndex((x) => x.className === 'yo'); return p.slice(i + 1).map((x) => x.innerText).join(' ') })()")
     r = pregunta(c, "no llega el trigger"); revisar("Sin Spark: contesta del manual y lo dice", "Probar botones y trigger" in r and "Sin la Spark" in c.inner_text(".elo-globo"), r)
     r = pregunta(c, "kiwi"); revisar("Si no sabe, no inventa", "no lo encontré" in r and not c.locator(".elo-charla .prim").count(), r)
     for q, esperado in {"el paciente ve la imagen volteada": "orientacion", "como cambio el tr": "tr", "la lumina no aparece": "botonera", "no conecta la spark": "servidor", "quiero ver los tractos": "difusion", "que hago ahora": "siguiente", "como practico sin resonador": "practicar", "no sabe leer": "paciente"}.items():
@@ -79,6 +82,28 @@ with sync_playwright() as p:
     c.click(".elo-charla .prim"); espera_nota(c); revisar("«Llévame ahí» abre Ajustes y señala el TR", c.is_visible("#aTr") and c.get_attribute("body", "data-modo") == "ajustes")
     c.mouse.click(700, 60); revisar("Un clic en otro lado lo regresa a la barra", c.is_hidden(".elo-marca") and c.is_hidden(".elo-globo"))
     c.close()
+
+    # ---- se puede seguir platicando sin borrar nada ----
+    ctx2 = contexto(reduced_motion="reduce"); c = abre(ctx2, "index.html"); c.click("#elo"); pedidos.clear()
+    r = pregunta(c, "¡Hola, Elo!"); revisar("Un saludo lo contesta sin esperar a la Spark", r in next(p["di"] for p in GUIA["platica"] if p["id"] == "hola") and not [x for x in pedidos if "pregunta" in x], r)
+    a, b = pregunta(c, "cuéntame un chiste"), pregunta(c, "otro chiste"); revisar("No repite el mismo chiste", a != b, a)
+    Servidor.respuesta = {"respuesta": "Revisa el cable.", "abre": next(t["di"] for t in GUIA["temas"] if t["id"] == "trigger"), "accion": "probar_trigger", "luego": ["inicio_manual", "foco"], "lesion": None}
+    r = pregunta(c, "no jala el trigger"); ideas = c.locator(".elo-ideas button").all_inner_texts()
+    revisar("Abre con su frase y propone por dónde seguir", r.startswith("¿No llega el trigger?") and r.endswith("Revisa el cable.") and "¿Puedo empezar a mano?" in ideas and len(ideas) == 3, (r, ideas))
+    revisar("No hay que borrar la charla para seguir", "Borrar" not in c.inner_text(".elo-globo") and c.evaluate("document.activeElement.tagName") == "TEXTAREA" and c.locator(".elo-charla .yo").count() == 4)
+    c.click(".elo-ideas >> text=¿Puedo empezar a mano?"); revisar("Las sugerencias siguen la misma charla", c.locator(".elo-charla .yo").count() == 5 and "de plano no hay trigger" in c.inner_text(".elo-charla"))
+    Servidor.tarda = 1.2; c.fill(".elo-globo textarea", "primera"); c.keyboard.press("Enter"); c.wait_for_selector(".elo-charla .espera"); c.keyboard.type("lo que voy escribiendo"); c.wait_for_function("!document.querySelector('.elo-charla .espera')")
+    revisar("Lo que se escribe mientras piensa no se pierde", c.input_value(".elo-globo textarea") == "lo que voy escribiendo", c.input_value(".elo-globo textarea"))
+    c.fill(".elo-globo textarea", "segunda"); c.keyboard.press("Enter"); c.wait_for_selector(".elo-charla .espera"); c.keyboard.type("tercera"); c.keyboard.press("Enter"); c.wait_for_function("!document.querySelector('.elo-charla .espera')"); c.wait_for_timeout(300)
+    revisar("Si pregunta otra cosa, sólo contesta la última", c.locator(".elo-charla p").all_inner_texts()[-4:] == ["segunda", "tercera", Servidor.respuesta["abre"], Servidor.respuesta["respuesta"]], c.locator(".elo-charla p").all_inner_texts()[-4:]); Servidor.tarda = 0
+    c.fill(".elo-globo textarea", "uno"); c.keyboard.press("Shift+Enter"); c.keyboard.type("dos"); revisar("Mayúsculas y Enter hacen otro renglón", c.input_value(".elo-globo textarea") == "uno\ndos"); c.fill(".elo-globo textarea", "")
+    c.keyboard.press("Escape"); c.click("#elo"); revisar("Al cerrar y abrir sigue donde iba", c.locator(".elo-charla .yo").count() > 5)
+    c.keyboard.press("Escape"); c.fill("#aSujeto", "P-77"); c.dispatch_event("#aSujeto", "change"); c.click("#elo"); revisar("Con otro participante empieza limpia", c.locator(".elo-charla .yo").count() == 0 and c.locator(".elo-ideas button").count() == 4)
+    c.evaluate("""() => { const t = PARADIGMAS_BASE.slice(0, 2); Rutina.guardar({ nombre: 'Prueba', avance: {}, tareas: [{ id: t[0].id, nombre: t[0].nombre, corridas: 2 }, { id: t[1].id, nombre: t[1].nombre, corridas: 1 }] }); pintarRutina(); }"""); pedidos.clear()
+    r = pregunta(c, "¿cuánto falta?"); real = c.evaluate("(() => { const s = (i) => PF.total(PF.expandir(PARADIGMAS_BASE[i])); return Math.round((2 * s(0) + s(1)) / 60) })()")
+    revisar("«¿Cuánto falta?» lo saca de la rutina", "faltan 3 corridas" in r and f"unos {real} minutos" in r and not [x for x in pedidos if "pregunta" in x], (r, real))
+    pregunta(c, "¿por qué?"); q = [x for x in pedidos if "pregunta" in x][-1]["donde"]; revisar("La Spark recibe tarea, duración y avance, sin el código", "dura" in q["tarea"] and "falta" in q["rutina"] and "P-77" not in json.dumps(pedidos), q)
+    ctx2.close(); Servidor.respuesta = None
 
     # ---- la lesión en palabras ----
     c = abre(ctx, "copiloto.html"); marcadas = lambda: c.evaluate("[...document.querySelectorAll('#regiones input:checked')].map(x => x.value)")
@@ -113,14 +138,14 @@ with sync_playwright() as p:
         voces = json.loads((v := (RAIZ / "app/voz_elo.js").read_text())[v.index("window.VozElo = ") + 16:].strip().rstrip(";"))
         revisar("Cada grabación existe", all((RAIZ / f"app/voz/{x[0]}.mp3").stat().st_size > 2000 for x in voces.values()))
         ctx = contexto(); c = abre(ctx, "index.html")
-        dichas = [a["dice"] for a in GUIA["acciones"].values() if a.get("dice")] + [r["texto"] for r in GUIA["recorrido"]] + [x["texto"] for x in GUIA["temas"]]
+        dichas = [a["dice"] for a in GUIA["acciones"].values() if a.get("dice")] + [r["texto"] for r in GUIA["recorrido"]] + [x["di"] for x in GUIA["temas"]] + [d for p in GUIA["platica"] for d in p["di"]] + GUIA["espera"] + GUIA["al_terminar"]
         faltan = c.evaluate("l => l.filter(x => !Elo.buscaVoz(x))", dichas); revisar("Todo lo que señala tiene su grabación con el texto actual", not faltan, faltan)
         c.evaluate("Elo.llevar('codigo')"); espera_nota(c); revisar("Viene en silencio", not c.evaluate("Elo.hablando") and c.evaluate("localStorage.elo_voz") is None)
         c.evaluate("Elo.volver()"); c.wait_for_timeout(700); c.click("#elo"); c.click("#eloVoz"); c.wait_for_function("Elo.hablando", timeout=4000); c.wait_for_function("Elo.boca > .3", timeout=4000)
-        revisar("Al activarla habla y mueve la boca", c.inner_text("#eloVoz") == "Silenciar")
+        revisar("Al activarla habla y mueve la boca", c.get_attribute("#eloVoz", "aria-label") == "Silenciar")
         c.wait_for_function("!Elo.hablando && Elo.boca < .05", timeout=6000); revisar("Y la cierra al terminar", True)
         pregunta(c, "¿habla el paciente durante la tarea?"); pregunta(c, "¿qué hago si pide silencio?"); revisar("Una duda no prende ni apaga la voz", c.evaluate("localStorage.elo_voz") == "true")
-        r = pregunta(c, "cállate por favor"); revisar("«Cállate» lo silencia de verdad", "ya no hablo" in r and c.evaluate("localStorage.elo_voz") == "false" and c.inner_text("#eloVoz") == "Activar voz", r)
+        r = pregunta(c, "cállate por favor"); revisar("«Cállate» lo silencia de verdad", "ya no hablo" in r and c.evaluate("localStorage.elo_voz") == "false" and c.get_attribute("#eloVoz", "aria-label") == "Activar voz", r)
         pregunta(c, "háblame"); c.wait_for_function("Elo.hablando", timeout=4000); revisar("Y «háblame» lo activa", c.evaluate("localStorage.elo_voz") == "true")
         c.keyboard.press("Escape"); c.evaluate("void Elo.llevar('codigo')"); c.wait_for_function("Elo.hablando", timeout=6000); c.mouse.click(700, 60); revisar("Se calla cuando lo mandan a su lugar", not c.evaluate("Elo.hablando"))
         c.set_input_files("#archivo", {"name": "corta.json", "mimeType": "application/json", "buffer": json.dumps(CORTA).encode()}); c.wait_for_function("document.querySelector('#nombre').textContent.includes('Prueba corta')")
@@ -133,14 +158,14 @@ with sync_playwright() as p:
         # Bocinas simuladas: «Altavoces» es la de la computadora, la misma por la que oye el paciente.
         c.evaluate("""() => { Elo.volver(); HTMLMediaElement.prototype.setSinkId = async () => {}; const s = (deviceId, label, groupId) => ({ kind: 'audiooutput', deviceId, label, groupId });
             window.otra = s('u', 'Bocina USB', 'g2'); navigator.mediaDevices.enumerateDevices = async () => [s('default', 'Predeterminado - Altavoces', 'g1'), s('a', 'Altavoces', 'g1'), ...(window.otra ? [window.otra] : [])]; localStorage.elo_salida = '"a"'; }""")
-        larga = "void Elo.habla('En Ajustes puedes probar los botones y el trigger antes de que entre el paciente.')"
+        larga = "void Elo.habla('Antes de que entre el paciente, aquí pruebas los botones y el trigger.')"
         c.wait_for_timeout(700); c.evaluate(larga); c.wait_for_timeout(500); revisar("Elegir la misma bocina del paciente no cuenta como otra", not c.evaluate("Elo.hablando"))
         c.evaluate("localStorage.elo_salida = '\"u\"'"); c.evaluate(larga); c.wait_for_function("Elo.hablando", timeout=4000); revisar("Por una bocina aparte sí habla con el paciente conectado", True)
         c.evaluate("window.guardada = window.otra, window.otra = null"); c.wait_for_function("!Elo.hablando", timeout=1200); revisar("Si la desenchufan se calla a media frase", True); c.evaluate("window.otra = window.guardada")
         # Hablando por otra bocina, se corta en cuanto se prepara la tarea.
-        c.evaluate("void Elo.habla('En Ajustes puedes probar los botones y el trigger antes de que entre el paciente.')"); c.wait_for_function("Elo.hablando", timeout=4000)
+        c.evaluate("void Elo.habla('Antes de que entre el paciente, aquí pruebas los botones y el trigger.')"); c.wait_for_function("Elo.hablando", timeout=4000)
         c.evaluate("enviar({ t: 'armar' })"); c.wait_for_function("document.body.dataset.fase === 'espera'"); c.wait_for_timeout(60); revisar("Al preparar la tarea se corta a media frase", not c.evaluate("Elo.hablando"))
-        c.evaluate("void Elo.habla('Elige aquí la tarea.')"); c.wait_for_timeout(300); revisar("Y durante la corrida no habla ni con otra bocina", not c.evaluate("Elo.hablando"))
+        c.evaluate("void Elo.habla('Siempre un código, nunca el nombre.')"); c.wait_for_timeout(300); revisar("Y durante la corrida no habla ni con otra bocina", not c.evaluate("Elo.hablando"))
         ctx.close()
 
     # ---- en la corrida no existe ----
@@ -148,8 +173,8 @@ with sync_playwright() as p:
     c.set_input_files("#archivo", {"name": "corta.json", "mimeType": "application/json", "buffer": json.dumps(CORTA).encode()}); c.wait_for_function("document.querySelector('#nombre').textContent.includes('Prueba corta')")
     with ctx.expect_page() as nueva: c.click("#bAbrir")
     nueva.value.wait_for_load_state(); c.wait_for_function("conectada && ultimoEstado?.estado === 'listo'"); c.bring_to_front()
-    c.click("#elo"); c.fill(".elo-globo input", "s s"); c.keyboard.press("s"); c.keyboard.press("Space"); c.wait_for_timeout(200)
-    revisar("Escribirle no cuenta como trigger ni inicia la tarea", c.evaluate("ultimoEstado.estado") == "listo" and c.input_value(".elo-globo input") == "s ss ", c.input_value(".elo-globo input"))
+    c.click("#elo"); c.fill(".elo-globo textarea", "s s"); c.keyboard.press("s"); c.keyboard.press("Space"); c.wait_for_timeout(200)
+    revisar("Escribirle no cuenta como trigger ni inicia la tarea", c.evaluate("ultimoEstado.estado") == "listo" and c.input_value(".elo-globo textarea") == "s ss ", c.input_value(".elo-globo textarea"))
     c.evaluate("enviar({ t: 'armar' })"); c.wait_for_function("document.body.dataset.fase === 'espera'"); c.wait_for_timeout(100)
     revisar("Al preparar se cierra y suelta el teclado", c.is_hidden(".elo-globo") and c.evaluate("document.activeElement === document.body"), c.evaluate("document.activeElement.outerHTML.slice(0, 90)"))
     c.evaluate("window.cambios = 0; new MutationObserver(m => window.cambios += m.length).observe(document.querySelector('.elo-figura'), { attributes: true, subtree: true })")
@@ -175,7 +200,7 @@ with sync_playwright() as p:
     c.check("#aElo"); revisar("Se vuelve a mostrar", c.is_visible("#elo")); ctx.close()
 
     # ---- la primera vez saluda, una sola vez ----
-    ctx = contexto(visto=False); c = abre(ctx, "index.html"); espera_nota(c); revisar("Saluda la primera vez", "soy Elo" in nota(c), nota(c))
+    ctx = contexto(visto=False); c = abre(ctx, "index.html"); espera_nota(c); revisar("Saluda la primera vez", "Soy Elo" in nota(c), nota(c))
     c.click("#lista button.par >> nth=2"); revisar("El saludo no estorba los clics", c.is_hidden(".elo-globo") and "sel" in (c.get_attribute("#lista button.par >> nth=2", "class") or ""))
     c.reload(); c.wait_for_timeout(3200); revisar("No vuelve a saludar", c.is_hidden(".elo-globo")); ctx.close()
     ctx = contexto(visto=False); c = abre(ctx, "index.html"); c.evaluate("void Elo.llevar('codigo')"); espera_nota(c); c.wait_for_timeout(2700); revisar("Si ya lo usaron, el saludo no tapa lo que señala", "código" in nota(c), nota(c))

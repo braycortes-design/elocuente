@@ -11,7 +11,7 @@ header .lat button[aria-pressed=true] { background: var(--hover); border-color: 
 main { display: grid; grid-template-columns: clamp(250px, 21vw, 310px) minmax(0, 1fr) clamp(300px, 28vw, 420px); }
 section, section:last-child, section:last-of-type { border: 0; }
 #lado { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--linea); padding: 20px 14px 14px; }
-#centro { grid-area: 1 / 2; padding: 30px clamp(22px, 3vw, 48px) 36px; }
+#centro { grid-area: 1 / 2 / 3 / 3; padding: 30px clamp(22px, 3vw, 48px) 36px; }
 #derecha, section#derecha:last-of-type { grid-area: 1 / 3; background: none; padding: 30px clamp(18px, 2vw, 32px) 30px 14px; }
 main h2 { margin: 0 0 10px; }
 
@@ -22,13 +22,13 @@ body[data-modo=editor] #barra { display: none; }
 
 /* ---------- columna de tareas ---------- */
 .quien { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; padding: 0 6px 18px; }
-.quien label { display: grid; gap: 6px; font-size: 15px; font-weight: 600; color: var(--tenue); }
+.quien label { display: grid; gap: 6px; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--tenue); }
 .quien input { width: 100%; min-height: 42px; padding: 0 11px; font-size: 17px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
 .quien input::placeholder { font-size: 15px; }
 .quien button.b { min-height: 42px; }
 #lado h2, #rutina .grupo-l:first-child { font-size: 17px; font-weight: 700; color: var(--texto); margin: 0 6px 8px; }
 #rutina { border: 0; padding: 0 0 14px; margin: 0; }
-#lado button.par, #lista button.par, #rutina button.par { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 42px; margin: 0 0 2px; padding: 7px 10px;
+#lado button.par, #lista button.par, #rutina button.par { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 38px; margin: 0 0 1px; padding: 5px 10px;
   font: inherit; font-size: 16px; line-height: 1.25; text-align: left; color: var(--texto); background: none; border: 1px solid transparent; cursor: pointer; }
 #lado button.par:hover { background: var(--hover); }
 #lado button.par.sel { background: var(--elegida); border-color: transparent; box-shadow: none; font-weight: 600; }
@@ -67,14 +67,6 @@ body:not([data-modo=editor]) #lista .ejemplo { display: none !important; }
 #leyenda { font-size: 14px; gap: 18px; margin: 0; }
 #antes { margin-top: 34px; }
 #antes h2, #descargas h2 { font-size: 17px; font-weight: 700; color: var(--texto); }
-#rLista { margin: 0; border-top: 1px solid var(--linea); }
-#rLista > div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 54px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
-#rLista svg { width: 22px; height: 22px; fill: none; stroke: var(--borde-fuerte); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#rLista .ok svg { stroke: var(--ok); stroke-width: 2.2; } #rLista .aviso svg { stroke: var(--alerta); }
-#rLista b { display: block; font-size: 16px; font-weight: 600; }
-#rLista .ok b { font-weight: 400; }
-#rLista span.q { display: block; font-size: 15px; line-height: 1.4; color: var(--tenue); }
-#rLista .solo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Orientación: la F ocupa el centro mientras se le pregunta al paciente */
 #pregunta { margin-top: 8px; }
@@ -118,20 +110,21 @@ body[data-fase=corriendo] #decir { display: none; }
 #vista { margin: 0; border: 1px solid var(--linea); font-family: "Atkinson", system-ui, sans-serif; } /* la misma letra que ve el paciente */
 #conexion { display: block; margin: 12px 0 0; font-size: 15px; line-height: 1.45; color: var(--tenue); }
 #derecha .fila { margin: 12px 0 0; }
+#derecha .fila > .b { flex: 1 1 auto; }
+.monitores { background: none; border: 0; border-top: 1px solid var(--linea); border-radius: 0; margin-top: 16px; padding: 12px 0 0; }
+.monitores .m-cab .b { flex: none; white-space: nowrap; }
+#infoPantalla p { margin: 6px 0 0; }
 #seleccion { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; color: var(--tenue); }
 #destino { width: 100%; min-height: 42px; padding: 0 9px; font-size: 15px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
 #infoPantalla { margin-top: 10px; } #infoPantalla:empty { display: none; }
-.decir { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--linea); }
+.decir { margin: 16px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--linea); }
 #consigna { white-space: pre-line; font-size: 17px; line-height: 1.55; margin: 0; max-width: 46ch; }
 body:is([data-fase=corriendo], [data-fase=espera]) #derecha .no-corriendo { display: none; }
-.monitores { margin: 14px 0 0; }
 
-/* ---------- barra ---------- */
-#barra #estadoTxt { margin: 0; font-size: 20px; }
-body[data-fase=espera] #barra { background: var(--pie-espera); border-color: var(--medio); }
-body[data-fase=corriendo] #barra { background: var(--pie-corre); border-color: var(--d-motor); }
-#barra #estadoSub { margin-top: 2px; min-height: 0; font-size: 15px; }
-body[data-fase=corriendo] #bDetener { border-color: var(--alerta); min-height: 56px; padding: 0 28px; font-weight: 600; }
+/* ---------- el rincón de Elo ---------- */
+body[data-fase=espera] #barra { background: var(--pie-espera); }
+body[data-fase=corriendo] #barra { background: var(--pie-corre); }
+body[data-fase=corriendo] #bDetener { border-color: var(--alerta); padding: 0 28px; font-weight: 600; }
 
 /* ---------- ajustes ---------- */
 .cab-m { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 24px; }
@@ -161,7 +154,7 @@ dialog h2 { color: var(--texto); }
   main { display: flex; flex-direction: column; }
   #centro { order: -1; padding: 22px 18px; } #derecha, section#derecha:last-of-type { padding: 0 18px 22px; }
   #lado { border: 0; border-top: 1px solid var(--linea); }
-  #barra { order: -2; top: 0; bottom: auto; border: 0; border-bottom: 1px solid var(--linea); }
+  #barra { order: -2; top: 0; bottom: auto; }
   .cifras { flex-wrap: wrap; gap: 12px 0; }
   .grupos { grid-template-columns: minmax(0, 1fr); }
 }

@@ -28,9 +28,7 @@ TRACTOS = {  # nombre en pantalla, variable CSS, color RGBA
     "AF_der": ("Arqueado derecho", "--af", [224, 90, 200, 255]),
 }
 CARA = ("labio", "lengua", "cara", "boca", "lips", "face", "tongue")
-COLOR = {"lenguaje": ("leng", "--leng"), "motor": ("mano", "--mano"), "visual": ("vis", "--vis")}
-# Varias corridas del mismo dominio: cada paradigma con su color (rojo, azul, ámbar), todos encendidos al abrir.
-PARADIGMAS = [("p1", "--p1"), ("p2", "--p2"), ("p3", "--p3")]
+AL_ABRIR = 3   # corridas de un mismo dominio que salen encendidas al abrir; la escala de color de cada mapa la pone el visor
 LIMITES = ("Análisis automático, pendiente de revisión por el neurorradiólogo. Sin corrección de corrientes de Foucault "
            "ni de distorsión en la difusión. El LI de una sola tarea no sustituye el Wada ni el mapeo cortical directo; "
            "la ausencia de fibras no prueba la ausencia del haz.")
@@ -60,7 +58,9 @@ def main():
     ap.add_argument("--manifiesto", help="caso.json, para la hoja de cumplimiento")
     ap.add_argument("--atlas", help="Harvard-Oxford en el T1 (atlas_sujeto.py), para nombrar giros")
     ap.add_argument("--robustez", nargs="*", help="carpetas de robustez.py, una por corrida")
+    ap.add_argument("--segunda_tractos", help="dsi.json de p10_dsi.py (tractos con DSI Studio)")
     ap.add_argument("--segunda", help="segunda_via.json de p9_fsl.py (acuerdo AFNI-FSL)")
+    ap.add_argument("--movimientos", help="entre_movimientos.json (cada movimiento contra los otros)")
     ap.add_argument("--mriqc", help="salidas de MRIQC; por defecto, mriqc junto a para_reporte.json")
     a = ap.parse_args()
     D = os.path.join(a.salida, "datos")
@@ -96,16 +96,15 @@ def main():
         nib.save(nib.Nifti1Image(np.where(t <= u, t, 0).astype(np.float32), pi.affine), os.path.join(D, archivo_sub))
         sup = t[t > u]
         reposo = mp.get("fuente") == "reposo"
-        cmap, var = ("reposo", "--reposo") if reposo else COLOR.get(mp["dominio"], COLOR["motor"])
         clave_v = ("reposo", mp["dominio"]) if reposo else mp["dominio"]
         if not reposo and por_dominio[mp["dominio"]] > 1:
             k = orden_dominio[mp["dominio"]]; orden_dominio[mp["dominio"]] += 1
-            if k < len(PARADIGMAS):
-                cmap, var = PARADIGMAS[k]; clave_v = (mp["dominio"], k)
-        # Encendido al abrir: el primer mapa de cada dominio (o cada paradigma con color propio); el reposo sólo si no hay tarea.
+            if k < AL_ABRIR:
+                clave_v = (mp["dominio"], k)
+        # Encendido al abrir: el primer mapa de cada dominio, o las primeras corridas si hay varias; el reposo sólo si no hay tarea.
         visible = clave_v not in vistos and (not reposo or not hay_tarea)
         vistos.add(clave_v)
-        mapas.append({"nombre": mp["nombre"], "archivo": archivo, "sub": archivo_sub, "colormap": cmap, "var": var, "visible": visible,
+        mapas.append({"nombre": mp["nombre"], "archivo": archivo, "sub": archivo_sub, "visible": visible,
                       "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"),
                       "serie": mp["serie"], "umbral": u, "lab": mp["lab"],
                       "tope": max(float(np.percentile(sup, 99)), u + 0.01) if sup.size else u + 2})
@@ -193,6 +192,30 @@ def main():
             info["nombre"] = mm["nombre"]
             info["notas"] = p9_fsl.notas(info, giro)
 
+    # Cada movimiento contra los otros de su corrida: capa aparte. El mapa oficial y las distancias no cambian.
+    movimientos = None
+    if a.movimientos:
+        with open(a.movimientos, encoding="utf-8") as f:
+            mj = json.load(f)
+        movimientos = {"mapas": [], "omitidas": mj["omitidas"]}
+        for mm in mapas:
+            info = mj["mapas"].get(mm["lab"])
+            if not info:
+                continue
+            mi = nib.load(os.path.join(os.path.dirname(a.movimientos), info["archivo"]))
+            tt = a_rejilla(np.asanyarray(mi.dataobj).astype(np.float32).squeeze(), mi.affine, anat_i)
+            act = tt > mm["umbral"]; oficial = picos[mm["lab"]][1]; ml = lambda x: round(float(x.sum()) * vol_vox / 1000, 1)
+            arch = f"mov_{mm['lab']}.nii.gz"
+            nib.save(nib.Nifti1Image(np.where(act, tt, 0).astype(np.float32), anat_i.affine), os.path.join(D, arch))
+            mm["movimiento"] = arch
+            fila = {"nombre": mm["nombre"], "contra": info["contra"], "reposo_ml": ml(oficial), "otros_ml": ml(act), "ambos_ml": ml(act & oficial)}
+            if act.any():
+                i = np.unravel_index(np.argmax(np.where(act, tt, 0)), tt.shape)
+                fila.update(t=round(float(tt[i]), 1), mm=[round(float(v), 1) for v in nib.affines.apply_affine(anat_i.affine, i)], lado="izquierdo" if xs[i] < 0 else "derecho",
+                            tope=round(max(float(np.percentile(tt[act], 99)), mm["umbral"] + 0.01), 2))
+            movimientos["mapas"].append(fila)
+            mm["movimiento_tope"] = fila.get("tope", mm["umbral"] + 2)
+
     tractos, haz = [], {}
     if a.tractos:
         met = json.load(open(os.path.join(a.tractos, "metricas.json")))
@@ -203,6 +226,15 @@ def main():
             shutil.copy(os.path.join(a.tractos, f"{clave}.tck"), os.path.join(D, f"{clave}.tck"))
             tractos.append({"clave": clave, "nombre": nombre, "var": var, "rgba": rgba, "archivo": f"{clave}.tck", **m})
             haz[clave] = np.asanyarray(nib.load(os.path.join(a.tractos, f"densidad_{clave}.nii.gz")).dataobj) > 0
+
+    # Tractos con DSI Studio: capa aparte. Ni las distancias ni el DICOM los usan.
+    tractos2 = None
+    if a.segunda_tractos:
+        with open(a.segunda_tractos, encoding="utf-8") as f:
+            tractos2 = json.load(f)
+        for v in tractos2["vias"]:
+            if v.get("archivo"):
+                shutil.copy(os.path.join(os.path.dirname(a.segunda_tractos), v["archivo"]), D)
 
     lat = json.load(open(a.lat)) if a.lat else None
     distancias = []
@@ -318,7 +350,7 @@ def main():
          "qc_notas": notas_calidad,
          "margen_aviso": "Las distancias dependen del registro EPI–T1, la distorsión y el suavizado; tómense como aproximadas "
                          "(la OHBM advierte que los márgenes de distancia probablemente no son exactos).",
-         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "zonas": zonas, "robustez": robustez, "segunda_via": segunda, "reposo": ent.get("reposo") or [],
+         "dicom": dicom, "limites": a.limites, "bisturi": bisturi, "zonas": zonas, "robustez": robustez, "segunda_via": segunda, "segunda_tractos": tractos2, "movimientos": movimientos, "reposo": ent.get("reposo") or [],
          "inicio_mm": (bisturi or {}).get("centro_mm") or
                       [round(float(c), 1) for c in nib.affines.apply_affine(anat_i.affine, picos[primero["lab"]][0])]}
     R["mriqc"] = preparar_mriqc(
@@ -339,6 +371,9 @@ def main():
             R["estructurado"] += "\n\n" + estadistica.texto(inf) + "\n"
         if segunda and p9_fsl.texto(segunda):
             R["estructurado"] += "\n\n" + p9_fsl.texto(segunda) + "\n"
+        if tractos2:
+            import p10_dsi
+            R["estructurado"] += "\n\n" + p10_dsi.texto(tractos2) + "\n"
         open(os.path.join(D, "reporte_estructurado.txt"), "w").write(R["estructurado"])
     json.dump(R, open(os.path.join(D, "resumen.json"), "w"), indent=1, ensure_ascii=False)
     # Copia en base64 de cada binario: el visor publicado como artifact sólo recibe texto y lo decodifica a blob.

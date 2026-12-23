@@ -16,37 +16,15 @@ function controlesServidor() {
   $("bDemo").disabled = ocupado;
   $("bLimpiar").disabled = ocupado;
   $("bAbrir").disabled = $("bZip").disabled = !salud;
-  $("revision").hidden = ocupado || !$("fin").hidden;
-  if (!ocupado) resumen();
   if (!ocupado && actualizarAlTerminar) {
     actualizarAlTerminar = false;
     queueMicrotask(actualizarCorridas);
   }
 }
+window.analisisEnCurso = () => ocupado || conectando;
 function nombreCorrida(r) {
   return (r.sujeto ? r.sujeto + " · " : "") + r.nombre + " · " + (r.run || 1);
 }
-function resumen() {
-  const cont = $("resumenSeries");
-  cont.replaceChildren();
-  function fila(nombre, archivos, vacio) {
-    const linea = document.createElement("div"), estado = document.createElement("span");
-    linea.textContent = nombre;
-    estado.className = "estado" + (archivos?.length ? " elegida" : "");
-    estado.textContent = archivos?.length ? archivos.length + (archivos.length === 1 ? " archivo" : " archivos") : vacio;
-    linea.append(estado);
-    cont.append(linea);
-  }
-  fila("T1 3D", elegidos.t1, "Pendiente");
-  if (!corridas.length) fila("BOLD", null, "Sin corridas");
-  corridas.forEach((r, i) => {
-    const estado = r.usar !== false ? "BOLD pendiente" : r.simulada ? "Simulación excluida" : "Excluida";
-    fila(nombreCorrida(r), r.usar === false ? null : elegidos["bold" + i], estado);
-  });
-  for (const [rol, nombre] of Object.entries({ dwi: "Difusión", lesion: "Lesión", flair: "FLAIR", bold_inverso: "Fase invertida" }))
-    if (elegidos[rol]?.length) fila(nombre, elegidos[rol]);
-}
-$("volverParadigmas").onclick = () => parent.document.getElementById("irParadigmas").click();
 async function api(ruta, opt = {}) {
   if (!salud) throw new Error("Conecta el servidor para continuar.");
   const bytes = opt.body instanceof Blob ? opt.body.size : new Blob([opt.body || ""]).size;

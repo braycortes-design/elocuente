@@ -9,6 +9,8 @@ La descripción general y la instalación están en el [README](../README.md).
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `SUITE_AFNI` | `~/abin` | `afni_proc.py`, `3dREMLfit`, `3dTproject`, `3dAFNItoNIFTI` |
+| `SUITE_DSI` | `~/herramientas/dsistudio` | DSI Studio para la segunda opinión de los tractos (opcional) |
+| `SUITE_DSI_IMAGEN` | `dsistudio-spark:local` | Imagen de Docker en que corre DSI Studio |
 | `SUITE_FSL` | `~/fsl` | `fast`, `flirt`, `fnirt`, `applywarp`, `feat` |
 | `SUITE_PYA` | `~/miniconda/envs/hippunfold24/bin/python` | Python con nilearn y AFNI en el PATH (tarea y preprocesamiento del reposo) |
 | `SUITE_PYD` | `~/venvs/dipy/bin/python` | DIPY, nibabel y scipy (parénquima, lateralidad, mapas de reposo, tractos, bisturí, reporte) |

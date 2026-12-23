@@ -10,6 +10,7 @@
   let archivos = vaciar(), revision = 0, ocupado = false;
   let temporizador = null, resultado = null, trabajo = null, aplicando = false;
   let candidatas = [], vistaPrevia = 'candidatas';
+  window.revisionAbierta = () => !!resultado || ocupado; // la app lo pregunta antes de reiniciarse
   raiz.innerHTML = `
     <details class="tg-panel pliegue" id="tgPanel">
       <summary>Planear desde la RM previa <span class="q">T1 y FLAIR</span></summary>
@@ -229,8 +230,8 @@
       const motivo = relacionadas.length
         ? 'Regla del Copiloto para ' + relacionadas.join(' · ') + '.'
         : 'Incluido por la regla del Copiloto para la indicación del formulario.';
-      conMotivo(tractos, texto(haz.nombre) + (haz.externo ? ' · evaluación externa' : ''), motivo,
-        haz.externo ? 'Este haz requiere evaluación fuera de Elocuente.' : texto(previa.plan.dti?.motivo));
+      conMotivo(tractos, texto(haz.nombre) + (haz.externo ? ' · segunda opinión' : ''), motivo,
+        haz.externo ? 'Lo sigue DSI Studio en una capa aparte del reporte, sin validar. Elocuente no lo dibuja por su cuenta.' : texto(previa.plan.dti?.motivo));
     }
     if (!previa.haces.length) parrafo(tractos, 'Sin haces de interés específicos en las reglas para esta selección.', 'tg-nota');
     if (previa.adicionales.length) parrafo(tractos,

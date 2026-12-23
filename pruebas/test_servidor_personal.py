@@ -137,6 +137,38 @@ class TestAnalisisSinBold(unittest.TestCase):
             with patch.object(sp.base, "CASOS", str(raiz)):
                 yield caso, datos, "/api/casos/" + caso.name + "/escena"
 
+    def pedir(self, ruta, **cabeceras):
+        conexion = http.client.HTTPSConnection("localhost", self.srv.server_port, context=self.confianza, timeout=8)
+        try:
+            conexion.request("GET", ruta, headers={"X-Elocuente": "escritorio", **cabeceras})
+            res = conexion.getresponse()
+            return res.status, res.read()
+        finally:
+            conexion.close()
+
+    def test_version_publicada(self):
+        """La app publicada llega íntegra, con la ficha firmada, y la carpeta no se puede recorrer."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "escritorio"))
+        import publicar
+        with tempfile.TemporaryDirectory() as d, patch.object(sp, "VERSIONES", Path(d) / "version"):
+            self.assertEqual(self.pedir("/api/version")[0], 404)
+            llave, paquete = Path(self.tmp.name) / "prueba.key", Path(d) / "a.asar"
+            for v in ("1.9.0", "1.10.0", "1.10.1"):
+                paquete.write_bytes(v.encode() * 70000)
+                publicar.dejar(paquete, v, "Cambio " + v, sp.VERSIONES, llave)
+            estado, ficha = self.pedir("/api/version")
+            datos = json.loads(json.loads(ficha)["datos"])
+            self.assertEqual((estado, datos["version"], datos["notas"], datos["cargador"]), (200, "1.10.1", "Cambio 1.10.1", 1))
+            self.assertEqual(self.pedir("/api/version/1.10.1"), (200, b"1.10.1" * 70000))
+            self.assertEqual(self.pedir("/api/version/1.10.0")[0], 200)  # la anterior sigue por si alguien la bajaba
+            self.assertEqual(self.pedir("/api/version/1.9.0")[0], 404)
+            for ruta in ("/api/version/../../privada.pem", "/api/version/version.json", "/api/version/1.10.1/..", "/api/version/"):
+                self.assertNotEqual(self.pedir(ruta)[0], 200, ruta)
+            self.assertEqual(self.pedir("/api/version", Origin="https://ajena.example")[0], 403)
+            for v, notas in (("1.10.1", "x"), ("1.9.9", "x"), ("2.0.0", " ")):
+                with self.assertRaises(SystemExit):
+                    publicar.dejar(paquete, v, notas, sp.VERSIONES, llave)
+
     def test_peticion_de_origen_web_rechazada(self):
         for h in [{}, {"X-Elocuente": "escritorio", "Origin": "null"}]:
             self.assertEqual(self.enviar("GET", "/api/salud", headers=h)[0], 403)

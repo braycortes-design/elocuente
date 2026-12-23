@@ -2,6 +2,9 @@
 header { -webkit-app-region: drag; }
 .mac header { padding-left: 92px; }
 header :is(button, a) { -webkit-app-region: no-drag; }
+header .lat #bActualizar { border-color: var(--acento); color: var(--acento); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+header .lat #bActualizar:disabled { opacity: 1; border-color: var(--linea); color: var(--tenue); cursor: default; }
+#versionApp { margin: 14px 0 8px; }
 header .firma { font-size: 13px; color: var(--tenue); border-left: 1px solid var(--linea); padding-left: 14px; margin-left: 6px; white-space: nowrap; }
 body > iframe { display: block; flex: 1 1 0; width: 100%; min-height: 0; border: none; }
 body:has(iframe:not([hidden])) #guardado { visibility: hidden; }

@@ -182,7 +182,8 @@ window.Copiloto = (function () {
     // ---- DTI
     const haces = HACES.filter((h) => h.regiones.some((r) => reg.has(r)) && (!h.lenguaje || necesitaLenguaje || lado !== "der"));
     if (!haces.find((h) => h.id === "CST") && (caso.indicacion === "tumor" || caso.indicacion === "mav")) haces.unshift(HACES[0]);
-    // p3_tractos.py reconstruye estos dos haces bilaterales aunque se indiquen otros de interés.
+    // p3_tractos.py reconstruye estos dos haces bilaterales aunque se indiquen otros de interés. Los demás sólo los sigue
+    // p10_dsi.py, en una capa aparte del reporte, y si la Spark tiene DSI Studio.
     const disponibles = HACES.filter((h) => ["CST", "AF"].includes(h.id));
     const externos = haces.filter((h) => !disponibles.includes(h));
     const dti = haces.length || caso.indicacion !== "epilepsia" ? {
@@ -190,7 +191,7 @@ window.Copiloto = (function () {
       metodo: "CSD de una capa y un tejido con tractografía probabilística guiada por el atlas JHU.",
       motivo: "Elocuente intenta reconstruir ambos haces de cada lado. La falta de fibras en el mapa no demuestra ausencia del haz."
     } : null;
-    if (externos.length) avisos.push({ nivel: "medio", txt: "Se requiere evaluación fuera de Elocuente para " + externos.map((h) => h.nombre).join(", ") + "." });
+    if (externos.length) avisos.push({ nivel: "medio", txt: "Sólo como segunda opinión con DSI Studio, sin validar: " + externos.map((h) => h.nombre).join(", ") + "." });
 
     // ---- Perfusión
     let perfusion = null;

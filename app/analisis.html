@@ -94,8 +94,9 @@
   @media (prefers-reduced-motion: reduce) { li.corriendo .nodo::after { animation: none; opacity: .5; } ol.etapas li::after, .barra i { transition: none; } }
   @media screen {
     main { grid-template-columns: clamp(370px, 34vw, 470px) minmax(0, 1fr); }
-    section.izq { grid-row: 1 / 3; border: 0; border-right: 1px solid var(--linea); padding: 8px 22px 30px; }
-    section:last-of-type { padding: 30px clamp(22px, 3vw, 48px); }
+    section.izq { border: 0; border-right: 1px solid var(--linea); padding: 8px 22px 30px; }
+    main > .pie { grid-area: 2 / 1; border-right: 1px solid var(--linea); --aire: 22px; }
+    section:last-of-type { grid-area: 1 / 2 / 3 / 3; padding: 30px clamp(22px, 3vw, 48px); }
   }
   .bloque { border-top: 1px solid var(--linea); padding-top: 20px; margin-top: 22px; } #servidor + .bloque { margin-top: 0; }
   .izq h2 { font-size: 17px; font-weight: 700; color: var(--texto); margin-bottom: 12px; }
@@ -105,6 +106,7 @@
   .serie { background: none; border: 0; border-top: 1px solid var(--linea); border-radius: 0; padding: 14px 0 12px; margin: 0; }
   .serie .cab b { font-size: 16px; } .serie .cab .q { font-size: 14px; color: var(--tenue); } .serie .sub, .desemp, .elegir { font-size: 14px; }
   .serie .cab input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+  #pendientes { max-width: 640px; margin-top: 22px; } #pendientes[hidden] { display: none; } #pendientes .opcional b { font-weight: 400; }
   select.dom, .desemp select { font-size: 14px; min-height: 32px; border-radius: 3px; color: var(--tenue); }
 </style>
 <link rel="stylesheet" href="base.css">
@@ -169,8 +171,9 @@
   </section>
 
   <section>
-    <div class="titular"><span id="girando" hidden></span><h3 id="tit">Listo para analizar</h3><span class="reloj" id="reloj"></span></div>
-    <div id="subTit">Elige las imágenes de cada corrida y el T1. Aquí verás el avance y después el reporte.</div>
+    <div class="titular"><span id="girando" hidden></span><h3 id="tit"></h3><span class="reloj" id="reloj"></span></div>
+    <div id="subTit"></div>
+    <div class="revision" id="pendientes"></div>
     <div class="barra" id="barra" hidden><i></i></div>
     <ol class="etapas" id="etapas"></ol>
     <div id="fin" hidden>
@@ -184,11 +187,11 @@
     <iframe id="visor" title="Reporte del caso" hidden></iframe>
   </section>
 
-  <div class="pie">
+  <div class="pie"><div class="dentro">
     <div class="donde" role="status"><div id="estadoAnalisis"></div><div id="faltan"></div></div>
     <button class="b quieto" id="bDemo" hidden>Caso de demostración</button>
     <button class="b prim" id="bAnalizar" disabled>Analizar</button>
-  </div>
+  </div></div>
 </main>
 
 <script>
@@ -285,9 +288,42 @@ function revisar() {
   // Lo primero que falta va en grande; el resto, abajo.
   const TIT = { "conectar con el servidor": "Conecta el servidor", "al menos una corrida": "Hace falta una corrida", "el T1": "Elige el T1" };
   $("estadoAnalisis").textContent = ocupado ? "Analizando" : !falta.length ? "Listo para analizar" : TIT[falta[0]] || "Elige " + falta[0];
-  $("faltan").textContent = ocupado ? "Puedes seguir en otra sección." : falta.length > 1 ? "También falta " + falta.slice(1).join(", ") + "." : falta.length ? "Es lo único que falta." : "Se usarán las corridas marcadas.";
+  $("faltan").textContent = ocupado ? "Puedes seguir en otra sección." : falta.length > 1 ? "También falta " + falta.slice(1).join(", ").replace(/, ([^,]*)$/, " y $1") + "." : falta.length ? "Es lo único que falta." : "Se usarán las corridas marcadas.";
+  if (!caso && !ocupado) pintarPendientes(falta.length);
+  $("pendientes").hidden = !!caso || ocupado;
   const op = ["dwi", "lesion", "flair", "bold_inverso"].filter((k) => elegidos[k]?.length).length; $("rSeries").textContent = op ? (op === 1 ? "1 elegida" : op + " elegidas") : "opcional";
   $("bAnalizar").disabled = !!falta.length || ocupado;
+}
+
+// Antes de analizar, el centro dice qué falta y lleva a donde se pone.
+const DIBUJO = { ok: '<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>', falta: '<rect x="4" y="4" width="16" height="16" rx="2"/>', opcional: '<path d="M6 12h12"/>' };
+const avance = (x) => document.querySelector(".pie").style.setProperty("--avance", Math.max(0, Math.min(1, x || 0)).toFixed(3));
+function pintarPendientes(faltan) {
+  const us = usadas(), cuantos = (k) => elegidos[k]?.length || 0, L = [];
+  const fila = (ok, titulo, sub, texto, va, opcional) => L.push({ ok: !!ok, titulo, sub: typeof ok === "number" && ok ? (ok === 1 ? "1 archivo" : ok + " archivos") : sub, texto, va, opcional });
+  fila(!!salud, "Servidor de análisis", salud ? "" : "Es la computadora que hace los cálculos.", "Conectar", "#bPersonal:not([hidden]), #srvUrl");
+  if (!us.length) fila(false, "Una corrida", "Termina una en Sesión o marca una de la lista.", corridas.length ? "Ver la lista" : "Ir a Sesión", corridas.length ? "#corridas input" : "sesion");
+  us.forEach(({ r, i }) => fila(cuantos("bold" + i), "BOLD de «" + r.nombre + "»", "", "Elegir", `[data-rol=bold${i}] button`));
+  fila(cuantos("t1"), "T1 3D", "", "Elegir", "[data-rol=t1] button");
+  fila(cuantos("dwi"), "Difusión", "Para dibujar los tractos.", "Agregar", "[data-rol=dwi] button", true);
+  fila(cuantos("lesion") || cuantos("flair"), "Lesión o FLAIR", "Para medir la distancia a la lesión.", "Agregar", "[data-rol=lesion] button", true);
+  const pide = L.filter((x) => !x.opcional);
+  avance(pide.filter((x) => x.ok).length / pide.length);
+  $("tit").textContent = !faltan ? "Listo para analizar" : faltan === 1 ? "Falta una cosa para analizar" : `Faltan ${faltan} cosas para analizar`;
+  $("subTit").textContent = "Aquí verás el avance y después el reporte.";
+  $("pendientes").replaceChildren(...L.map((x) => {
+    const e = x.ok ? "ok" : x.opcional ? "opcional" : "falta", d = document.createElement("div"); d.className = e;
+    d.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${DIBUJO[e]}</svg><span><span class="solo">${{ ok: "Listo", falta: "Falta", opcional: "Opcional" }[e]}: </span><b></b><span class="q"></span></span>`;
+    d.querySelector("b").textContent = x.titulo; const q = d.querySelector(".q"); q.textContent = (x.opcional && !x.ok ? "Opcional. " : "") + x.sub; q.hidden = !q.textContent;
+    if (!x.ok) { const b = document.createElement("button"); b.className = "b"; b.type = "button"; b.textContent = x.texto; b.setAttribute("aria-label", x.texto + ": " + x.titulo); b.onclick = () => llevar(x.va); d.append(b); }
+    return d;
+  }));
+}
+function llevar(va) {
+  if (va === "sesion") return document.querySelector("header nav a[target=consola]").click();
+  const el = document.querySelector(va); if (!el) return;
+  for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+  el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.focus({ preventScroll: true, focusVisible: true });
 }
 
 // ---------- análisis ----------
@@ -385,6 +421,7 @@ function pintarEstado(e) {
     if (x.inicio && x.fin) li.querySelector(".et-t").textContent = mmss(x.fin - x.inicio);
     if (x.estado !== "pendiente" && x.estado !== "corriendo") n++;
   });
+  avance(n / e.etapas.length);
   const act = e.etapas.find((x) => x.estado === "corriendo");
   if (e.estado === "listo") {
     $("tit").textContent = "Reporte listo"; const reus = e.etapas.filter((x) => x.reutilizado).length;

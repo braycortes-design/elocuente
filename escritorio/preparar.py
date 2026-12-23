@@ -29,7 +29,9 @@ def consola(texto):
     texto = cambiar(texto, r'</main>', """</main>
 <iframe hidden id="protocolo" title="Copiloto prequirúrgico"></iframe>
 <iframe hidden id="postproceso" title="Postproceso"></iframe>""")
-    texto = cambiar(texto, r'(?s)<details id="ayudaInstalacion">.*?</details>', "")
+    texto = cambiar(texto, r'(?s)<details id="ayudaInstalacion">.*?</details>',
+                    '<p class="nota" id="versionApp" role="status"></p>\n          <button class="b" id="bBuscarVersion" type="button" hidden>Buscar actualizaciones</button>')
+    texto = cambiar(texto, r'<button type="button" id="irEditor"', '<button type="button" id="bActualizar" hidden>Actualizar</button>\n    <button type="button" id="irEditor"')
     texto = cambiar(texto, r'(?m)^.*rel="manifest".*$', "")
     texto = cambiar(texto, r'<script src="instalacion.js" defer></script>', "")
     texto = cambiar(texto, r'</head>', '<link rel="stylesheet" href="escritorio.css">\n</head>')
@@ -50,7 +52,7 @@ def consola(texto):
     texto = cambiar(texto, r'(?m)^.*src="paradigmas_clinicos.js".*$',
                     '<script src="paradigmas_clinicos.js"></script>\n<script src="ensayos.js"></script>')
     texto = texto.replace("en este navegador", "en este equipo").replace("Sin pantalla", "Sin proyección")
-    return cambiar(texto, r'</body>', '<script src="proyeccion.js"></script>\n<script src="suite.js"></script>\n</body>')
+    return cambiar(texto, r'</body>', '<script src="proyeccion.js"></script>\n<script src="suite.js"></script>\n<script src="actualizar.js"></script>\n</body>')
 
 
 def modulo(html, pagina):
@@ -95,13 +97,9 @@ def modulo(html, pagina):
         html = cambiar(html, r'(?s)  const v = \$\("visor"\);.*?v.hidden = false;', "")
         html = cambiar(html, r'(?s)if \(base\(\) && .*?(?=</script>)', 'revisar();\n')
         html = html.replace("Abrir reporte en otra pestaña", "Abrir reporte")
-        html = cambiar(html, r'<h3 id="tit">Listo para analizar</h3>', '<h3 id="tit">Preparar el análisis</h3>')
-        html = cambiar(html, r'<div id="subTit">.*?</div>', """<div id="subTit">Asocia cada corrida con su serie BOLD y elige el T1.</div>
-        <div id="revision">
-          <div id="resumenSeries"></div>
-          <p class="nota">Al analizar se envían a la Spark las series elegidas y los eventos registrados. El reporte se abre en una ventana aparte.</p>
-          <button class="b" id="volverParadigmas">Volver a la sesión</button>
-        </div>""")
+        html = cambiar(html, r'"Aquí verás el avance y después el reporte."', '"Al analizar se envían a la Spark las series elegidas y los eventos de cada corrida. El reporte se abre en su propia ventana."')
+        html = cambiar(html, r'document.querySelector\("header nav a\[target=consola\]"\).click\(\)', 'parent.document.getElementById("irParadigmas").click()')
+        html = cambiar(html, r'"BOLD de «" \+ r.nombre \+ "»"', '"BOLD de " + nombreCorrida(r)')
         html = cambiar(html, r'(?m)^\$\("bLimpiar"\)\.onclick = .*$', '$("bLimpiar").onclick = limpiarCorridas;')
         html = html.replace("Quitar corridas viejas", "Quitar las no seleccionadas")
         html = html.replace('d.querySelector("b").textContent = r.nombre;',
@@ -137,10 +135,10 @@ def preparar(base):
     app = base / "app"
     web = app / "web"
     web.mkdir(parents=True)
-    for f in ["package.json", "principal.cjs", "puente.cjs", "analisis.cjs"]:
+    for f in ["package.json", "cargador.cjs", "paquetes.cjs", "principal.cjs", "puente.cjs", "analisis.cjs", "actualizar.cjs"]:
         shutil.copyfile(AQUI / f, app / f)
     shutil.copyfile(RAIZ / "LICENSE", app / "LICENSE")
-    for f in ["proyeccion.js", "ensayos.js", "escritorio.css", "suite.js", "modulos.css",
+    for f in ["proyeccion.js", "ensayos.js", "escritorio.css", "suite.js", "actualizar.js", "modulos.css",
               "topografia.js", "topografia.css", "motor_3d.js", "estudio3d.js", "estudio3d.css", "revision_rm.js", "revision_rm.css"]:
         shutil.copyfile(AQUI / f, web / f)
     CON_VOZ = (WEB / "voz_elo.js").is_file()  # las grabaciones de Elo no van en el repositorio

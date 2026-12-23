@@ -143,17 +143,19 @@
 
   // ---------- su lugar en la barra, los saltos y la marca sobre el botón ----------
   const casa = crear("button", "elo-casa"); casa.type = "button"; casa.id = "elo"; casa.setAttribute("aria-label", "Elo, el ayudante"); casa.setAttribute("aria-expanded", "false"); casa.title = "Pregúntale a Elo (F1)";
-  pie.prepend(casa);
+  (pie.querySelector(".dentro") || pie).prepend(casa);
   const marca = crear("div", "elo-marca"); marca.hidden = true;
   const globo = crear("div", "elo-globo"); globo.hidden = true; globo.setAttribute("role", "dialog"); globo.setAttribute("aria-label", "Elo, el ayudante");
   document.body.append(marca, globo, figura);
   const centro = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 + 3 }; };
   const visible = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden"; };
   // En Paradigmas no hay barra: si lo llaman con F1 se asoma en la esquina de abajo.
-  const puesto = () => (visible(casa) ? centro(casa) : { x: 50, y: innerHeight - 44 });
+  /** Su tamaño en casa depende del lugar que tenga: grande en su rincón, chico cuando todo va en un renglón. */
+  const enCasaMide = () => (visible(casa) ? casa.offsetHeight / 77 : .57);
+  const puesto = () => (visible(casa) ? centro(casa) : { x: 36, y: innerHeight - 26 });
   // En la app de escritorio cada sección trae el suyo; el de una sección tapada no debe quedar pintado encima.
   const tapada = () => (marco !== window ? !visible(window.frameElement) : [...document.querySelectorAll("#protocolo, #postproceso")].some(visible));
-  function enCasa() { const c = puesto(); Object.assign(en, { x: c.x, y: c.y, e: .82, sx: 1, sy: 1, g: 0 }); }
+  function enCasa() { const c = puesto(); Object.assign(en, { x: c.x, y: c.y, e: enCasaMide(), sx: 1, sy: 1, g: 0 }); }
   const suave = (x) => (x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2);
   function saltar(destino, escala) {
     return new Promise((listo) => {
@@ -204,9 +206,17 @@
   }
   function acomodar(c) {
     globo.style.transform = `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px)`; globo.dataset.pico = c.pico;
-    globo.style.setProperty("--pico", Math.max(10, Math.min((c.pico === "abajo" ? globo.offsetWidth : globo.offsetHeight) - 26, (c.pico === "abajo" ? c.punta - c.x : c.punta - c.y) - 7)) + "px");
+    const plano = c.pico === "abajo" || c.pico === "arriba";
+    globo.style.setProperty("--pico", Math.max(10, Math.min((plano ? globo.offsetWidth : globo.offsetHeight) - 26, (plano ? c.punta - c.x : c.punta - c.y) - 7)) + "px");
   }
-  const sobreLaBarra = () => { const c = puesto(), arriba = visible(casa) ? pie.getBoundingClientRect().top : c.y - 36, x = Math.max(12, Math.min(c.x - 40, innerWidth - globo.offsetWidth - 12)); return { x, y: Math.max(12, arriba - globo.offsetHeight - 12), pico: "abajo", punta: c.x }; };
+  /** Encima de la barra; si ahí no cabe (ventana angosta, con la barra arriba), debajo. */
+  const sobreLaBarra = () => {
+    const c = puesto(), r = pie.getBoundingClientRect(), hay = visible(casa), arriba = hay ? r.top : c.y - 36, bajo = hay && arriba < 300 && innerHeight - r.bottom > arriba;
+    const techo = Math.max(0, document.querySelector("header")?.getBoundingClientRect().top || 0), alto = Math.max(220, (bajo ? innerHeight - r.bottom : arriba - techo) - 24);
+    globo.style.setProperty("--alto", alto + "px"); globo.classList.toggle("corta", alto < 400);
+    const x = Math.max(12, Math.min(c.x - 40, innerWidth - globo.offsetWidth - 12));
+    return { x, y: bajo ? r.bottom + 12 : Math.max(techo + 12, arriba - globo.offsetHeight - 12), pico: bajo ? "arriba" : "abajo", punta: c.x };
+  };
 
   let regreso = 0;
   async function senalar(el, texto, botones = [], ms = 16000) {
@@ -235,7 +245,7 @@
     pose("e"); mira = [0, 0];
     if (!visible(casa)) { viaje = null; figura.classList.remove("fuera"); reubicar(); return; }
     const t = senalar.turno;
-    saltar(puesto, .82).then(() => { if (t === senalar.turno) { figura.classList.remove("fuera"); animar(); } });
+    saltar(puesto, enCasaMide()).then(() => { if (t === senalar.turno) { figura.classList.remove("fuera"); animar(); } });
   }
 
   // ---------- a dónde lleva ----------
@@ -303,14 +313,23 @@
     if (l.lado && $("hemisferio").value !== l.lado) { $("hemisferio").value = l.lado; cambio($("hemisferio")); }
     for (const c of document.querySelectorAll("#regiones input")) { const v = l.regiones.includes(c.value); if (c.checked !== v) { c.checked = v; cambio(c); } }
     const falta = !l.lado;
-    senalar($(falta ? "hemisferio" : "regiones"), falta ? "Marqué las regiones. Falta el lado: elígelo aquí, viendo la imagen." : "Ya quedó marcado. Revísalo contra la imagen; las tareas sugeridas cambiaron.", [boton("Está bien", volver, "b prim"), boton("Deshacer", () => { window.ponerCaso(antes); cambio($("caso")); volver(); }, "b quieto")], 0);
+    senalar($(falta ? "hemisferio" : "regiones"), falta ? "Ya están las regiones. Falta el lado: elígelo aquí, viendo la imagen." : "Listo, ya está marcado. Compáralo con la imagen; las tareas sugeridas cambiaron.", [boton("Está bien", volver, "b prim"), boton("Deshacer", () => { window.ponerCaso(antes); cambio($("caso")); volver(); }, "b quieto")], 0);
   }
   const yaMarcadas = () => (leer(localStorage, "copiloto_caso", {})?.regiones || []).length > 0;
 
   // ---------- la charla ----------
-  let charla = leer(sessionStorage, "elo_charla", []), ocupado = false, conSpark = null, pidiendo = null;
-  if (!Array.isArray(charla)) charla = [];
-  const anotar = (m) => { charla = [...charla, m].slice(-12); poner(sessionStorage, "elo_charla", charla); };
+  // Empieza limpia sola: con otro participante o tras un rato sin usarla. Nadie tiene que borrarla.
+  const VIEJA = 10 * 60000;
+  let charla = [], ocupado = false, conSpark = null, pidiendo = null, pregunta = 0;
+  { const g = leer(sessionStorage, "elo_charla", null); if (Array.isArray(g?.charla) && Date.now() - g.fecha < VIEJA) charla = g.charla; }
+  let hablada = charla.length ? Date.now() : 0;
+  const anotar = (m) => { charla = [...charla, m].slice(-24); hablada = Date.now(); poner(sessionStorage, "elo_charla", { fecha: hablada, charla }); };
+  const empezar = () => { pidiendo?.abort(); ocupado = false; charla = []; try { sessionStorage.removeItem("elo_charla"); } catch { /* sin almacén no hay nada que quitar */ } };
+  /** Una de varias, sin repetir la última. */
+  const alguna = (l, k) => { const o = l.length > 1 ? l.filter((x) => x !== alguna[k]) : l; return (alguna[k] = o[Math.floor(Math.random() * o.length)]); };
+  const delTema = (t) => ({ abre: charla.some((m) => m.abre === t.di) ? "" : t.di, respuesta: t.texto, accion: t.accion, luego: t.luego });
+  /** Saludos, gracias y chistes: se contestan aquí mismo. */
+  const platica = (x) => guia.platica.find((p) => new RegExp("^(" + p.si + ")$").test(x));
   const raiz = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const VACIAS = new Set("a al algo ante asi aun bien como con cual cuando cuanto de del desde donde e el ella en entre era es esa ese eso esta estan estar este esto estoy fue ha hace hacer hago hasta hay he la las le les lo los mas me mi mis muy ni no nos o para pero por porque puede puedo que quiero se si sin sobre solo son su sus tambien tan te tengo ti tiene tu un una unas uno unos va veo ver voy y ya yo".split(" "));
   const palabras = (x) => new Set((raiz(x).match(/[a-z0-9]+/g) || []).filter((p) => p.length > 1 && !VACIAS.has(p)).map((p) => p.slice(0, 6)));
@@ -318,15 +337,43 @@
   /** Sin la Spark: el tema del manual que más se parece. pipeline/asistente.py hace la misma cuenta. */
   function delManual(pregunta) {
     const q = palabras(pregunta);
-    if (/\b(que|cual) (sigue|hago|toca)\b/.test(raiz(pregunta))) return { respuesta: "Te llevo a lo que sigue.", accion: "siguiente" };
+    if (/\b(que|cual) (sigue|hago|toca)\b/.test(raiz(pregunta))) return { respuesta: "Va, te llevo.", accion: "siguiente" };
     const [mejor] = guia.temas.map((t) => ({ t, n: 3 * comunes(q, palabras(t.titulo)) + 2 * comunes(q, palabras(t.claves)) + .5 * comunes(q, palabras(t.texto)) })).sort((a, b) => b.n - a.n);
-    if (mejor.n < 2) return { respuesta: "Eso no lo encontré en el manual. Prueba con otras palabras, por ejemplo «trigger», «proyector» o «ExamCard».", accion: "ninguna", duda: true };
-    return { respuesta: mejor.t.texto, accion: mejor.t.accion };
+    if (mejor.n < 2) return { respuesta: "Mmm, eso no lo encontré en el manual. Prueba con otras palabras, por ejemplo «trigger», «proyector» o «ExamCard».", accion: "ninguna", duda: true };
+    return delTema(mejor.t);
+  }
+  const enMinutos = (s) => (s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min" + (Math.round(s % 60) ? " " + Math.round(s % 60) + " s" : ""));
+  /** Cómo va la rutina, contado de lo que ya está en pantalla. */
+  function avance() {
+    if (SECCION !== "sesion") return null;
+    const r = Rutina.leer(), quien = $("aSujeto").value, dura = (id) => { const p = todos().find((x) => x.id === id); return p ? PF.total(PF.expandir(p)) : 0; };
+    if (!r) return null;
+    const t = r.tareas.map((x) => ({ nombre: partes(x.nombre).titulo, faltan: Math.max(0, x.corridas - Rutina.hechas(r, x.id, quien)), de: x.corridas, seg: dura(x.id) }));
+    return { t, corridas: t.reduce((a, x) => a + x.faltan, 0), seg: t.reduce((a, x) => a + x.faltan * x.seg, 0) };
+  }
+  function cuantoFalta() {
+    const a = avance(); if (!a) return null;
+    if (!a.corridas) return { respuesta: "¡Nada! La rutina ya está completa y las corridas están en Resultados.", accion: "" };
+    const l = a.t.filter((x) => x.faltan).map((x) => x.nombre.toLowerCase() + (x.faltan > 1 ? ` (${x.faltan} corridas)` : ""));
+    return { respuesta: `Te ${a.corridas === 1 ? "falta una corrida" : `faltan ${a.corridas} corridas`}, unos ${Math.max(1, Math.round(a.seg / 60))} minutos de tarea: ${lista(l)}. Aparte va lo que tardes entre una y otra.`, accion: "siguiente" };
+  }
+  /** La última corrida de este participante, si es de hoy. */
+  function ultimaCorrida() {
+    const u = SECCION === "sesion" && leer(localStorage, "pf_corridas", [])[0];
+    return u && u.sujeto === $("aSujeto").value && Date.now() - u.fecha < 6 * 3600000 ? { ...u, nombre: partes(u.nombre).titulo } : null;
   }
   const donde = () => {
     const d = pie.querySelector(".donde").children, p = [...pie.querySelectorAll("button.b.prim")].find(visible);
     const x = { seccion: NOMBRE[SECCION], sigue: d[0]?.textContent || "", detalle: d[1]?.textContent || "", boton: p?.textContent || "" };
     if (SECCION === "sesion") { x.tarea = document.querySelector("#rutina .sel span, #lista .sel span")?.textContent || ""; x.ajustes = `TR de ${$("aTr").value} s; ${$("aInicio").selectedOptions[0]?.textContent || ""}; ${$("aEquipo").selectedOptions[0]?.textContent || ""}`; }
+    if (SECCION === "sesion") {
+      const p = actual(), seg = PF.total(PF.expandir(p)), a = avance(), tr = +$("aTr").value;
+      x.tarea = `${partes(p.nombre).titulo}, dura ${enMinutos(seg)}${tr > 0 ? `, ${Math.ceil(seg / tr - 1e-9)} dinámicas con este TR` : ""}`;
+      if (a) { x.rutina = a.t.map((y) => `${y.nombre}: ${y.faltan ? (y.faltan < y.de ? `${y.de - y.faltan} de ${y.de} corridas` : "falta") : "hecha"}`).join("; "); x.falta = a.corridas ? `${enMinutos(a.seg)} de tareas` : "nada, rutina completa"; }
+      const u = ultimaCorrida();
+      if (u) x.ultima_corrida = [u.nombre, u.abortado ? "se detuvo antes de terminar" : "completa", u.desempeno, u.simulada ? "simulada" : ""].filter(Boolean).join(", ");
+    }
+    if (SECCION === "planear") { const c = window.leerCaso?.(); if (c?.regiones?.length) x.plan = `lesión ${LADO[c.lado || $("hemisferio").value] || "sin lado"} en ${lista(c.regiones.map((r) => guia.regiones[r] || r))}; tareas: ${[...document.querySelectorAll("#atlasTareas > div:not(.fuera) details")].map((e) => e.querySelector("summary").textContent + (e.querySelector("p").textContent ? ` (${e.querySelector("p").textContent.slice(0, 150)})` : "")).join("; ") || "ninguna"}`; }
     return x; // el código del participante no se manda
   };
   async function spark(datos, ms) {
@@ -342,79 +389,102 @@
     return r.json();
   }
   async function preguntar(texto) {
-    texto = texto.trim().slice(0, 500); if (!texto || ocupado) return;
-    const antes = charla.map(({ de, texto: t }) => ({ de, texto: t }));
-    // Callarse o hablar se hace aquí mismo; no depende de lo que conteste el modelo.
-    const orden = claveVoz(texto), calla = /\b(callate|silenciate|no hables|deja de hablar)\b|^silencio$/.test(orden);
+    texto = texto.trim().slice(0, 500); if (!texto) return;
+    if (ocupado) { pidiendo.abort(); ocupado = false; } // si pregunta otra cosa, ya no le interesa la anterior
+    const antes = charla.map((m) => ({ de: m.de, texto: [m.abre, m.texto].filter(Boolean).join(" ") })), orden = claveVoz(texto), turno = ++pregunta;
+    // Esto se resuelve aquí mismo; no depende de lo que conteste el modelo.
+    if (/^(borra|limpia|reinicia|empieza)( otra| la| esta| una)? ?(charla|conversacion|chat|de nuevo)( nueva)?$/.test(orden)) { empezar(); mostrarCharla(); return; }
+    const calla = /\b(callate|silenciate|no hables|deja de hablar)\b|^silencio$/.test(orden);
     if (Object.keys(voces).length && (calla || /^(elo )?(habla|hablame|activa (tu|la) voz|quiero (oirte|que hables))( elo)?( por favor)?$/.test(orden))) {
-      anotar({ de: "yo", texto }); ponerVoz(!calla); contestar({ texto: calla ? "Listo, ya no hablo. Si me quieres oír otra vez, pulsa «Activar voz»." : "¿En qué te ayudo?" }); return;
+      anotar({ de: "yo", texto }); ponerVoz(!calla); contestar({ texto: calla ? "Listo, ya no hablo. Si me quieres oír otra vez, pulsa la bocina." : "¡Ya me oyes! ¿En qué te ayudo?" }); return;
     }
-    anotar({ de: "yo", texto }); ocupado = true; pidiendo = new AbortController(); pose("piensa"); mira = [.3, -1]; mostrarCharla();
+    const p = platica(orden), falta = /^(y |oye |elo )?cuant[oa]s?( tiempo| tareas| corridas)? (falta|faltan|queda|quedan|nos falta|me falta)( para (acabar|terminar))?( mas)?$/.test(orden) && cuantoFalta();
+    anotar({ de: "yo", texto });
+    if (p) { contestar({ texto: alguna(p.di, p.id) }, p.pose); return; }
+    if (falta) { contestar({ texto: falta.respuesta, accion: falta.accion }); return; }
+    const u = /^(y |elo )?(como (le fue|salio|estuvo|quedo)|que tal (le fue|salio|estuvo))( .{0,30})?$/.test(orden) && !/mapa|reporte|analisis|bold/.test(orden) && ultimaCorrida();
+    if (u) { contestar({ texto: u.desempeno ? `En ${u.nombre}: ${u.desempeno}.${u.abortado ? " Se detuvo antes de terminar." : ""}` : `${u.nombre} ${u.abortado ? "se detuvo antes de terminar" : "está completa"}. Esa tarea no lleva botones, así que no puedo saber si la hizo: eso se ve observando al paciente.`, accion: "" }); return; }
+    ocupado = alguna(guia.espera, "espera"); const yo = (pidiendo = new AbortController()); pose("piensa"); mira = [.3, -1]; mostrarCharla(); habla(ocupado);
     let r = null;
-    try { r = await spark({ pregunta: texto, charla: antes, donde: donde() }, 70000); if (typeof r.respuesta !== "string") r = null; } catch { /* sigue con el manual */ }
-    if (pidiendo.signal.aborted) { ocupado = false; return; }
+    try { r = await spark({ pregunta: texto, charla: antes.slice(-8), donde: donde() }, 70000); if (typeof r.respuesta !== "string") r = null; } catch { /* sigue con el manual */ }
+    if (yo.signal.aborted || turno !== pregunta) return;
     conSpark = !!r; r = r || delManual(texto); ocupado = false;
     const lesion = r.lesion?.regiones?.every?.((x) => guia.regiones[x]) && r.lesion.regiones.length ? r.lesion : null;
-    contestar(lesion ? { texto: enPalabras(lesion), lesion } : { texto: r.respuesta, accion: guia.acciones[r.accion] ? r.accion : "", duda: r.duda });
+    contestar(lesion ? { texto: enPalabras(lesion), lesion } : { abre: guia.temas.some((t) => t.di === r.abre) ? r.abre : "", texto: r.respuesta, accion: guia.acciones[r.accion] ? r.accion : "", duda: r.duda, luego: Array.isArray(r.luego) ? r.luego.filter((x) => typeof x === "string") : [] });
   }
-  function contestar(m) { anotar({ de: "elo", ...m }); pose(m.duda ? "duda" : "e", m.duda ? 5000 : 0); mira = [.2, -.7]; cerrarOjos(); empujar("hy", -110); if (!enCorrida() && !globo.hidden) { mostrarCharla(); habla(m.texto); } }
+  /** Primero la pose que pide la respuesta; si no trae, se inclina a ver la charla. */
+  function contestar(m, gesto) {
+    anotar({ de: "elo", ...m }); pose(m.duda ? "duda" : gesto || "e", m.duda ? 5000 : gesto ? 2200 : 0); if (!gesto) mira = [.2, -.7]; cerrarOjos(); empujar("hy", -110);
+    if (!enCorrida() && !globo.hidden) { mostrarCharla(); decirlo(m); }
+  }
+  const decirlo = async (m) => { if (!(m.abre && (await habla(m.abre)))) habla(m.texto); };
   const decir = (texto) => { anotar({ de: "elo", texto }); volver(); abrir(); habla(texto); };
 
   function ideas() {
-    const T = (texto, tema) => ({ texto, tema }), sigue = { texto: "Llévame a lo que sigue", accion: "siguiente" }, tour = { texto: "Enséñame la app", accion: "recorrido" };
-    if (SECCION === "planear") return [sigue, { texto: "Te digo dónde está la lesión y tú la marcas", escribe: "La lesión está en " }, T("¿De dónde salen los tiempos?", "tiempos"), tour];
-    if (SECCION === "resultados") return [sigue, T("¿Qué archivos necesito?", "resultados"), T("No conecta la Spark", "spark"), { texto: "Ver un ejemplo en 3D", accion: "demo3d" }];
-    if (document.body.dataset.modo === "editor") return [T("¿Cómo hago un paradigma mío?", "paradigma_propio"), tour];
-    if (document.body.dataset.modo === "ajustes") return [T("¿Cómo conecto la Lumina?", "lumina"), T("¿Qué pasa si cambio el TR?", "tr"), T("La imagen no cabe en el espejo", "encuadre")];
+    const T = (tema) => ({ texto: guia.temas.find((t) => t.id === tema).pregunta, tema }), sigue = { texto: "Llévame a lo que sigue", accion: "siguiente" }, tour = { texto: "Enséñame la app", accion: "recorrido" };
+    const ultimo = charla.at(-1), dichas = new Set(charla.filter((m) => m.de === "yo").map((m) => m.texto));
+    if (ultimo) { // de lo que se acaba de hablar se puede seguir por aquí
+      const l = (ultimo.luego || []).filter((x) => guia.temas.some((t) => t.id === x)).map(T).filter((x) => !dichas.has(x.texto)).slice(0, 2);
+      return ultimo.accion === "siguiente" ? l : [...l, sigue];
+    }
+    if (SECCION === "planear") return [sigue, { texto: "Te digo dónde está la lesión y tú la marcas", escribe: "La lesión está en " }, T("tiempos"), tour];
+    if (SECCION === "resultados") return [sigue, T("resultados"), T("spark"), { texto: "Ver un ejemplo en 3D", accion: "demo3d" }];
+    if (document.body.dataset.modo === "editor") return [T("paradigma_propio"), T("bloques"), tour];
+    if (document.body.dataset.modo === "ajustes") return [T("lumina"), T("tr"), T("encuadre")];
     const falta = $("estadoTxt").textContent;
-    const duda = /pantalla|proyec/i.test(falta) ? T("No aparece el proyector", "proyector") : /la F/.test(falta) ? T("El paciente la ve al revés", "orientacion") : /oiga/.test(falta) ? T("No se oye el audio", "audio") : /Philips|dinámicas/.test(falta) ? T("¿Cuántas dinámicas pongo?", "tr") : T("No llega el trigger", "trigger");
-    return [sigue, duda, T("Quiero practicar sin resonador", "practicar"), tour];
+    const duda = T(/pantalla|proyec/i.test(falta) ? "proyector" : /la F/.test(falta) ? "orientacion" : /oiga/.test(falta) ? "audio" : /Philips|dinámicas/.test(falta) ? "tr" : "trigger");
+    return [sigue, duda, T("practicar"), tour];
+  }
+  // La caja de texto se arma una vez y no se vuelve a tocar: lo que se está escribiendo no se pierde aunque llegue una respuesta.
+  const panel = crear("div", "elo-panel"), hilo = crear("div", "elo-charla"), sugiere = crear("div", "elo-ideas"), form = crear("form"), caja = crear("textarea"), pieElo = crear("p", "pie-elo"), mandos = crear("div", "elo-mandos");
+  hilo.setAttribute("aria-live", "polite"); hilo.tabIndex = -1;
+  Object.assign(caja, { rows: 1, maxLength: 500, placeholder: "Escríbeme lo que necesites" }); caja.setAttribute("aria-label", "Escríbele a Elo");
+  /** A la última pregunta: si la respuesta no cabe, se empieza a leer por el principio. */
+  const alUltimo = () => { const p = [...hilo.querySelectorAll(".yo")].pop(); hilo.scrollTop = p ? p.offsetTop - hilo.offsetTop - 4 : hilo.scrollHeight; };
+  const alto = () => { caja.style.height = "auto"; caja.style.height = Math.min(120, caja.scrollHeight + 2) + "px"; if (!globo.hidden && !globo.classList.contains("nota")) acomodar(sobreLaBarra()); };
+  caja.oninput = () => { alto(); mira = [-.35 + .95 * Math.min(1, caja.value.length / 32), -.85]; animar(); }; // lee lo que se le escribe
+  const icono = (d, nombre, haz) => { const b = boton("", haz, "elo-icono"); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; b.title = nombre; b.setAttribute("aria-label", nombre); return b; };
+  const manda = icono("M12 19V5M5.5 11.5 12 5l6.5 6.5", "Enviar", null); manda.type = "submit"; manda.classList.add("prim"); form.append(caja, manda);
+  form.onsubmit = (e) => { e.preventDefault(); const t = caja.value; if (!t.trim()) return; caja.value = ""; alto(); preguntar(t); caja.focus({ preventScroll: true }); };
+  const bVoz = icono("", "", () => { ponerVoz(!conVoz()); mostrarCharla(); if (conVoz()) habla("¡Ya me oyes! ¿En qué te ayudo?"); }); bVoz.id = "eloVoz";
+  mandos.append(crear("strong", "", "Elo"), ...(Object.keys(voces).length ? [bVoz] : []), icono("M6 6l12 12M18 6L6 18", "Cerrar", () => cerrar()));
+  panel.append(mandos, hilo, sugiere, form, pieElo);
+  function pintarMensajes() {
+    hilo.replaceChildren(); sugiere.replaceChildren();
+    if (!charla.length) hilo.append(crear("p", "elo", "¿En qué te ayudo?"));
+    charla.forEach((m, i) => {
+      if (m.abre) hilo.append(crear("p", "elo abre", m.abre));
+      hilo.append(crear("p", m.de, m.texto));
+      if (i !== charla.length - 1 || m.de !== "elo") return;
+      if (m.lesion) hilo.append(boton(yaMarcadas() ? "Cambiar lo que está marcado" : "Marcar en el plan", () => (SECCION === "planear" ? marcarLesion(m.lesion) : mandar("planear", { lesion: m.lesion })), "b prim"));
+      else if (m.accion) hilo.append(boton(m.accion === "recorrido" ? "Empezar" : "Llévame ahí", () => llevar(m.accion), "b prim"));
+    });
+    if (ocupado) { hilo.append(crear("p", "elo espera", ocupado)); return; }
+    for (const x of ideas()) sugiere.append(boton(x.texto, () => {
+      if (x.escribe) { caja.value = x.escribe; alto(); caja.focus(); return; }
+      if (x.accion) return llevar(x.accion);
+      const t = delTema(guia.temas.find((y) => y.id === x.tema));
+      anotar({ de: "yo", texto: x.texto }); contestar({ abre: t.abre, texto: t.respuesta, accion: t.accion === "ninguna" ? "" : t.accion, luego: t.luego }); caja.focus({ preventScroll: true });
+    }, ""));
   }
   function mostrarCharla() {
-    const foco = document.activeElement?.closest?.(".elo-globo"), escrito = globo.querySelector("input")?.value || "";
-    globo.className = "elo-globo"; globo.style.visibility = ""; globo.replaceChildren();
-    const c = crear("div", "elo-charla"); c.setAttribute("aria-live", "polite"); c.tabIndex = -1;
-    if (!charla.length) c.append(crear("p", "", "¿En qué te ayudo?"));
-    charla.forEach((m, i) => {
-      c.append(crear("p", m.de, m.texto));
-      if (i !== charla.length - 1 || m.de !== "elo") return;
-      const f = crear("div", "fila");
-      if (m.lesion) f.append(boton(yaMarcadas() ? "Cambiar lo que está marcado" : "Marcar en el plan", () => (SECCION === "planear" ? marcarLesion(m.lesion) : mandar("planear", { lesion: m.lesion })), "b prim"));
-      else if (m.accion) f.append(boton(m.accion === "recorrido" ? "Empezar" : "Llévame ahí", () => llevar(m.accion), "b prim"));
-      if (f.childNodes.length) c.append(f);
-    });
-    if (ocupado) c.append(crear("p", "espera", "Déjame ver…"));
-    globo.append(c);
-    if (!charla.length) {
-      const d = crear("div", "elo-ideas");
-      for (const x of ideas()) d.append(boton(x.texto, () => {
-        if (x.escribe) { const e = globo.querySelector("input"); e.value = x.escribe; e.focus(); return; }
-        if (x.accion) return llevar(x.accion);
-        const t = guia.temas.find((y) => y.id === x.tema);
-        anotar({ de: "yo", texto: x.texto }); contestar({ texto: t.texto, accion: t.accion === "ninguna" ? "" : t.accion });
-      }, ""));
-      globo.append(d);
-    }
-    const form = crear("form"), caja = crear("input"); caja.type = "text"; caja.maxLength = 500; caja.autocomplete = "off"; caja.placeholder = "Escribe tu duda"; caja.setAttribute("aria-label", "Escribe tu duda"); caja.value = ocupado ? "" : escrito;
-    caja.oninput = () => { mira = [-.35 + .95 * Math.min(1, caja.value.length / 32), -.85]; animar(); }; // lee lo que se le escribe
-    const manda = boton("Preguntar", null, "b"); manda.type = "submit"; manda.disabled = ocupado; form.append(caja, manda);
-    form.onsubmit = (e) => { e.preventDefault(); const t = caja.value; caja.value = ""; preguntar(t); };
-    globo.append(form, crear("p", "pie-elo", (conSpark === false ? "Sin la Spark contesto con el manual." : "No escribas nombres de pacientes.")));
-    if (charla.length) globo.lastChild.append(" ", boton("Borrar la charla", () => { charla = []; poner(sessionStorage, "elo_charla", charla); mostrarCharla(); }, "texto"));
-    if (Object.keys(voces).length) {
-      const b = boton(conVoz() ? "Silenciar" : "Activar voz", () => { ponerVoz(!conVoz()); mostrarCharla(); if (conVoz()) habla([...charla].reverse().find((m) => m.de === "elo" && buscaVoz(m.texto))?.texto || "¿En qué te ayudo?"); }, "texto");
-      b.id = "eloVoz"; globo.lastChild.append(" ", b);
-      if (conVoz() && conPaciente() && !aparte) globo.append(crear("p", "pie-elo", "Con la pantalla del paciente abierta me quedo callado, para que no me oiga. En Ajustes puedes elegir otra bocina."));
-    }
-    globo.hidden = false; acomodar(sobreLaBarra()); c.scrollTop = c.scrollHeight;
-    if (foco || !globo.dataset.abierto) caja.focus({ preventScroll: true });
+    const nuevo = !globo.dataset.abierto || !globo.contains(panel);
+    globo.className = "elo-globo platica"; globo.style.visibility = ""; if (nuevo) globo.replaceChildren(panel);
+    pintarMensajes();
+    const habla_ = conVoz(); bVoz.setAttribute("aria-pressed", String(habla_)); bVoz.title = habla_ ? "Silenciar" : "Activar voz"; bVoz.setAttribute("aria-label", bVoz.title);
+    bVoz.querySelector("path").setAttribute("d", "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" + (habla_ ? "M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" : "M16 10l4.5 4.5M20.5 10 16 14.5"));
+    pieElo.textContent = Object.keys(voces).length && habla_ && conPaciente() && !aparte ? "Con la pantalla del paciente abierta me quedo callado, para que no me oiga. En Ajustes puedes elegir otra bocina."
+      : conSpark === false ? "Sin la Spark contesto con el manual." : "No escribas nombres de pacientes.";
+    globo.hidden = false; alto(); acomodar(sobreLaBarra()); alUltimo();
+    if (nuevo) caja.focus({ preventScroll: true });
     globo.dataset.abierto = "1"; casa.setAttribute("aria-expanded", "true");
   }
   function abrir() {
     if (enCorrida()) return;
     if (tapada()) { const w = [...document.querySelectorAll("#protocolo, #postproceso")].find(visible)?.contentWindow; if (w?.Elo) { w.focus(); w.Elo.abrir(); } return; }
     if (figura.classList.contains("fuera")) volver();
-    poner(localStorage, "elo_visto", true); mostrarCharla(); mira = [.2, -.7]; animar();
+    poner(localStorage, "elo_visto", true); if (charla.length && !ocupado && Date.now() - hablada > VIEJA) empezar();
+    mostrarCharla(); mira = [.2, -.7]; animar();
     if (!abrir.tibio && !ocupado) { abrir.tibio = true; pidiendo = new AbortController(); spark({ calentar: true }, 8000).then(() => (conSpark = true), () => { conSpark = false; abrir.tibio = false; }); }
   }
   function cerrar(foco = true) {
@@ -439,6 +509,7 @@
     if (enCorrida()) return;
     if (e.key === "F1") { e.preventDefault(); e.stopImmediatePropagation(); if (!document.documentElement.classList.contains("elo-oculto") && !document.querySelector("dialog[open]")) abrir(); return; }
     if (e.key === "Escape" && (!globo.hidden || fuera)) { e.stopImmediatePropagation(); if (fuera) volver(); else cerrar(); return; }
+    if (e.target === caja && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
     if (globo.contains(e.target)) e.stopImmediatePropagation(); // lo que se le escribe no es trigger ni botón
   }, true);
   let ojeada = 0;
@@ -476,7 +547,7 @@
       casa.title = "Elo no se mueve durante la corrida";
     } else casa.title = "Pregúntale a Elo (F1)";
     const f = document.body.dataset.fase; if (f === fase) return;
-    if (fase === "corriendo" && f === "fin") pose("listo", 3200);
+    if (fase === "corriendo" && f === "fin" && typeof fin === "object" && fin && !fin.abortado) { pose("listo", 3200); habla(alguna(guia.al_terminar, "fin")); }
     fase = f;
   }
   new MutationObserver(alCambiarFase).observe(document.body, { attributes: true, attributeFilter: ["data-fase"] });
@@ -499,7 +570,8 @@
     s.value = salida();
   }
   if (SECCION === "sesion") {
-    $("aEloVoz").onchange = (e) => { ponerVoz(e.target.checked); habla("¿En qué te ayudo?"); };
+    $("aSujeto").addEventListener("change", () => { if (!globo.contains(document.activeElement)) empezar(); }); // otro participante, otra charla
+    $("aEloVoz").onchange = (e) => { ponerVoz(e.target.checked); habla("¡Ya me oyes! ¿En qué te ayudo?"); };
     $("aEloSalida").onchange = (e) => { poner(localStorage, "elo_salida", e.target.value); habla("¿En qué te ayudo?"); };
     navigator.mediaDevices?.addEventListener?.("devicechange", ajustesVoz);
     // Las otras secciones no saben si el paciente está conectado: ésta lo anota.
@@ -516,7 +588,7 @@
   function saludar() {
     if (leer(localStorage, "elo_visto", false) || enCorrida() || !visible(casa) || document.querySelector("dialog[open]") || !globo.hidden || fuera) return;
     poner(localStorage, "elo_visto", true); pose("saluda", 5200);
-    globo.className = "elo-globo nota saludo"; globo.replaceChildren(crear("p", "", "Hola, soy Elo. Si te atoras o no encuentras algo, haz clic en mí."));
+    globo.className = "elo-globo nota saludo"; globo.replaceChildren(crear("p", "", "¡Hola! Soy Elo. Si te atoras o no encuentras algo, haz clic en mí."));
     globo.hidden = false; acomodar(sobreLaBarra()); setTimeout(() => { if (globo.classList.contains("saludo")) cerrar(false); }, 9000);
   }
   if (SECCION === "sesion") setTimeout(saludar, 2600);

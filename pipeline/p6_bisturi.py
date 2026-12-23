@@ -25,7 +25,7 @@ import nibabel as nib
 import numpy as np
 from scipy.ndimage import binary_erosion, distance_transform_edt, label, map_coordinates
 
-from p5_reporte import TRACTOS, COLOR, PARADIGMAS, a_rejilla
+from p5_reporte import TRACTOS, a_rejilla
 
 RIESGO = (5.0, 10.0)        # Categorías del visor por proximidad en mm (<5, [5,10), ≥10)
 REJILLA_PUNTOS = 2.0        # mm, sólo para la visualización interactiva
@@ -107,16 +107,8 @@ def main():
         ent = json.load(f)
 
     estructuras = []
-    from collections import Counter
-    por_dominio = Counter(mp["dominio"] for mp in ent["mapas"] if mp.get("fuente") != "reposo")
-    orden = Counter()
     for mp in ent["mapas"]:
         reposo = mp.get("fuente") == "reposo"
-        var = "--reposo" if reposo else COLOR.get(mp["dominio"], COLOR["motor"])[1]
-        if not reposo and por_dominio[mp["dominio"]] > 1:   # mismo color por paradigma que en p5_reporte
-            k = orden[mp["dominio"]]; orden[mp["dominio"]] += 1
-            if k < len(PARADIGMAS):
-                var = PARADIGMAS[k][1]
         pi = nib.load(mp["par"])
         t = a_rejilla(np.asanyarray(pi.dataobj).astype(np.float32), pi.affine, ref)
         # «par» ya está recortado por enmascarar.py. Aplicar FAST otra vez excluiría la
@@ -125,7 +117,7 @@ def main():
         if m.any():
             estructuras.append({"id": f"fmri_{mp['lab']}", "nombre": mp["nombre"], "tipo": "red" if reposo else "corteza",
                                 "dominio": mp["dominio"], "fuente": mp.get("fuente", "tarea"),
-                                "var": var, "mascara": m})
+                                "mascara": m})
     if a.tractos:
         met = json.load(open(os.path.join(a.tractos, "metricas.json")))["tractos"]
         for clave, (nombre, var, _) in TRACTOS.items():

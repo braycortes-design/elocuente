@@ -51,7 +51,8 @@ PASOS = [("3dToutcount", "buscando volúmenes fuera de equilibrio"), ("3dTshift"
          ("dcm2niix", "convirtiendo DICOM"), ("bet", "quitando el cráneo"), ("fast", "segmentando sustancia gris y blanca"),
          ("p9_fsl", "repitiendo el análisis con FSL FEAT"),
          ("flirt", "registro lineal al MNI"), ("fnirt", "registro no lineal al MNI"), ("invwarp", "invirtiendo la deformación"),
-         ("Tensor", "ajustando el tensor"), ("CSD", "deconvolución esférica"), ("semillas", "siguiendo fibras")]
+         ("Tensor", "ajustando el tensor"), ("CSD", "deconvolución esférica"), ("semillas", "siguiendo fibras"),
+         ("--action=rec", "reconstruyendo la difusión con DSI Studio"), ("--action=atk", "siguiendo fibras con DSI Studio")]
 
 cola = queue.Queue()
 en_cola = []          # ids en espera, en orden

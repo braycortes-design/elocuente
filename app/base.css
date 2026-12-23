@@ -1,4 +1,4 @@
-/* Lo común a las tres secciones: encabezado, botones, plegables y la barra de abajo, donde siempre está el paso que sigue. */
+/* Lo común a las tres secciones: encabezado, botones, plegables y el rincón de Elo, donde siempre está el paso que sigue. */
 ::selection { background: var(--acento); color: var(--texto-acento); }
 body :is(input, textarea) { caret-color: var(--acento); }
 body :is(button.b, button.tema, input, textarea, select, .tarjeta) { border-radius: var(--radio); }
@@ -16,7 +16,7 @@ body input[type=checkbox]:not(:where(#v3Dialogo *)):disabled { opacity: .5; }
 @media screen {
   /* En columna y no en cuadrícula: la página puede traer una franja propia arriba del encabezado. */
   body { font-size: 16px; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-  header { flex: none; height: 60px; }
+  header { flex: none; height: 54px; }
   main { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
   section, section:last-child, section:last-of-type { max-height: none; min-width: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--linea) transparent; }
   section:hover { scrollbar-color: var(--borde-fuerte) transparent; }
@@ -52,15 +52,40 @@ details.pliegue > summary:hover { color: var(--acento-osc); }
 details.pliegue > summary .q { margin-left: auto; font-size: 15px; font-weight: 400; color: var(--tenue); text-align: right; }
 details.pliegue[open] { padding-bottom: 20px; }
 
-/* ---------- la barra de abajo ---------- */
-.pie { grid-row: 2; grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; min-height: 92px; padding: 14px clamp(22px, 3vw, 48px); border-top: 1px solid var(--pie-borde); background: var(--pie); transition: background-color .25s ease-out; }
-.pie .donde { flex: 1; min-width: 0; }
-.pie .donde > :first-child { font-size: 20px; font-weight: 700; margin: 0; line-height: 1.3; }
-.pie .donde > :nth-child(2) { font-size: 15px; line-height: 1.4; min-height: 0; margin: 2px 0 0; color: var(--tenue); text-wrap: pretty; }
-.pie button.b { flex: none; min-height: 48px; padding: 0 18px; font-size: 16px; }
-.pie button.b.prim { flex: 0 1 auto; max-width: 420px; min-height: 56px; padding: 6px 28px; font-size: 18px; line-height: 1.2; font-weight: 700; }
+/* ---------- el rincón de Elo ---------- */
+/* No es una franja: es el pie de una sola columna. Elo dice el paso que sigue y su botón va debajo; el centro usa toda la altura.
+   La orilla es el alambre del que está hecho Elo: se llena conforme avanza el caso y el nodo marca hasta dónde va (--avance). */
+.pie { --aire: clamp(14px, 1.5vw, 22px); grid-area: 2 / 3; container-type: inline-size; position: relative; box-sizing: border-box; min-width: 0; background: var(--panel); transition: background-color .25s ease-out; }
+.pie::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(var(--marca-haz), var(--marca-haz)) no-repeat var(--linea); background-size: calc(var(--avance, 0) * 100%) 100%; transition: background-size .5s cubic-bezier(.16, 1, .3, 1); }
+.pie::after { content: ""; position: absolute; top: -3px; left: clamp(5px, calc(var(--avance, 0) * 100%), calc(100% - 5px)); width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--marca-nodo); transition: left .5s cubic-bezier(.16, 1, .3, 1); }
+.pie > .dentro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 15px var(--aire) 16px; }
+/* Dos renglones de texto y un renglón de botones, siempre: así Elo no brinca al cambiar de fase. */
+.pie .donde { flex: 1 1 calc(100% - 72px); min-width: 0; min-height: 62px; display: flex; flex-direction: column; justify-content: center; margin-bottom: 4px; }
+.pie .donde > :first-child { font-size: 17px; font-weight: 700; margin: 0; line-height: 1.25; text-wrap: balance; }
+.pie .donde > :nth-child(2) { font-size: 14px; line-height: 1.35; margin: 2px 0 0; color: var(--tenue); text-wrap: pretty; }
+.pie .donde > :empty { display: none; }
+.pie button.b { flex: 1 1 auto; order: 2; min-height: 44px; padding: 0 12px; font-size: 15px; }
+.pie button.b.prim { order: 1; padding: 4px 16px; font-size: 16px; line-height: 1.2; font-weight: 700; }
+.pie .menu { order: 2; flex: 1 1 auto; } .pie .menu > summary { min-height: 44px; }
+/* Con ancho de sobra (ventana angosta o atlas ampliado) todo cabe en un renglón. */
+@container (min-width: 560px) {
+  .pie > .dentro { flex-wrap: nowrap; padding-block: 8px 6px; } .pie .donde { flex: 1 1 0; min-height: 40px; margin: 0; }
+  .pie .donde > :first-child { font-size: 16px; } .pie .donde > :nth-child(2) { font-size: 13.5px; margin: 0; }
+  .pie :is(button.b, .menu), .pie button.b.prim { flex: none; order: 0; min-height: 40px; } .pie .menu > summary { min-height: 40px; } .pie button.b.prim { padding-inline: 22px; }
+}
+
+/* ---------- la lista de lo que falta (Sesión y Resultados) ---------- */
+.revision { margin: 0; border-top: 1px solid var(--linea); }
+.revision > div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 50px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.revision svg { width: 22px; height: 22px; fill: none; stroke: var(--borde-fuerte); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.revision .ok svg { stroke: var(--ok); stroke-width: 2.2; } .revision .aviso svg { stroke: var(--alerta); }
+.revision b { display: block; font-size: 16px; font-weight: 600; }
+.revision .ok b { font-weight: 400; }
+.revision span.q { display: block; font-size: 15px; line-height: 1.4; color: var(--tenue); }
+.revision .solo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 .menu { position: relative; }
-.menu > summary { display: flex; align-items: center; min-height: 48px; padding: 0 18px; font-size: 16px; list-style: none; cursor: pointer; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--campo); }
+.menu > summary { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 38px; padding: 0 12px; font-size: 15px; list-style: none; cursor: pointer; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--campo); }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu > summary:hover, .menu[open] > summary { border-color: var(--borde-fuerte); }
 .menu > div { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; display: grid; min-width: 270px; padding: 6px; background: var(--campo); border: 1px solid var(--borde-fuerte); border-radius: var(--radio); box-shadow: 0 8px 28px #0006; }
@@ -71,6 +96,6 @@ details.pliegue[open] { padding-bottom: 20px; }
   body { height: auto; overflow: auto; }
   main { flex: none; }
   header { height: auto; flex-wrap: wrap; padding-block: 8px; } header nav { height: 44px; margin-left: 0; }
-  .pie { position: sticky; bottom: 0; z-index: 3; flex-wrap: wrap; padding: 12px 18px; } .pie .donde { flex-basis: 100%; }
+  .pie { position: sticky; bottom: 0; z-index: 3; }
 }
 @media (prefers-reduced-motion: reduce) { button.b, .pie, details.pliegue > summary::before { transition: none; } }

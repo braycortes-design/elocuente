@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -31,6 +32,7 @@ from escena_exportar import escena_del_reporte
 
 DIRECTORIO = Path.home() / ".config" / "elocuente-personal"
 PUERTO = 8794
+VERSIONES = Path.home() / ".local" / "share" / "elocuente-personal" / "version"  # las deja escritorio/publicar.py
 
 
 def tailscale(*args):
@@ -217,7 +219,25 @@ class Personal(base.Manejador):
             return self.json_(modelo)
         if self.path.startswith("/api/topografias/"):
             return self.server.trabajos.atender(self)
+        if self.path == "/api/version":
+            return self.version("version.json", "application/json")
+        if paquete := re.fullmatch(r"/api/version/(\d{1,4}\.\d{1,4}\.\d{1,4})", self.path):
+            return self.version(f"elocuente-{paquete[1]}.asar", "application/octet-stream")
         return super().do_GET()
+
+    def version(self, nombre, tipo):
+        """La app publicada para los equipos vinculados. La firma se comprueba en cada equipo, no aquí."""
+        try:
+            archivo = open(VERSIONES / nombre, "rb")
+        except OSError:
+            return self.json_({"error": "No hay una versión publicada."}, 404)
+        with archivo:
+            self.send_response(200)
+            self.cabeceras_cors()
+            self.send_header("Content-Type", tipo)
+            self.send_header("Content-Length", str(os.fstat(archivo.fileno()).st_size))
+            self.end_headers()
+            shutil.copyfileobj(archivo, self.wfile, 1 << 18)
 
     def do_POST(self):
         if self.path.startswith("/api/topografias"):

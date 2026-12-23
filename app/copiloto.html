@@ -108,16 +108,16 @@
   @media screen {
     main { grid-template-columns: clamp(270px, 23vw, 330px) minmax(0, 1fr) clamp(290px, 26vw, 380px); }
     #caso { grid-row: 1 / 3; background: var(--panel); padding: 22px 20px; }
-    #centro { border: 0; padding: 22px clamp(18px, 2.4vw, 36px) 30px; }
+    #centro { grid-row: 1 / 3; border: 0; padding: 22px clamp(18px, 2.4vw, 36px) 30px; }
     #derecha, section#derecha:last-of-type { background: none; padding: 22px clamp(16px, 2vw, 28px) 30px 14px; }
-    main:has(#atlas.ampliado) .pie { grid-column: 1 / -1; }
+    main:has(#atlas.ampliado) .pie { grid-column: 2; }
   }
   #caso h2, #derecha h2, .atlasBarra h2 { font-size: 17px; font-weight: 700; color: var(--texto); }
   #caso h2.sep { margin-top: 26px; }
   #caso label.c { grid-template-columns: minmax(80px, .8fr) minmax(0, 1.2fr); font-size: 15px; margin: 8px 0; }
   #caso label.c :is(select, input) { min-height: 40px; font-size: 15px; padding: 0 9px; }
   .regiones { gap: 0; margin: 10px 0 0; }
-  .regiones label { min-height: 34px; gap: 10px; font-size: 15px; line-height: 1.25; cursor: pointer; }
+  .regiones label { min-height: 26px; padding: 4px 0; gap: 10px; font-size: 15px; line-height: 1.25; cursor: pointer; }
   .regiones label:hover { color: var(--acento-osc); } .regiones label:has(:checked) { font-weight: 600; }
   .regiones input, .check input { width: 17px; height: 17px; margin: 0; flex: none; }
   #dPaciente { margin-top: 24px; } #resumenCaso { margin: 0 0 14px; } #dPaciente[open] + #resumenCaso { display: none; }
@@ -288,7 +288,7 @@
     </div>
   </section>
 
-  <div class="pie">
+  <div class="pie"><div class="dentro">
     <div class="donde" role="status"><div id="estadoPlan"></div><div id="rutinaTotal"></div></div>
     <details class="menu" id="menuPlan"><summary>Imprimir y guardar</summary><div>
       <button class="b" id="bHoja">Imprimir hoja del técnico</button>
@@ -296,7 +296,7 @@
       <button class="b" id="bRutinaArchivo">Guardar la rutina en un archivo</button>
     </div></details>
     <button class="b prim" id="bRutina">Usar en la sesión</button>
-  </div>
+  </div></div>
 </main>
 <div id="hoja"></div>
 
@@ -521,6 +521,7 @@ function pintarRutina() {
   const n = activas.reduce((a, f) => a + f.corridas, 0), seg = activas.reduce((a, f) => a + f.segundos, 0);
   $("estadoPlan").textContent = n ? "Rutina lista" : "Marca dónde está la lesión";
   $("rutinaTotal").textContent = !n ? "Elocuente sugiere las tareas y las pasa a la sesión." : `${n === 1 ? "1 corrida" : n + " corridas"}, ${PF.mmss(seg)} con pausas y arranque. TR de ${plan.equipo.tr} s.`;
+  PF.avance(n ? 1 : sinRegiones ? 0 : .5);
   $("bRutina").disabled = $("bRutinaArchivo").disabled = !n;
 }
 $("rutinaAgregar").onchange = (e) => { const id = e.target.value; if (id) cambiarRutina((r) => { r.quitar = sin(r.quitar, id); r.poner = [...sin(r.poner, id), id]; }); };

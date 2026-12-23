@@ -31,6 +31,8 @@ caso.json:
    "mppca": true,                             opcional: MP-PCA sobre el BOLD crudo antes de AFNI (mppca.py)
    "robustez": false,                         opcional: apaga el mapa de robustez (variantes del análisis)           exigencias de las guías que no se cumplen a propósito (cumplimiento.py)
    "segunda_via": false,                      opcional: apaga la segunda vía con FSL FEAT (p9_fsl.py)
+   "segunda_tractos": false,                  opcional: apaga la segunda opinión de los tractos con DSI Studio (p10_dsi.py)
+   "entre_movimientos": false,                opcional: apaga la capa de cada movimiento contra los otros (entre_movimientos.py)
    "lesion": "entradas/lesion.nii.gz" | "simulada" | "auto",  opcional: máscara de la lesión en el espacio del T1;
                                               "auto" la estima del FLAIR como borrador (p8_lesion.py)
    "flair": "entradas/flair",                 opcional: FLAIR 3D, necesario con "lesion": "auto"
@@ -335,6 +337,7 @@ def plan(m):
                {"id": "fsl", "nombre": "Segunda vía: FSL FEAT"},
                {"id": "tractos", "nombre": "Tractografía"},
                {"id": "bisturi", "nombre": "Bisturí virtual: distancias a la lesión"},
+               {"id": "dsi", "nombre": "Tractos, segunda opinión: DSI Studio"},
                {"id": "dicom", "nombre": "Series DICOM para PACS y navegación"},
                {"id": "reporte", "nombre": "Reporte"}]
     for e in etapas:
@@ -399,6 +402,54 @@ def segunda_via(caso, m, mapas, anat, par, CA, lesion, blur, rois, log):
     correr([PYD, os.path.join(AQUI, "p9_fsl.py"), entrada, SV], log, env_fsl())
     with open(os.path.join(SV, "segunda_via.json")) as f:
         return json.load(f)
+
+
+def segunda_tractos(caso, m, trac, dwi, t1, anat, lesion, log):
+    """Repite los tractos con DSI Studio y agrega las vías cercanas a la lesión (p10_dsi.py). Devuelve la ruta del json. Lo que sigue
+    DSI Studio queda en caché por difusión: si sólo cambia la lesión, nada más se siguen las vías que falten."""
+    eddy = os.path.join(trac, "eddy.nii.gz")
+    datos = (eddy, os.path.join(trac, "eddy.eddy_rotated_bvecs")) if os.path.exists(eddy) else (dwi[0], dwi[2])
+    ST = os.path.join(caso, "segunda_tractos")
+    shutil.rmtree(ST, ignore_errors=True); os.makedirs(ST)
+    correr([PYD, "-W", "ignore", os.path.join(AQUI, "p10_dsi.py"), "--tractos", trac, "--dwi", datos[0], "--bval", dwi[1], "--bvec", datos[1],
+            "--t1", t1, "--marco", anat, "--cache", os.path.join(CACHE, "dsi", huella("dsi-v1", *datos, dwi[1])), "--salida", ST, "--hilos", str(min(HILOS, 12))]
+           + (["--lesion", lesion] if lesion else []), log, env_fsl())
+    return os.path.join(ST, "dsi.json")
+
+
+def capa_movimientos(caso, m, mapas, par, cerebro, lesion, log):
+    """Cada movimiento contra los otros de su corrida, recortado igual que el mapa oficial. Devuelve la ruta del json o None."""
+    import entre_movimientos
+    corridas = []
+    for i, c in enumerate(m["corridas"]):
+        propios = [mp for mp in mapas if mp.get("corrida") == i + 1 and mp.get("fuente") != "reposo"]
+        ev = diseno.leer_eventos(c["events_nii"], c["protocolo"]["volumenes"] * c["meta"]["RepetitionTime"]) if propios else []
+        if propios and entre_movimientos.aplica(diseno.condiciones(ev, c.get("nombres") or {}), c["dominio"]):
+            corridas.append({"serie": c["nombre"], "afni": os.path.dirname(propios[0]["stats"]),
+                             "mapas": [{"lab": mp["lab"], "nombre": mp["nombre"], "condicion": mp["subbrick"].split("#")[0]} for mp in propios]})
+    EM = os.path.join(caso, "entre_movimientos")
+    shutil.rmtree(EM, ignore_errors=True)
+    if not corridas:
+        return None
+    os.makedirs(EM)
+    with open(os.path.join(EM, "entrada.json"), "w") as f:
+        json.dump({"corridas": corridas}, f, indent=1, ensure_ascii=False)
+    correr([PYD, os.path.join(AQUI, "entre_movimientos.py"), os.path.join(EM, "entrada.json"), EM], log)
+    ruta = os.path.join(EM, "entre_movimientos.json")
+    with open(ruta) as f:
+        J = json.load(f)
+    por_lab = {mp["lab"]: mp for mp in mapas}
+    for lab, d in J["mapas"].items():
+        recortado = d["archivo"].replace(".nii.gz", "_par.nii.gz")
+        cmd = [PYD, os.path.join(AQUI, "enmascarar.py"), "--tmap", os.path.join(EM, d["archivo"]), "--mascara", par,
+               "--salida", os.path.join(EM, recortado), "--umbral", f"{por_lab[lab]['umbral']}"]
+        if lesion:
+            cmd += ["--lesion", lesion] + (["--cerebro", cerebro] if os.path.exists(cerebro) else [])
+        correr(cmd, log)
+        d["archivo"] = recortado
+    with open(ruta, "w") as f:
+        json.dump(J, f, indent=1, ensure_ascii=False)
+    return ruta
 
 
 def nombres_unicos(mapas):
@@ -838,6 +889,15 @@ def procesar(caso):
                 + f"{len(mapas)} mapas recortados a sustancia gris y blanca"
                 + (f"; a 15 mm de la lesión se usa el cerebro entero ({rescatado:.1f} mL conservados)" if lesion else ""))
 
+        # Cada movimiento contra los otros: capa aparte. El mapa oficial, el bisturí y el DICOM no la usan.
+        movimientos = None
+        if m.get("entre_movimientos", True):
+            try:
+                movimientos = capa_movimientos(caso, m, mapas, par, cerebro, lesion, log)
+            except Exception as e:  # noqa: BLE001  si falla, el reporte sale sin ella
+                with open(log, "a") as f:
+                    f.write(f"\ncapa entre movimientos omitida: {e}\n")
+
         # 5) lateralidad -----------------------------------------------------------
         leng = next((mp for mp in mapas if mp["dominio"] == "lenguaje" and mp.get("fuente") != "reposo"), None)
         lat = None
@@ -917,8 +977,8 @@ def procesar(caso):
             clave = huella(dwi[0], dwi[1], dwi[2], t1, huella_volumen(anat), b0inv or "", "eddy-v1")
             trac = os.path.join(CACHE, "tractos", clave)
             mt = os.path.join(trac, "metricas.json")
-            # Las corridas previas al filtro de línea media se repiten (eddy y el atlas quedan en caché).
-            if os.path.exists(mt) and "linea_media" in json.load(open(mt)):
+            # Las corridas previas a los filtros de línea media y de cerebelo se repiten (eddy y el atlas quedan en caché).
+            if os.path.exists(mt) and {"linea_media", "cerebelo"} <= set(json.load(open(mt))):
                 E.poner("tractos", reutilizado=True)
             else:
                 E.poner("tractos", detalle=("FSL topup y eddy" if b0inv else "FSL eddy") + ", luego DIPY: tensor, CSD y seguimiento probabilístico del CST y el arqueado",
@@ -952,6 +1012,33 @@ def procesar(caso):
                              + (f"a menos de 5 mm: {', '.join(altos)}" if altos else "sin contactos medidos a menos de 5 mm, sin inferir un margen seguro")))
         else:
             E.poner("bisturi", estado="listo", detalle=f"Sin lesión marcada: {len(bi['estructuras'])} estructuras para medir en vivo en el visor")
+
+        # 7') tractos con DSI Studio: capa aparte, no cambia los tractos, el bisturí ni el DICOM ----
+        dsi = None
+        import p10_dsi
+        puede, falta = p10_dsi.instalado() if trac and m.get("segunda_tractos", True) else (False, "")
+        if not trac:
+            E.poner("dsi", estado="omitida", detalle="Sin difusión en este caso.")
+        elif not m.get("segunda_tractos", True):
+            E.poner("dsi", estado="omitida", detalle="Apagada en este caso.")
+        elif not puede:
+            E.poner("dsi", estado="omitida", detalle=falta[0].upper() + falta[1:] + ".")
+        else:
+            log = etapa("dsi")
+            try:
+                dsi = segunda_tractos(caso, m, trac, dwi, t1, anat, os.path.join(BI, bi["lesion"]["archivo"]) if bi["lesion"] else None, log)
+                with open(dsi) as f:
+                    ds = json.load(f)
+                hay = [v for v in ds["vias"] if v["fibras"]]
+                flojas = [p10_dsi.minuscula(c["nombre"]) for c in ds["comparacion"] if c.get("acuerdo") != "alto"]
+                E.poner("dsi", estado="aviso" if flojas or len(hay) < len(ds["vias"]) else "listo", reutilizado=ds["reutilizado"],
+                        detalle=f"{len(hay)} de {len(ds['vias'])} haces con fibras"
+                        + (f". No coinciden del todo: {', '.join(flojas)}" if flojas else ". Coinciden con los de Elocuente"))
+            except Exception as e:  # noqa: BLE001  es una segunda opinión: si falla, el reporte sale sin ella
+                dsi = None
+                with open(log, "a") as f:
+                    f.write(f"\nsegunda opinión de los tractos omitida: {e}\n")
+                E.poner("dsi", estado="aviso", detalle="DSI Studio no terminó. El reporte usa sólo los tractos de Elocuente.")
 
         # 8) DICOM -----------------------------------------------------------------
         log = etapa("dicom")
@@ -1005,6 +1092,8 @@ def procesar(caso):
             with open(os.path.join(caso, "segunda_via.json"), "w") as f:
                 json.dump(sv, f, indent=1, ensure_ascii=False)
             args += ["--segunda", os.path.join(caso, "segunda_via.json")]
+        if movimientos:
+            args += ["--movimientos", movimientos]
         # Zonas ciegas: dónde la ausencia de activación no significa nada (caída de señal, tSNR bajo, cavidad).
         dirs_afni = list(dict.fromkeys(os.path.dirname(mp["stats"]) for mp in mapas if mp.get("stats")))
         if dirs_afni:
@@ -1043,6 +1132,8 @@ def procesar(caso):
             args += ["--lat", lat]
         if trac:
             args += ["--tractos", trac]
+        if dsi:
+            args += ["--segunda_tractos", dsi]
         if m.get("limites"):
             args += ["--limites", m["limites"]]
         args += ["--bisturi", BI, "--manifiesto", os.path.join(caso, "caso.json")]

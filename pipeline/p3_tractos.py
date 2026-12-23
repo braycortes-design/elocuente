@@ -12,6 +12,8 @@ Cadena (todo abierto, corre en Linux ARM64 o x86-64):
   4. Filtro anatómico: la fibra debe quedarse en el territorio del tracto y tocar sus dos extremos
      (CST: tronco y corteza; arqueado: frontal y temporal), y no entrar al otro hemisferio (más de 4 mm
      después de la línea media del MNI; en el CST sólo por encima de z = -35, para respetar la decusación).
+     El CST tampoco puede recorrer más de 5 mm dentro del cerebelo (atlas MNI, probabilidad > 50 %): en el puente, el
+     seguimiento probabilístico pasa del CST al pedúnculo cerebeloso medio y el territorio solo no lo detenía.
   5. Registro rígido b0 -> T1 (DIPY, información mutua) para entregar las fibras en el espacio del T1 del
      paciente, el mismo de los mapas fMRI y de la neuronavegación.
 Salida: .tck por tracto (mm del T1), mapa de densidad NIfTI por tracto en la rejilla del T1, metricas.json.
@@ -46,7 +48,9 @@ from nibabel.streamlines import Tractogram, save as guardar_fibras
 FSL = os.environ.get("FSLDIR", os.path.expanduser("~/fsl"))
 JHU = f"{FSL}/data/atlases/JHU/JHU-ICBM-tracts-prob-1mm.nii.gz"
 FA_MNI = f"{FSL}/data/standard/FMRIB58_FA_1mm.nii.gz"
+CEREBELO = f"{FSL}/data/atlases/MNI/MNI-prob-1mm.nii.gz"   # el volumen 1 es el cerebelo completo, con su sustancia blanca
 MEDIA_MM, Z_BULBO = 4.0, -35.0   # tolerancia en la línea media y altura bajo la cual no se aplica
+CEREBELO_PCT, CEREBELO_MM = 50, 5.0   # criterio nuestro: entre 3 y 12 mm sale casi lo mismo; la tolerancia es por el registro
 # índice en el atlas JHU, eje y lado de los extremos que la fibra debe tocar, largo mínimo (mm)
 TRACTOS = {
     "CST_izq": (2, [("z", "bajo"), ("z", "alto")], 60),
@@ -129,6 +133,15 @@ def toca(sl_vox, region):
     return region[i[:, 0], i[:, 1], i[:, 2]]
 
 
+def recorrido_mm(sl, sl_vox, region):
+    """Milímetros de la fibra que quedan dentro de una región."""
+    if len(sl) < 2:
+        return 0.0
+    paso = np.linalg.norm(np.diff(np.asarray(sl), axis=0), axis=1)
+    d = toca(sl_vox, region)
+    return float((paso * (d[:-1] + d[1:].astype(float)) / 2).sum())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dwi", required=True); ap.add_argument("--bval", required=True); ap.add_argument("--bvec", required=True)
@@ -187,6 +200,10 @@ def main():
         nib.save(nib.Nifti1Image(hemi, ref.affine), S("hemisferios_mni.nii.gz"))
         sh(f"applywarp -i {S('hemisferios_mni')} -r {S('fa.nii.gz')} -w {S('mni2fa_warp')} -o {S('hemisferios_en_dwi')} --interp=nn")
     hemi = np.asanyarray(nib.load(S("hemisferios_en_dwi.nii.gz")).dataobj).astype(np.uint8)
+    if not os.path.exists(S("cerebelo_en_dwi.nii.gz")):
+        sh(f"fslroi {CEREBELO} {S('cerebelo_mni')} 1 1")
+        sh(f"applywarp -i {S('cerebelo_mni')} -r {S('fa.nii.gz')} -w {S('mni2fa_warp')} -o {S('cerebelo_en_dwi')} --interp=trilinear")
+    cerebelo = np.asanyarray(nib.load(S("cerebelo_en_dwi.nii.gz")).dataobj) > CEREBELO_PCT
     print("Atlas en difusión", flush=True)
 
     # CSD sobre b0 + la capa elegida (la más alta si no se indica).
@@ -219,7 +236,7 @@ def main():
     print("Registro b0 -> T1 listo", flush=True)
 
     inv_afin = np.linalg.inv(afin)
-    metricas = {"linea_media": {"tolerancia_mm": MEDIA_MM, "z_bulbo_mni": Z_BULBO}, "eddy": m_eddy, "capa_csd": capa, "orden_sh": orden, "voxel_dwi_mm": [round(float(z), 2) for z in img.header.get_zooms()[:3]],
+    metricas = {"linea_media": {"tolerancia_mm": MEDIA_MM, "z_bulbo_mni": Z_BULBO}, "cerebelo": {"prob_pct": CEREBELO_PCT, "tolerancia_mm": CEREBELO_MM}, "eddy": m_eddy, "capa_csd": capa, "orden_sh": orden, "voxel_dwi_mm": [round(float(z), 2) for z in img.header.get_zooms()[:3]],
                 "direcciones_csd": int((~b0s[sel]).sum()), "tractos": {}}
     rng = np.random.default_rng(42)
     for nombre, (idx, ext, largo_min) in TRACTOS.items():
@@ -243,7 +260,7 @@ def main():
         semillas = utils.seeds_from_mask(semilla, afin, density=a.densidad)
         fibras = Streamlines(LocalTracking(dg, alto, semillas, afin, step_size=1.0, max_cross=1, random_seed=7))
         fibras = Streamlines([s for s in fibras if length(s) >= largo_min])
-        buenas, cruzan = [], 0
+        buenas, cruzan, al_cerebelo = [], 0, 0
         for s in fibras:
             v = nib.affines.apply_affine(inv_afin, s)
             if toca(v, territorio).mean() < a.dentro:
@@ -251,8 +268,12 @@ def main():
             if toca(v, contra).any():
                 cruzan += 1
                 continue
-            if all(toca(v, r).any() for r in regiones):
-                buenas.append(s)
+            if not all(toca(v, r).any() for r in regiones):
+                continue
+            if nombre.startswith("CST") and recorrido_mm(s, v, cerebelo) > CEREBELO_MM:
+                al_cerebelo += 1
+                continue
+            buenas.append(s)
         if len(buenas) > a.max_fibras:
             buenas = [buenas[i] for i in rng.choice(len(buenas), a.max_fibras, replace=False)]
         buenas = Streamlines(buenas)
@@ -272,7 +293,7 @@ def main():
             v = np.clip(np.round(nib.affines.apply_affine(inv_afin, pts)).astype(int), 0, np.array(fa.shape) - 1)
             fa_med = round(float(fa[tuple(v.T)].mean()), 3)
         metricas["tractos"][nombre] = {"fibras": len(buenas), "candidatas": len(fibras), "semillas": int(len(semillas)),
-                                       "cruzan_linea_media": cruzan,
+                                       "cruzan_linea_media": cruzan, **({"entran_al_cerebelo": al_cerebelo} if nombre.startswith("CST") else {}),
                                        "largo_medio_mm": round(float(np.mean(length(buenas))), 1) if len(buenas) else None,
                                        "fa_media": fa_med, "vol_ml": round(float((dens > 0).sum()) * float(np.prod(t1i.header.get_zooms()[:3])) / 1000, 1)}
         print(nombre, metricas["tractos"][nombre], flush=True)

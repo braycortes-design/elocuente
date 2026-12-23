@@ -281,7 +281,7 @@ window.iniciarAtlas = function() {
     const haces = $("atlasHaces");
     haces.replaceChildren();
     if (!caso.regiones.length) {
-      haces.textContent = "Aquí verás qué vías revisar y cuáles requieren otra herramienta.";
+      haces.textContent = "Aquí verás qué vías revisar y con qué programa salen.";
       $("atlasNota").textContent = "Las sugerencias también dependen de los datos del caso y del tiempo disponible.";
       return;
     }
@@ -290,7 +290,7 @@ window.iniciarAtlas = function() {
       const zonas = h.regiones.filter(r => caso.regiones.includes(r));
       if (!zonas.length) continue;
       const externa = plan.dti.externos.includes(h);
-      const el = fila(h.nombre, externa ? "Evaluación externa" : "Disponible en Elocuente");
+      const el = fila(h.nombre, externa ? "Segunda opinión, DSI Studio" : "Elocuente y DSI Studio");
       el.dataset.haz = h.id;
       const codigo = document.createElement("b");
       codigo.textContent = h.id;
