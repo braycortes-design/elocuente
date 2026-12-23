@@ -63,11 +63,13 @@ async function main() {
   // Ajustes mediante los controles originales de la consola.
   await consola.locator('#aSujeto').fill('prueba');
   await consola.locator('#aSujeto').dispatchEvent('change');
+  await consola.locator('#irAjustes').click();
   await consola.locator('#aTr').fill('2');
   await consola.locator('#aTr').dispatchEvent('change');
   await consola.locator('#aInicio').selectOption('trigger');
   await consola.locator('#aResp').fill('12');
   await consola.locator('#aResp').dispatchEvent('change');
+  await consola.locator('#bFinAjustes').click();
   await consola.locator('#aSimular').check();
   await captura(consola, 'consola-inicio.png');
 

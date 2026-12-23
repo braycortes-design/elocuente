@@ -1,7 +1,7 @@
 /* El fondo del visor permanece oscuro en ambos temas para conservar el contraste de la malla. */
 #atlas { container-type: inline-size; margin-bottom: 18px; border-bottom: 1px solid var(--linea); }
 #atlas :is(select, button) {
-  min-height: 30px; border: 1px solid var(--linea); border-radius: 2px; background: var(--campo);
+  min-height: 30px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--campo);
   color: var(--texto); font: inherit; font-size: 14px; cursor: pointer; padding: 4px 8px;
 }
 #atlas button:is(:hover,[aria-pressed=true]), #atlas select:hover {
@@ -13,8 +13,8 @@
 .atlasBarra h2, #atlasPlan h2 { font-size: 17px; color: var(--texto); margin: 0 auto 0 0; }
 .atlasEscena {
   height: clamp(315px, min(49vh, 75cqw), 570px); position: relative; isolation: isolate;
-  background: radial-gradient(ellipse at 48% 42%, #293a40 0, #132026 47%, #0a1319 75%, #091016 100%);
-  border: 1px solid #26373d; overflow: hidden; user-select: none;
+  background: radial-gradient(ellipse at 48% 42%, #30465c 0, #1c2c3c 47%, #131f2c 75%, #0f1924 100%);
+  border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; user-select: none;
 }
 .atlasEscena::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;

@@ -312,7 +312,8 @@ window.iniciarAtlas = function() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") tamano(false); });
   $("atlasRevisar").onclick = () => {
     tamano(false);
-    document.querySelector(".cifras").scrollIntoView({block:"start"});
+    $("dSesion").open = true;
+    $("dSesion").scrollIntoView({block:"start"});
   };
   $("atlas").hidden = $("atlasPlan").hidden = false;
   return { cargar, resumir, estado, marca:puntoActivo };

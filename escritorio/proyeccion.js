@@ -16,8 +16,11 @@
     if (externos.some(m => String(m.id) === elegido)) destino.value = elegido;
     $("seleccion").hidden = !externos.length;
     $("bProyectar").disabled = !externos.length;
-    aviso(externos.length ? "" : "Para proyectar, extiende el escritorio al segundo monitor. Puedes ensayar aquí con «Abrir en ventana».");
+    $("bProyectar").hidden = !externos.length;
+    aviso(externos.length ? "" : "Para proyectar, conecta el segundo monitor y extiende el escritorio.");
+    pintarConexion();
   }
+  hayProyector = () => !!destino.options.length;
   // La pantalla completa la pone el sistema, no la página: hay que decírselo a la ventana del paciente.
   let activa = false;
   const contar = () => enviar({ t: "proyectada", valor: activa });

@@ -17,7 +17,7 @@ parent.estadoSpark.then(window.estadoPersonal);
 window.apiTopografia = async (ruta, { method, body } = {}) => {
   const estado = await parent.estadoSpark;
   if (!estado?.personal || !estado.salud)
-    throw new Error("Revisa Tailscale y conecta la Spark personal desde Postproceso.");
+    throw new Error("Revisa Tailscale y conecta la Spark personal desde Resultados.");
   const r = await fetch(ruta, {method, body, cache:"no-store", headers:{"X-Bytes": String(body?.size || 0)}});
   const datos = await r.json().catch(() => null);
   if (!r.ok || !datos) throw new Error(datos?.error || "No se recibió respuesta de la Spark.");
@@ -46,7 +46,7 @@ window.aplicarTopografia = async ({hemisferio, regiones, procedencia}) => {
   const selector = $("misProtocolos"), dialogo = $("dialogoPlan"), titulo = $("tituloPlan");
   let planes = JSON.parse(localStorage.getItem(clave) || "[]");
   function listar(id = "") {
-    selector.replaceChildren(new Option("Mis protocolos", ""));
+    selector.replaceChildren(new Option("Mis protocolos", "")); selector.hidden = !planes.length;
     for (const p of planes) selector.add(new Option(p.nombre, p.id));
     selector.value = id;
     $("borrarPlan").disabled = !id;

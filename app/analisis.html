@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elocuente · análisis</title>
+<title>Elocuente, resultados</title>
 <link rel="stylesheet" href="fuentes/atkinson.css">
+<link rel="stylesheet" href="fuentes/hanken.css">
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
 <link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
 <script src="marca.js" defer></script>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
+  body { margin: 0; font-family: var(--letra); background: var(--fondo); color: var(--texto); font-size: 15px; }
   input, select, button { font-family: inherit; }
   header { display: flex; align-items: baseline; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--linea); background: var(--panel); }
   header h1 { margin: 0; font-size: 19px; font-weight: 700; }
@@ -91,27 +92,47 @@
   #visor { width: 100%; height: 78vh; border: 1px solid var(--linea); border-radius: 8px; background: #000; display: block; }
   .vacio { color: var(--tenue); max-width: 560px; line-height: 1.5; }
   @media (prefers-reduced-motion: reduce) { li.corriendo .nodo::after { animation: none; opacity: .5; } ol.etapas li::after, .barra i { transition: none; } }
+  @media screen {
+    main { grid-template-columns: clamp(370px, 34vw, 470px) minmax(0, 1fr); }
+    section.izq { grid-row: 1 / 3; border: 0; border-right: 1px solid var(--linea); padding: 8px 22px 30px; }
+    section:last-of-type { padding: 30px clamp(22px, 3vw, 48px); }
+  }
+  .bloque { border-top: 1px solid var(--linea); padding-top: 20px; margin-top: 22px; } #servidor + .bloque { margin-top: 0; }
+  .izq h2 { font-size: 17px; font-weight: 700; color: var(--texto); margin-bottom: 12px; }
+  #servidor { border: 0; } #servidor > summary { font-weight: 400; } #srvEstado { font-size: 15px; }
+  .izq details.pliegue { margin-top: 12px; } .izq #servidor { margin-top: 0; }
+  label.c { font-size: 15px; } label.c :is(input[type=text], input[type=password], input[type=number], select) { min-height: 40px; font-size: 15px; }
+  .serie { background: none; border: 0; border-top: 1px solid var(--linea); border-radius: 0; padding: 14px 0 12px; margin: 0; }
+  .serie .cab b { font-size: 16px; } .serie .cab .q { font-size: 14px; color: var(--tenue); } .serie .sub, .desemp, .elegir { font-size: 14px; }
+  .serie .cab input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+  select.dom, .desemp select { font-size: 14px; min-height: 32px; border-radius: 3px; color: var(--tenue); }
 </style>
+<link rel="stylesheet" href="base.css">
 </head>
 <body>
 <header>
-  <h1 data-marca>Elocuente</h1><span class="seccion">Análisis del caso</span>
-  <a href="index.html">Volver a la consola</a>
-  <div class="der"><span id="srvEstado" class="no">Servidor: <b>sin conectar</b></span><button class="tema" id="bTema"></button></div>
+  <h1 data-marca>Elocuente</h1>
+  <nav aria-label="Secciones">
+    <a href="copiloto.html" target="copiloto">Planear</a>
+    <a href="index.html" target="consola">Sesión</a>
+    <a href="analisis.html" aria-current="page">Resultados</a>
+  </nav>
+  <div class="lat"><button class="tema" id="bTema"></button></div>
 </header>
 <main>
   <section class="izq">
-    <div class="bloque">
-      <h2>Servidor de análisis</h2>
+    <details class="pliegue" id="servidor">
+      <summary><span id="srvEstado" class="no">Servidor: <b>sin conectar</b></span></summary>
       <label class="c">Dirección <input type="text" id="srvUrl" placeholder="http://servidor:8790" spellcheck="false"></label>
       <label class="c">Clave <input type="password" id="srvClave" autocomplete="off"></label>
       <div class="fila"><button class="b" id="bConectar">Conectar</button><span class="nota" id="srvNota"></span></div>
-    </div>
+    </details>
 
     <div class="bloque">
       <h2>Caso</h2>
       <label class="c">Código <input type="text" id="etiqueta" maxlength="24" placeholder="VOL01" spellcheck="false"></label>
-      <p class="nota">Usa un código, no el nombre del paciente: es lo que queda en el reporte y en las series DICOM.</p>
+      <p class="nota">Usa un código, no el nombre. Es lo que queda en el reporte.</p>
+      <details class="pliegue"><summary>Más datos del caso <span class="q">opcional</span></summary>
       <label class="c">Indicación <input type="text" id="indicacion" maxlength="200" placeholder="p. ej. glioma frontal izquierdo, ¿Broca?"></label>
       <label class="c">Mano dominante <select id="mano"><option value="">sin registrar</option><option>diestro</option><option>zurdo</option><option>ambidiestro</option></select></label>
       <label class="c">Estímulos <span><input type="checkbox" id="estimulos"> se comprobó que los ve y los oye dentro del equipo</span></label>
@@ -120,37 +141,35 @@
         <option value="impares_pares">impares, luego pares</option><option value="pares_impares">pares, luego impares</option></select></label>
       <label class="c">Multibanda <input type="number" id="multibanda" min="1" max="8" value="1"></label>
       <p class="nota">Del ExamCard (slice scan order, un solo paquete). Philips no lo guarda en el DICOM; sin él no se corrige el tiempo de corte y el reporte lo dice.</p>
+      </details>
     </div>
 
     <div class="bloque">
       <h2>Corridas</h2>
       <div id="corridas"></div>
-      <p class="nota" id="sinCorridas" hidden>Aún no hay corridas en este navegador. Termina una en la consola, o usa el caso de demostración.</p>
+      <p class="nota" id="sinCorridas" hidden>Aún no hay corridas en este navegador. Termina una en Sesión o usa el caso de demostración.</p>
       <div class="fila"><button class="b chico" id="bLimpiar">Quitar corridas viejas</button></div>
     </div>
 
     <div class="bloque">
-      <h2>Anatomía, difusión y lesión</h2>
-      <div class="serie" id="sT1"><div class="cab"><b>T1 3D</b><span class="dom">obligatorio</span></div><div class="elegir" data-rol="t1"></div></div>
-      <div class="serie" id="sDwi"><div class="cab"><b>Difusión</b><span class="dom">opcional</span></div><div class="elegir" data-rol="dwi"></div>
+      <h2>Imágenes del paciente</h2>
+      <div class="serie" id="sT1"><div class="cab"><b>T1 3D</b></div><div class="elegir" data-rol="t1"></div></div>
+      <details class="pliegue" id="masSeries"><summary>Difusión, lesión y otras <span class="q" id="rSeries">opcional</span></summary>
+      <div class="serie" id="sDwi"><div class="cab"><b>Difusión</b><span class="q">para los tractos</span></div><div class="elegir" data-rol="dwi"></div>
         <p class="nota">Carpeta DICOM, o el NIfTI con su .bval y .bvec. Sin difusión el reporte sale sin tractos.</p></div>
-      <div class="serie" id="sLesion"><div class="cab"><b>Lesión</b><span class="dom">opcional · bisturí virtual</span></div><div class="elegir" data-rol="lesion"></div>
+      <div class="serie" id="sLesion"><div class="cab"><b>Lesión</b><span class="q">para medir márgenes</span></div><div class="elegir" data-rol="lesion"></div>
         <p class="nota">Máscara de la lesión en NIfTI, dibujada sobre el T1 de este estudio (ITK-SNAP, 3D Slicer). Con ella el reporte mide el margen a cada activación y haz; sin ella, el bisturí mide sólo en vivo desde la cruz del visor.</p></div>
-      <div class="serie" id="sFlair"><div class="cab"><b>FLAIR 3D</b><span class="dom">opcional · lesión automática</span></div><div class="elegir" data-rol="flair"></div>
+      <div class="serie" id="sFlair"><div class="cab"><b>FLAIR 3D</b><span class="q">lesión automática</span></div><div class="elegir" data-rol="flair"></div>
         <p class="nota">Si no subes una lesión dibujada, Elocuente hace un borrador desde el FLAIR (sirve para gliomas y edema; el reporte lo marca como borrador).</p></div>
-      <div class="serie" id="sInv"><div class="cab"><b>BOLD con fase invertida</b><span class="dom">opcional · distorsión</span></div><div class="elegir" data-rol="bold_inverso"></div>
+      <div class="serie" id="sInv"><div class="cab"><b>BOLD con fase invertida</b><span class="q">corrige distorsión</span></div><div class="elegir" data-rol="bold_inverso"></div>
         <p class="nota">3 a 5 dinámicas con la codificación de fase al revés y los mismos parámetros del BOLD. Con ellas se corrige la distorsión del EPI, como pide la OHBM.</p></div>
-    </div>
-
-    <div class="bloque">
-      <div class="fila"><button class="b prim" id="bAnalizar" disabled>Analizar</button><button class="b" id="bDemo" hidden>Caso de demostración</button></div>
-      <p class="nota" id="faltan"></p>
+      </details>
     </div>
   </section>
 
   <section>
     <div class="titular"><span id="girando" hidden></span><h3 id="tit">Listo para analizar</h3><span class="reloj" id="reloj"></span></div>
-    <div id="subTit">Elige las series del caso y pulsa «Analizar». Las series pesadas se quedan en el servidor; aquí sólo ves el avance.</div>
+    <div id="subTit">Elige las imágenes de cada corrida y el T1. Aquí verás el avance y después el reporte.</div>
     <div class="barra" id="barra" hidden><i></i></div>
     <ol class="etapas" id="etapas"></ol>
     <div id="fin" hidden>
@@ -163,6 +182,12 @@
     </div>
     <iframe id="visor" title="Reporte del caso" hidden></iframe>
   </section>
+
+  <div class="pie">
+    <div class="donde" role="status"><div id="estadoAnalisis"></div><div id="faltan"></div></div>
+    <button class="b quieto" id="bDemo" hidden>Caso de demostración</button>
+    <button class="b prim" id="bAnalizar" disabled>Analizar</button>
+  </div>
 </main>
 
 <script>
@@ -190,11 +215,11 @@ async function conectar() {
     localStorage.setItem(CLAVE_SRV, JSON.stringify({ url: base(), clave: $("srvClave").value }));
     $("srvEstado").className = "ok"; $("srvEstado").innerHTML = "Servidor: <b>conectado</b>";
     $("srvNota").textContent = salud.ocupado ? `Ocupado: ${salud.en_cola} caso(s) en cola` : "Libre";
-    $("bDemo").hidden = !salud.demo;
+    $("bDemo").hidden = !salud.demo; $("servidor").open = false;
   } catch (e) {
     salud = null; $("srvEstado").className = "no"; $("srvEstado").innerHTML = "Servidor: <b>sin conectar</b>";
     $("srvNota").textContent = e.message === "clave incorrecta" ? "Clave incorrecta." : "No responde. Revisa la dirección y que el servidor esté corriendo.";
-    $("bDemo").hidden = true;
+    $("bDemo").hidden = true; $("servidor").open = true;
   }
   revisar();
 }
@@ -204,18 +229,21 @@ $("bConectar").onclick = conectar;
 const corridas = JSON.parse(localStorage.getItem(CLAVE_CORRIDAS) || "[]");
 const elegidos = {};   // rol → File[]
 function pintarCorridas() {
-  const c = $("corridas"); c.innerHTML = "";
+  const c = $("corridas"), abiertas = new Set([...c.querySelectorAll("details[open]")].map((x) => x.dataset.fecha)); c.innerHTML = "";
   $("sinCorridas").hidden = corridas.length > 0;
   corridas.forEach((r, i) => {
     const d = document.createElement("div");
     d.className = "serie" + (r.usar === false ? " off" : "");
     const fecha = new Date(r.fecha).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    d.innerHTML = `<div class="cab"><input type="checkbox" ${r.usar === false ? "" : "checked"} aria-label="Usar esta corrida"><b></b><select class="dom ${r.dominio}" aria-label="Tipo de tarea">${["lenguaje", "motor", "visual", "reposo"].map((x) => `<option ${x === r.dominio ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+    d.innerHTML = `<div class="cab"><input type="checkbox" ${r.usar === false ? "" : "checked"} aria-label="Usar esta corrida"><b></b><select class="dom" aria-label="Tipo de tarea">${["lenguaje", "motor", "visual", "reposo"].map((x) => `<option ${x === r.dominio ? "selected" : ""}>${x}</option>`).join("")}</select></div>
       <div class="sub">${fecha} · TR ${r.tr} s${r.tr_medido ? " (medido)" : ""} · ${r.triggers} triggers${r.simulada ? " · simulación" : ""}${r.abortado ? " · detenida" : ""}</div><div class="sub botonera" hidden></div>
+      <div class="elegir" data-rol="bold${i}"></div>
+      <details class="mas"${abiertas.has(r.fecha) ? " open" : ""}><summary>Desempeño${r.dominio === "reposo" ? "" : " y fisiología"}</summary>
       <div class="desemp"${r.dominio === "reposo" ? " hidden" : ""}><label><input type="checkbox" class="entr" ${r.entrenado ? "checked" : ""}> entrenado antes</label>
         <label>¿Hizo la tarea? <select class="hizo"><option value="">sin registrar</option>${[["si", "sí"], ["parcial", "parcial"], ["no", "no"]].map(([v, t]) => `<option value="${v}" ${r.hizo_tarea === v ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-      <div class="elegir" data-rol="bold${i}"></div>${r.dominio === "reposo" ? "" : `
-      <div class="sub">SCANPHYSLOG (opcional, para RETROICOR)</div><div class="elegir" data-rol="physlog${i}"></div>`}`;
+      ${r.dominio === "reposo" ? "" : `
+      <div class="sub">SCANPHYSLOG (opcional, para RETROICOR)</div><div class="elegir" data-rol="physlog${i}"></div>`}</details>`;
+    d.querySelector("details").dataset.fecha = r.fecha;
     d.querySelector("b").textContent = r.nombre;
     d.querySelector("input").onchange = (e) => { r.usar = e.target.checked; guardarCorridas(); pintarCorridas(); };
     d.querySelector("select.dom").onchange = (e) => { r.dominio = e.target.value; guardarCorridas(); pintarCorridas(); };
@@ -233,7 +261,7 @@ if (corridas[0]?.sujeto) $("etiqueta").value = corridas[0].sujeto.replace(/[^A-Z
 
 function armarSelector(el) {
   const rol = el.dataset.rol;
-  el.innerHTML = `<button class="b chico" data-k="dir">Carpeta DICOM</button><button class="b chico" data-k="arch">Archivos</button><span class="que"></span>
+  el.innerHTML = `<button class="b chico" data-k="dir">Elegir carpeta</button><button class="b chico" data-k="arch">Elegir archivos</button><span class="que"></span>
     <input type="file" data-k="dir" webkitdirectory hidden><input type="file" data-k="arch" multiple accept=".nii,.gz,.zip,.bval,.bvec,.json,.dcm,.log" hidden>`;
   el.querySelectorAll("button").forEach((b) => (b.onclick = () => el.querySelector(`input[data-k=${b.dataset.k}]`).click()));
   el.querySelectorAll("input").forEach((inp) => (inp.onchange = () => { elegidos[rol] = [...inp.files]; mostrar(el, rol); revisar(); }));
@@ -253,7 +281,11 @@ function revisar() {
   if (!usadas().length) falta.push("al menos una corrida");
   usadas().forEach(({ r, i }) => { if (!elegidos["bold" + i]?.length) falta.push(`el BOLD de «${r.nombre}»`); });
   if (!elegidos.t1?.length) falta.push("el T1");
-  $("faltan").textContent = falta.length ? "Falta: " + falta.join(", ") + "." : "";
+  // Lo primero que falta va en grande; el resto, abajo.
+  const TIT = { "conectar con el servidor": "Conecta el servidor", "al menos una corrida": "Hace falta una corrida", "el T1": "Elige el T1" };
+  $("estadoAnalisis").textContent = ocupado ? "Analizando" : !falta.length ? "Listo para analizar" : TIT[falta[0]] || "Elige " + falta[0];
+  $("faltan").textContent = ocupado ? "Puedes seguir en otra sección." : falta.length > 1 ? "También falta " + falta.slice(1).join(", ") + "." : falta.length ? "Es lo único que falta." : "Se usarán las corridas marcadas.";
+  const op = ["dwi", "lesion", "flair", "bold_inverso"].filter((k) => elegidos[k]?.length).length; $("rSeries").textContent = op ? (op === 1 ? "1 elegida" : op + " elegidas") : "opcional";
   $("bAnalizar").disabled = !!falta.length || ocupado;
 }
 
@@ -386,7 +418,7 @@ function terminar(e) {
 
 // ---------- arranque ----------
 pintarCorridas();
-if (base() && $("srvClave").value) conectar(); else revisar();
+if (base() && $("srvClave").value) conectar(); else { $("servidor").open = true; revisar(); }
 const enUrl = new URLSearchParams(location.search).get("caso");
 if (enUrl && /^[0-9a-f]{16}$/.test(enUrl)) { caso = enUrl; ocupado = true; seguir(); }
 </script>

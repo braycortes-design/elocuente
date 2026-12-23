@@ -9,6 +9,7 @@ function controlesServidor() {
   $("bConectar").hidden = !!salud;
   $("bConectar").disabled = conectando || ocupado;
   $("bPersonal").disabled = conectando || ocupado;
+  $("servidor").classList.toggle("conectado", !!salud);
   $("bDesconectar").hidden = !salud;
   $("bDesconectar").disabled = ocupado;
   $("bDemo").hidden = !salud?.demo;
@@ -45,7 +46,6 @@ function resumen() {
   for (const [rol, nombre] of Object.entries({ dwi: "Difusión", lesion: "Lesión", flair: "FLAIR", bold_inverso: "Fase invertida" }))
     if (elegidos[rol]?.length) fila(nombre, elegidos[rol]);
 }
-$("verSeries").onclick = () => $("corridas").parentElement.scrollIntoView({ block: "start" });
 $("volverParadigmas").onclick = () => parent.document.getElementById("irParadigmas").click();
 async function api(ruta, opt = {}) {
   if (!salud) throw new Error("Conecta el servidor para continuar.");
@@ -70,7 +70,7 @@ $("bConectar").onclick = async () => {
     $("srvUrl").value = estado.origen;
     localStorage.setItem("direccion_analisis", estado.origen);
     $("srvEstado").className = "ok";
-    $("srvEstado").textContent = "Servidor conectado";
+    $("srvEstado").textContent = "Servidor conectado"; $("servidor").open = false;
     $("srvNota").textContent = salud.ocupado ? "Servidor ocupado" : "Disponible";
   } catch { $("srvNota").textContent = "No se pudo conectar."; }
   finally { $("srvClave").value = ""; conectando = false; revisar(); }
@@ -90,7 +90,7 @@ $("bDesconectar").onclick = async () => {
   $("srvEstado").textContent = "Sin conexión";
   $("srvNota").textContent = "";
   $("fin").hidden = true;
-  caso = null;
+  caso = null; $("servidor").open = true;
   revisar();
 };
 $("srvClave").addEventListener("keydown", e => { if (e.key === "Enter") $("bConectar").click(); });
@@ -112,7 +112,7 @@ async function estadoInicial(promesa) {
     $("srvEstado").className = "ok";
     $("srvEstado").textContent = "Spark conectada";
     $("srvNota").textContent = salud.ocupado ? "Servidor ocupado" : "Mac vinculada";
-  } finally { conectando = false; revisar(); }
+  } finally { conectando = false; $("servidor").open = !salud; revisar(); }
 }
 $("bPersonal").onclick = () => estadoInicial(parent.conectarSpark());
 window.addEventListener("load", () => estadoInicial(parent.estadoSpark));

@@ -21,7 +21,7 @@ async function main() {
   w.on('pageerror',e=>errores.push(e.message));
   await w.locator('#irProtocolo').click();
   const f=w.frameLocator('#protocolo');
-  await f.locator('#bDemo3D').click();
+  await f.locator('#menuPlan > summary').click(); await f.locator('#bDemo3D').click();
   const lienzo=f.locator('#v3Canvas');
   await expect(lienzo).toBeVisible();
   await expect(f.locator('#v3Titulo')).toContainText('simulada');

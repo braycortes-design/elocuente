@@ -77,7 +77,9 @@ with sync_playwright() as p:
 
     def correr(programado, real, n):
         c.evaluate("t => { $('aTr').value = t; $('aTr').dispatchEvent(new Event('change')); }", programado)
-        q.wait_for_function("t => estado === 'listo' && Number(aj.tr) === t", arg=programado); c.click("#bArmar"); q.wait_for_function("estado === 'armado'"); c.evaluate(PULSOS, [real, n])
+        q.wait_for_function("t => estado === 'listo' && Number(aj.tr) === t", arg=programado)
+        if c.is_visible("#bRepetir") or c.evaluate("!!fin"): c.click("#bSiguiente")  # «Repetir la tarea»
+        c.click("#bArmar"); q.wait_for_function("estado === 'armado'"); c.evaluate(PULSOS, [real, n])
 
     def terminar():
         c.wait_for_function("ultimoEstado.estado === 'terminado' && !$('descargas').hidden", timeout=15000)
@@ -129,7 +131,7 @@ with sync_playwright() as p:
     d, u, txt = terminar(); revisar("Queda como elegido por el técnico", d["ajustes"]["tr"] == 1.1 and d["tr_en_vivo"]["origen"] == "elegido por el técnico" and u["tr_medido"] is False, [d["tr_en_vivo"], u["tr_medido"]])
 
     # ---- probador ----
-    c.click("#bPrueba"); c.evaluate("() => { for (let i = 0; i < 6; i++) anotarPrueba({tipo:'trigger'}, 1.79e12 + i * 2500); }")
+    c.click("#irAjustes"); c.click("#bPrueba"); c.evaluate("() => { for (let i = 0; i < 6; i++) anotarPrueba({tipo:'trigger'}, 1.79e12 + i * 2500); }")
     revisar("El probador ofrece usar el TR que llega", c.inner_text("#pUsarTr") == "Usar 2.5 s" and c.inner_text("#pN") == "6" and "2.5 s" in c.inner_text("#pVeredicto"), c.inner_text("#pVeredicto"))
     if CAP: c.screenshot(path=str(CAP / "tr_4_probador.png"))
     c.click("#pUsarTr"); revisar("Y con un clic queda bien", c.input_value("#aTr") == "2.5" and c.get_attribute("#pVeredicto", "class") == "ok" and c.is_hidden("#pUsarTr"), c.inner_text("#pVeredicto"))

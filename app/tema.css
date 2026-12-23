@@ -1,31 +1,39 @@
-/* Tema compartido de la consola y el copiloto. Oscuro por defecto: en el cuarto de control la luz
-   de la pantalla molesta y deslumbra al mirar hacia el resonador. «Claro» queda como opción. */
+/* Tema compartido. De noche es azul profundo, no negro: el fondo, los paneles y los campos se distinguen entre sí y
+   la pantalla no deslumbra en el cuarto de control. «Claro» es blanco frío. Contraste de texto ≥ 4.5:1 en ambos.
+   El turquesa es sólo para actuar y elegir. Azul, violeta y ámbar dicen de qué es la tarea: motora, de lenguaje o visual. */
 :root {
-  --fondo: #101417; --panel: #161b1f; --campo: #1c2227; --linea: #2b343a; --sutil: #232a30;
-  --texto: #e4e8ea; --tenue: #8e989e; --hover: #232b31; --borde-fuerte: #4c5960;
-  /* En oscuro el acento es claro: los botones llevan texto casi negro (5.9:1) y al pasar el ratón se aclaran. */
-  --acento: #3a9ea3; --acento-osc: #52b4b9; --texto-acento: #071416;
-  --alerta: #e88a5f; --ok: #72c06c; --medio: #d6b350; --sel: #3a3322; --oro: #caa64c;
-  --pista: #232b31; --contraste: #f0f2f3; --separador: rgba(0, 0, 0, .5);
-  --grupo: #14191c; --grupo-borde: #3d474e; --chip: #242c32; --asa: #5f6b72;
-  --chip-azul: #17292b; --chip-azul-borde: #2b4a4d;
-  --c-reposo: #4a5359; --c-control: #6e777d;
-  --marca-haz: #4fb3b8; --marca-barra: #e4e8ea; --marca-nodo: #f0a23c; --marca-anillo: var(--panel);
+  --letra: "Hanken", "Atkinson", system-ui, sans-serif; --radio: 6px;
+  --fondo: #17222f; --panel: #1f2d3d; --campo: #2a3b4e; --linea: #34475c; --sutil: #2b3d50;
+  --texto: #eef4f9; --tenue: #a9bacb; --hover: #2c3f54; --borde-fuerte: #6c8299;
+  --acento: #33d0c4; --acento-osc: #5fe0d6; --texto-acento: #04211f; --elegida: #24425f;
+  --alerta: #ff8d92; --ok: #74d79a; --medio: #f0c060; --sel: #24425f; --oro: #f0c060;
+  --pie: #173f46; --pie-borde: #26616a; --pie-espera: #46391c; --pie-corre: #17394f;
+  --pista: #2b3d50; --contraste: #ffffff; --separador: rgba(23, 34, 47, .75);
+  --grupo: #1c2937; --grupo-borde: #4a6078; --chip: #2a3b4e; --asa: #7f95aa;
+  --chip-azul: #1c3b47; --chip-azul-borde: #2c5a68;
+  --d-motor: #5aa0ff; --d-lenguaje: #b98cf0; --d-visual: #f0b04a; --d-reposo: #8fa3b6; --d-4: #33d0c4; --d-5: #f28bb0; --d-6: #9fd06a;
+  --c-reposo: #3f546a; --c-control: #7389a0;
+  --marca-haz: #33d0c4; --marca-barra: #eef4f9; --marca-nodo: #ffb24d; --marca-anillo: var(--panel);
   color-scheme: dark;
 }
 :root[data-tema="claro"] {
-  --fondo: #f3f1ec; --panel: #fbfaf7; --campo: #ffffff; --linea: #dcd7cd; --sutil: #ebe7df;
-  --texto: #1f2320; --tenue: #6b6e68; --hover: #e9e5dc; --borde-fuerte: #b9b2a4;
-  --acento: #2f6f73; --acento-osc: #24585b; --texto-acento: #ffffff;
-  --alerta: #a5542d; --ok: #3f7a3a; --medio: #9a7b1e; --sel: #fff3d6; --oro: #c9a64b;
-  --pista: #e6e2d9; --contraste: #111111; --separador: rgba(255, 255, 255, .6);
-  --grupo: #f7f5f0; --grupo-borde: #bdb6a8; --chip: #f1eee7; --asa: #a8a295;
-  --chip-azul: #eef3f2; --chip-azul-borde: #cfe0de;
-  --c-reposo: #c9c4bb; --c-control: #a39d90;
-  --marca-haz: #2f6f73; --marca-barra: #1f2320; --marca-nodo: #c06f0e;
+  --fondo: #eef3f8; --panel: #ffffff; --campo: #ffffff; --linea: #d3dee8; --sutil: #e2eaf2;
+  --texto: #13212e; --tenue: #4f6274; --hover: #e6eef6; --borde-fuerte: #778da1;
+  --acento: #0a7a74; --acento-osc: #075f5a; --texto-acento: #ffffff; --elegida: #dfeafc;
+  --alerta: #b9283f; --ok: #18703e; --medio: #8a5a00; --sel: #dfeafc; --oro: #b98a1c;
+  --pie: #d8f1ee; --pie-borde: #a8dad4; --pie-espera: #fcefcf; --pie-corre: #dcebfb;
+  --pista: #dce6ef; --contraste: #000000; --separador: rgba(255, 255, 255, .85);
+  --grupo: #f6f9fc; --grupo-borde: #b4c4d3; --chip: #e6eef6; --asa: #8499ac;
+  --chip-azul: #e3f4f2; --chip-azul-borde: #b5ddd8;
+  --d-motor: #2a6fd6; --d-lenguaje: #7d4bc9; --d-visual: #b36a00; --d-reposo: #6d8296; --d-4: #0a7a74; --d-5: #b83a6e; --d-6: #4f7d1e;
+  --c-reposo: #c3d0dc; --c-control: #8a9cae;
+  --marca-haz: #0a7a74; --marca-barra: #13212e; --marca-nodo: #d97a08;
   color-scheme: light;
 }
-button.tema { font: inherit; font-size: 13px; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--texto); cursor: pointer; }
+/* De qué es la tarea: un cuadrito igual al de la leyenda de los bloques. */
+[data-dominio=motor] { --d: var(--d-motor); } [data-dominio=lenguaje] { --d: var(--d-lenguaje); }
+[data-dominio=visual] { --d: var(--d-visual); } [data-dominio=reposo] { --d: var(--d-reposo); }
+button.tema { font: inherit; font-size: 13px; padding: 5px 9px; border-radius: var(--radio); border: 1px solid var(--linea); background: var(--campo); color: var(--texto); cursor: pointer; }
 button.tema:hover { border-color: var(--borde-fuerte); }
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 /* El atributo hidden debe ganar a cualquier display de componente (.fila es flex). */

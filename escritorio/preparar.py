@@ -18,20 +18,17 @@ def cambiar(texto, patron, valor):
 
 def consola(texto):
     # Se comparten con el navegador el editor, la sincronización y el registro.
-    texto = cambiar(texto, r'(?s)  <a href="copiloto.html".*?</a>\s*<a href="analisis.html".*?</a>',
-                    """  <nav aria-label="Secciones">
-    <button id="irProtocolo" data-vista="protocolo">Prequirúrgico</button>
-    <button id="irParadigmas" data-vista="paradigmas" aria-current="page">Paradigmas</button>
-    <button id="irPostproceso" data-vista="postproceso">Postproceso</button>
+    texto = cambiar(texto, r'(?s)<nav aria-label="Secciones">.*?</nav>', """<nav aria-label="Secciones">
+    <button id="irProtocolo" data-vista="protocolo">Planear</button>
+    <button id="irParadigmas" data-vista="paradigmas" aria-current="page">Sesión</button>
+    <button id="irPostproceso" data-vista="postproceso">Resultados</button>
   </nav>""")
     texto = cambiar(texto, r'(?m)^.*<a href="analisis.html".*$',
-                    '    `<p><button class="b" id="abrirPost">Revisar corridas en Postproceso</button></p>` +')
+                    '    `<p><button class="b" id="abrirPost">Ver las corridas en Resultados</button></p>` +')
     texto = cambiar(texto, r'<main>', '<main id="paradigmas">')
     texto = cambiar(texto, r'</main>', """</main>
 <iframe hidden id="protocolo" title="Copiloto prequirúrgico"></iframe>
 <iframe hidden id="postproceso" title="Postproceso"></iframe>""")
-    texto = cambiar(texto, r'<span id="conexion".*?</span>', "")
-    texto = cambiar(texto, r'<div id="estadoTxt">', '<div id="conexion" class="no"></div><div id="estadoTxt">')
     texto = cambiar(texto, r'(?s)<details id="ayudaInstalacion">.*?</details>', "")
     texto = cambiar(texto, r'(?m)^.*rel="manifest".*$', "")
     texto = cambiar(texto, r'<script src="instalacion.js" defer></script>', "")
@@ -39,75 +36,54 @@ def consola(texto):
     texto = cambiar(texto, r'(?s)// ---------- splash .*?(?=// ---------- arranque)',
                     (AQUI / "arranque.js").read_text() + "\n")
     texto = cambiar(texto, r'</h1>', '</h1>\n  <span class="firma">by RadCortex</span>')
-    texto = cambiar(texto, r'(?m)^.*<div id="avisoBase".*$', "")
-    texto = cambiar(texto, r'<div class="pestanas">', """<div id="avisoBase" hidden>
-      <h2>Instrucciones para el paciente</h2>
-      <button class="b chico" id="bDuplicar2">Duplicar y editar</button>
-      <p id="consigna"></p>
-    </div>
-    <div class="pestanas">""")
-    texto = cambiar(texto, r'\$\("avisoBase"\).hidden = !p.base;',
-                    '$("avisoBase").hidden = !p.base; $("consigna").textContent = p.instrucciones || "";')
     texto = cambiar(texto, r'cambiarPestana\("editor"\); montarEditor\(\); pintarTodo\(\); pintarConexion\(\);',
                     'cambiarPestana(actual().base ? "tabla" : "editor"); montarEditor(); pintarTodo(); pintarConexion();')
-    texto = cambiar(texto, r'dinámicas a programar en el Philips', 'dinámicas según el TR')
-    texto = cambiar(texto, r'(?s)<h2>Corrida</h2>.*?(?=<div class="fila" id="filaCompleta")',
-        """<h2>Pantalla del paciente</h2>
-    <label id="seleccion" hidden>Proyector<select id="destino"></select></label>
-    <div class="fila">
-      <button class="b prim" id="bProyectar" disabled>Proyectar</button>
-      <button class="b" id="bAbrir">Abrir en ventana</button>
-    </div>
-    """)
+    texto = cambiar(texto, r'(?s)<!-- monitores del navegador -->.*?<!-- fin de monitores -->',
+        """<label id="seleccion" hidden>Proyector<select id="destino"></select></label>
+      <div class="fila">
+        <button class="b" id="bProyectar" disabled>Proyectar</button>
+        <button class="b" id="bAbrir">Abrir en ventana</button>
+      </div>""")
     texto = cambiar(texto, r'(?s)// ---------- proyección sin arrastrar ventanas.*?(?=window.addEventListener\("message")', "")
     texto = cambiar(texto, r'(?s)let cast = null;.*?(?=function cargarEnPantalla)',
                     'const castActiva = () => false;\nfunction enviar(m) { if (pac && !pac.closed) pac.postMessage(m, location.origin); }\n')
     texto = cambiar(texto, r'(?m)^.*src="paradigmas_clinicos.js".*$',
                     '<script src="paradigmas_clinicos.js"></script>\n<script src="ensayos.js"></script>')
-    texto = cambiar(texto, r'ej = base\(\).filter\(\(p\) => !p.clinico\);', """ej = base().filter((p) => !p.clinico && !p.ensayo);
-  l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Ensayos fuera del resonador</div>');
-  base().filter(p => p.ensayo).forEach(p => l.appendChild(boton(p)));""")
     texto = texto.replace("en este navegador", "en este equipo").replace("Sin pantalla", "Sin proyección")
     return cambiar(texto, r'</body>', '<script src="proyeccion.js"></script>\n<script src="suite.js"></script>\n</body>')
 
 
 def modulo(html, pagina):
     html = cambiar(html, r'</head>', '<link rel="stylesheet" href="modulos.css">\n<link rel="stylesheet" href="estudio3d.css"><link rel="stylesheet" href="revision_rm.css">\n</head>')
-    html = cambiar(html, r'(?s)<header>.*?<div class="der">', '<header><div class="der">')
-    html = cambiar(html, r'<header><div class="der">', '<header><div class="der"><button class="b chico" id="bDemo3D" title="Estudio público con lesión simulada">Demo 3D</button>')
+    # El encabezado es el de la ventana; aquí sólo queda el botón de tema, que la página usa por dentro.
+    html = cambiar(html, r'(?s)<header>.*?</header>', '<button class="tema" id="bTema" hidden></button>')
     html = cambiar(html, r'</body>', '<script src="motor_3d.js"></script>\n<script src="estudio3d.js"></script><script src="revision_rm.js"></script>\n</body>')
     if pagina == "copiloto":
         html = cambiar(html, r'</head>', '<link rel="stylesheet" href="topografia.css">\n</head>')
-        html = cambiar(html, r'<section id="centro">', '<section id="centro">\n    <div id="topografia"></div>')
-        html = cambiar(html, r'<header>', '<header><span id="sparkPersonal" role="status" hidden></span>')
+        html = cambiar(html, r'<!-- rm previa -->', '<div id="topografia"></div><p id="sparkPersonal" role="status" hidden></p>')
         html = cambiar(html, r'</body>', '<script src="topografia.js"></script>\n</body>')
         html = cambiar(html, r'(?s)function ajustesConsola\(tr\).*?(?=async function crearEnsayo)',
                        (AQUI / "protocolos.js").read_text() + "\n")
-        html = cambiar(html, r'<h2>Caso</h2>', """<h2>Protocolos guardados</h2>
-        <select id="misProtocolos" aria-label="Mis protocolos"></select>
-        <div class="fila"><button id="nuevoPlan" class="b chico">Nuevo</button>
-          <button id="guardarPlan" class="b chico">Guardar como…</button>
-          <button id="borrarPlan" class="b chico" disabled>Eliminar</button></div>
+        html = cambiar(html, r'<!-- protocolos -->', """<div class="planes"><select id="misProtocolos" aria-label="Mis protocolos"></select>
+        <button id="nuevoPlan" class="b">Caso nuevo</button></div>
         <dialog id="dialogoPlan">
           <label for="tituloPlan">Nombre del protocolo</label>
           <input id="tituloPlan" maxlength="64" placeholder="Ej. Lenguaje, protocolo breve">
-          <p class="nota">Guarda los ajustes en este equipo. Evita datos identificables.</p>
+          <p class="nota">Se guarda en este equipo. Evita datos identificables.</p>
           <div class="fila"><button id="cancelarPlan" class="b">Cancelar</button>
             <button id="confirmarPlan" class="b prim">Guardar</button></div>
-        </dialog>
-        <h2 class="grupo-c">Caso</h2>""")
-        html = html.replace("Regiones que toca o rodea la lesión", "Topografía de la lesión")
+        </dialog>""")
+        html = cambiar(html, r'<button class="b" id="bHoja">', """<button class="b" id="guardarPlan">Guardar como protocolo…</button>
+      <button class="b" id="borrarPlan" disabled>Eliminar este protocolo</button>
+      <button class="b" id="bDemo3D" title="Estudio público con lesión simulada">Ver la demostración en 3D</button>
+      <button class="b" id="bHoja">""")
         html = html.replace('id="bSerie"', 'id="bSerie" hidden')
         html = cambiar(html, r' Si además conecta la caja por USB serie.*?</p>', '</p>')
         html = html.replace(" Gris: teclado. Verde: hardware.", "")
         html = html.replace("Haga 2 corridas", "Valore repetir la corrida")
-        html = html.replace("Descargar plan de procesamiento", "Descargar plan")
-        html = html.replace("Imprimir hoja del técnico", "Hoja del técnico")
-        html = html.replace("Imprimir guion del paciente", "Guion del paciente")
-        html = html.replace('<h2 style="margin-top:16px">fMRI</h2>',
-                            '<h2 style="margin-top:16px">Detalle de cada tarea</h2>'
-                            '<p class="nota">Propuesta para revisión. Las estimaciones de potencia provienen del modelo de diseño de la suite.</p>')
+        html = cambiar(html, r'<div id="fmri"></div>', '<p class="nota">La potencia es una estimación del modelo de diseño de la suite.</p>\n    <div id="fmri"></div>')
     else:
+        html = cambiar(html, r'<button class="b quieto" id="bDemo" hidden>', '<button class="b quieto" id="bDemo3D" title="Estudio público con lesión simulada">Ver demostración en 3D</button>\n    <button class="b quieto" id="bDemo" hidden>')
         html = cambiar(html, r'<button class="b prim" id="bAbrir">',
                        '<button class="b prim" id="bEstudio3D" hidden>Ver estudio en 3D</button>'
                        '<button class="b" id="bAbrir">')
@@ -119,14 +95,12 @@ def modulo(html, pagina):
         html = cambiar(html, r'(?s)  const v = \$\("visor"\);.*?v.hidden = false;', "")
         html = cambiar(html, r'(?s)if \(base\(\) && .*?(?=</script>)', 'revisar();\n')
         html = html.replace("Abrir reporte en otra pestaña", "Abrir reporte")
-        html = html.replace("Listo para analizar", "Preparar el análisis")
-        html = cambiar(html, r'<div id="subTit">.*?</div>', """<div id="subTit">Revisa los registros de la consola y asocia cada corrida con su serie BOLD.</div>
+        html = cambiar(html, r'<h3 id="tit">Listo para analizar</h3>', '<h3 id="tit">Preparar el análisis</h3>')
+        html = cambiar(html, r'<div id="subTit">.*?</div>', """<div id="subTit">Asocia cada corrida con su serie BOLD y elige el T1.</div>
         <div id="revision">
-          <h2>Series del caso</h2>
           <div id="resumenSeries"></div>
-          <p class="nota">Al pulsar «Analizar» se enviarán a la Spark las series seleccionadas y los eventos registrados. El reporte se abrirá en una ventana aparte.</p>
-          <button class="b" id="verSeries">Elegir series</button>
-          <button class="b" id="volverParadigmas">Ir a paradigmas</button>
+          <p class="nota">Al analizar se envían a la Spark las series elegidas y los eventos registrados. El reporte se abre en una ventana aparte.</p>
+          <button class="b" id="volverParadigmas">Volver a la sesión</button>
         </div>""")
         html = cambiar(html, r'(?m)^\$\("bLimpiar"\)\.onclick = .*$', '$("bLimpiar").onclick = limpiarCorridas;')
         html = html.replace("Quitar corridas viejas", "Quitar las no seleccionadas")
@@ -134,9 +108,9 @@ def modulo(html, pagina):
                             'd.querySelector("b").textContent = nombreCorrida(r);')
         html = html.replace("en este navegador", "en este equipo")
         html = html.replace('placeholder="http://servidor:8790"', 'placeholder="IP de Tailscale"')
-        html = html.replace('<h2>Servidor de análisis</h2>', """<h2>Servidor de análisis</h2>
-          <p class="nota" id="srvAyuda">Conecta Tailscale y escribe la IP de la Spark. La clave se usa solo durante esta sesión.</p>
-          <button class="b" id="bPersonal" hidden>Reconectar mi Spark</button>""")
+        html = cambiar(html, r'(?s)(?<=</b></span></summary>\n)      <label class="c">Dirección', """      <p class="nota" id="srvAyuda">Conecta Tailscale y escribe la IP de la Spark. La clave se usa solo durante esta sesión.</p>
+      <button class="b" id="bPersonal" hidden>Reconectar mi Spark</button>
+      <label class="c">Dirección""")
         html = html.replace('id="bConectar">Conectar</button>', 'id="bConectar">Conectar</button>'
                             '<button class="b" id="bDesconectar" hidden>Desconectar</button>')
         html = html.replace('<div class="serie" id="sLesion">', """<details id="revisionOpcional"><summary>Opciones de análisis en la Spark</summary>
@@ -170,10 +144,10 @@ def preparar(base):
               "topografia.js", "topografia.css", "motor_3d.js", "estudio3d.js", "estudio3d.css", "revision_rm.js", "revision_rm.css"]:
         shutil.copyfile(AQUI / f, web / f)
     # Lista explícita. No se copian respaldos, otros sitios ni configuración del servidor.
-    for f in ["tema.js", "tema.css", "marca.js", "comun.js", "lumina.js", "editor.js", "almacen.js",
+    for f in ["tema.js", "tema.css", "base.css", "sesion.css", "marca.js", "comun.js", "lumina.js", "editor.js", "almacen.js",
               "paradigmas.js", "paradigmas_clinicos.js", "copiloto_reglas.js", "equipo.js", "rutina.js", "motor_diseno.js",
               "atlas.js", "atlas_visor.js", "atlas_datos.js", "atlas.css", "FreeSurfer.txt",
-              "fuentes/atkinson.css", "fuentes/OFL.txt",
+              "fuentes/atkinson.css", "fuentes/hanken.css", "fuentes/OFL.txt",
               "marca/favicon.svg", "marca/app-192.png", "marca/app-512.png",
               *("marca/rc/" + n + ".png" for n in ["anillo", "anillo2", "cerebro", "deco", "disco", "letras"])]:
         (web / f).parent.mkdir(exist_ok=True, parents=True)

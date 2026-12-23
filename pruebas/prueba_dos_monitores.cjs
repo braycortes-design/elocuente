@@ -40,16 +40,16 @@ async function main() {
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.preparacion') || document.querySelector('#aviso')).display), 'none', 'El paciente no debe ver la barra técnica');
   await p.screenshot({ path: path.join(sal, 'proyector.png') }); await c.screenshot({ path: path.join(sal, 'consola.png') });
   // Puerto serie: permitido en la consola, negado en la pantalla del paciente, y sin Lumina lo dice con claridad.
-  await c.locator('#aEquipo').selectOption('lumina_usb'); await c.locator('#bUsb').click();
+  await c.locator('#irAjustes').click(); await c.locator('#aEquipo').selectOption('lumina_usb'); await c.locator('#bUsb').click();
   await c.waitForFunction(() => /No se eligió ninguna Lumina/.test(document.querySelector('#estadoUsb').textContent));
   assert.notEqual(await p.evaluate(() => navigator.serial?.requestPort({}).then(() => 'abre', (e) => e.name)), 'abre');
   await c.locator('#aEquipo').selectOption('lumina'); await p.waitForFunction(() => estado === 'listo' && aj.equipo === 'lumina');
-  // Al volver de Prequirúrgico con el foco en su formulario, Espacio debe llegar a la consola.
+  // Al volver de Planear con el foco en su formulario, Espacio debe llegar a la consola.
   await c.locator('#irProtocolo').click();
   const campo = c.frameLocator('#protocolo').locator('select:visible, input:visible').first(); await campo.focus();
   await c.locator('#irParadigmas').click(); await c.keyboard.press('Space'); await p.waitForFunction(() => estado === 'corriendo', null, { timeout: 4000 });
   c.once('dialog', (d) => d.accept()); await c.locator('#bDetener').click(); await p.waitForFunction(() => estado !== 'corriendo', null, { timeout: 4000 });
-  await c.locator('#bArmar').click(); await p.waitForFunction(() => estado === 'armado');
+  await c.locator('#bSiguiente').click(); await c.locator('#bArmar').click(); await p.waitForFunction(() => estado === 'armado');
   await c.keyboard.press('Space'); await p.waitForFunction(() => estado === 'corriendo', null, { timeout: 4000 });
   console.log('OK: proyectada en el segundo monitor, teclado en la consola y Espacio inicia. Capturas en', sal);
   await app.evaluate(({ screen }) => screen.emit('display-removed', {}, screen.getAllDisplays()[1])); await espera(900);

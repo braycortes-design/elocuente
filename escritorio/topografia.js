@@ -11,8 +11,8 @@
   let temporizador = null, resultado = null, trabajo = null, aplicando = false;
   let candidatas = [], vistaPrevia = 'candidatas';
   raiz.innerHTML = `
-    <details class="tg-panel" id="tgPanel">
-      <summary>Planear desde la RM previa <span>Tareas y tractos antes de adquirir BOLD</span></summary>
+    <details class="tg-panel pliegue" id="tgPanel">
+      <summary>Planear desde la RM previa <span class="q">T1 y FLAIR</span></summary>
       <div class="tg-contenido">
         <div id="tgModos">
           <label>Método para delimitar la lesión
@@ -392,7 +392,7 @@
       if(!vigente(token))return;
       const r=await window.descargarPrevia(datos.editor).catch(()=>"error");
       if(!vigente(token))return;
-      const aviso={lista:"RM revisada guardada. En Postproceso elige el T1 actual y el archivo .eloc.",existe:"Ya existe ese archivo. Elige un nombre nuevo.",cancelada:"No se guardó el archivo."};
+      const aviso={lista:"RM revisada guardada. En Resultados elige el T1 actual y el archivo .eloc.",existe:"Ya existe ese archivo. Elige un nombre nuevo.",cancelada:"No se guardó el archivo."};
       estado(aviso[r]||"No se pudo guardar la RM. Usa un archivo nuevo con extensión .eloc.",r==="existe"||r==="error");
     };
   }

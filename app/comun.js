@@ -126,14 +126,19 @@ window.PF = (function () {
     return { imagenes: [...img], audios: [...aud] };
   }
 
-  const PALETA = ["#2f6f73", "#a5542d", "#5b5fa8", "#7a8a2e", "#9b3d6b", "#3e7bb6"];
-  function colorCondicion(c, lista) {
+  // La primera condición lleva el color del dominio (el mismo de la lista de tareas); las demás usan colores que no son de otro dominio
+  // y sólo con cinco condiciones o más se recurre a los de los otros.
+  const COLOR = { motor: ["--d-motor", "#2a6fd6"], lenguaje: ["--d-lenguaje", "#7d4bc9"], visual: ["--d-visual", "#b36a00"] };
+  const OTROS = [["--d-5", "#b83a6e"], ["--d-6", "#4f7d1e"], ["--d-4", "#0a7a74"]];
+  function colorCondicion(c, lista, dom = "motor") {
     // Los grises de la línea base siguen el tema (oscuro/claro) si la página lo define.
     const css = (n, d) => (typeof window !== "undefined" && window.Tema ? window.Tema.css(n, d) : d);
     if (c === "reposo") return css("--c-reposo", "#c9c4bb");
     if (c.startsWith("control")) return css("--c-control", "#a39d90"); // línea base activa: gris, distinta del reposo
     const i = lista.filter((x) => x !== "reposo" && !x.startsWith("control")).indexOf(c);
-    return PALETA[(i < 0 ? 0 : i) % PALETA.length];
+    const propio = Object.hasOwn(COLOR, dom) ? dom : "motor";
+    const rueda = [COLOR[propio], ...OTROS, ...Object.keys(COLOR).filter((d) => d !== propio).map((d) => COLOR[d])];
+    return css(...rueda[Math.max(0, i) % rueda.length]);
   }
 
   // ---------- equipos de respuesta ----------

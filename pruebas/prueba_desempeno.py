@@ -31,6 +31,7 @@ def foto(pagina, nombre):
 
 with sync_playwright() as p:
     ctx = abrir(p).new_context(viewport={"width": 1440, "height": 1000})
+    ctx.add_init_script("try { sessionStorage.setItem('pf_splash', '1'); } catch (e) { /* página en blanco */ }")  # sin portada: mientras corre se queda con la primera tecla
     ctx.on("page", lambda pg: pg.on("pageerror", lambda e: errores.append(str(e))))
     c = ctx.new_page(); c.goto(f"http://127.0.0.1:{srv.server_port}/index.html")
     c.wait_for_function("document.querySelectorAll('#lista button').length > 0")
@@ -60,23 +61,24 @@ with sync_playwright() as p:
     e = est(); revisar("Al abrir falta todo lo que importa", e == {"pantalla": "falta", "orientacion": "falta", "botones": "falta", "trigger": "falta", "dinamicas": "falta", "audio": "na", "codigo": "aviso"}, e)
     with ctx.expect_page() as pp: c.evaluate("$('bAbrir').click()")
     q = pp.value; q.wait_for_function("estado === 'listo'"); c.bring_to_front(); c.wait_for_function("conectada && ultimoEstado")
-    c.click("#bRevision"); foto(c, "revision_1.png")
-    c.keyboard.press("Space"); q.wait_for_timeout(200)
-    revisar("Con la revisión abierta, Espacio no inicia", q.evaluate("estado") == "listo")
+    foto(c, "revision_1.png")
     c.click('#rLista [data-id="trigger"]'); revisar("Apaga la simulación desde la revisión", c.evaluate("!$('aSimular').checked"))
     c.click('#rLista [data-id="dinamicas"]')
     c.click('#rLista [data-id="orientacion"]'); q.wait_for_function("!document.querySelector('#figura').hidden")
-    c.click('#loVe [data-h="1"][data-v="0"]'); c.click("#bFinOrientar"); c.wait_for_function("$('dRevision').open")
+    c.evaluate("document.activeElement?.blur()"); c.keyboard.press("Space"); q.wait_for_timeout(200)
+    revisar("Mientras se pregunta por la F, Espacio no inicia", q.evaluate("estado") == "listo")
+    c.click('#loVe [data-h="1"][data-v="0"]'); c.click("#bFinOrientar"); c.wait_for_function("$('pregunta').hidden")
     c.click('#rLista [data-id="botones"]')
     c.keyboard.press("Digit1"); c.keyboard.press("Digit7")
     c.evaluate("() => { for (let i = 0; i < 6; i++) anotarPrueba({tipo:'trigger'}, 1e12 + i * 800); }")
-    c.click("#pCerrar"); c.wait_for_function("$('dRevision').open")
+    c.click("#pCerrar"); c.wait_for_timeout(300)  # el cuadro avisa que cerró un momento después
+    revisar("Lo hecho queda con palomita y sin botón", c.locator("#rLista .ok").count() >= 4 and c.locator('#rLista [data-id="botones"]').count() == 0, c.inner_text("#rLista"))
     e = est(); revisar("Orientación, botones, trigger y dinámicas quedan listos", all(e[k] == "ok" for k in ("orientacion", "botones", "trigger", "dinamicas")), e)
-    foto(c, "revision_2.png"); c.click("#rCerrar")
+    foto(c, "revision_2.png")
     c.evaluate("() => { $('aSujeto').value = 'P02'; $('aSujeto').dispatchEvent(new Event('change')); }"); e = est()
     revisar("Con otro participante se piden de nuevo orientación y botones, no el trigger", e["orientacion"] == e["botones"] == "falta" and e["trigger"] == "ok" and e["codigo"] == "ok", e)
 
-    q.wait_for_function("estado === 'listo'"); c.click("#bRevision"); c.click("#rPreparar"); q.wait_for_function("estado === 'armado'")
+    q.wait_for_function("estado === 'listo'"); c.click("#bArmar"); q.wait_for_function("estado === 'armado'")
     pulso = "() => { const t0 = performance.timeOrigin + performance.now(); for (let i = 0; i < 6; i++) setTimeout(() => enviar({t:'entrada', entrada:{tipo:'trigger'}, epoca: performance.timeOrigin + performance.now()}), i * 800); }"
     c.evaluate(pulso)
     for k, tecla in ((0, "Digit1"), (1, "Digit7"), (2, "Digit2")):  # acierto izq., acierto der., error
@@ -93,14 +95,14 @@ with sync_playwright() as p:
     c.click('[data-hizo="parcial"]'); foto(c, "cierre.png")
     u = json.loads(c.evaluate("localStorage.getItem('pf_corridas')"))
     revisar("Si hizo la tarea queda en la lista de análisis", u[0]["hizo_tarea"] == "parcial" and "2 de 3 aciertos" in u[0]["desempeno"], u[0])
-    c.click("#bDetener"); c.wait_for_timeout(300)
+    c.evaluate("$('bDetener').click()"); c.wait_for_timeout(300)
     revisar("Detener después de terminar no duplica la corrida", len(json.loads(c.evaluate("localStorage.getItem('pf_corridas')"))) == len(u))
     revisar("Avisa si se repite el número de corrida", est()["codigo"] == "aviso")
     an = ctx.new_page(); an.goto(f"http://127.0.0.1:{srv.server_port}/analisis.html"); an.wait_for_selector("#corridas .serie")
     revisar("El análisis muestra el desempeño", "2 de 3 aciertos" in an.inner_text("#corridas"), an.inner_text("#corridas")); an.close()
 
     # ---- editor y tarea clínica ----
-    c.evaluate("() => { cambiarPestana('editor'); montarEditor(); }")
+    c.evaluate("() => { irModo('editor'); cambiarPestana('editor'); montarEditor(); }")
     s = c.locator('select[aria-label="Botón correcto de D"]'); s.select_option("0")
     revisar("El editor cambia el botón correcto", c.evaluate("actual().secuencia[0].estimulo.correctas") == [1, 2, 1, 0, 1, 2])
     c.locator(".item button").first.click()

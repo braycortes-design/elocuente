@@ -26,7 +26,7 @@
 #edDialogo #edAplicar,#edDialogo [aria-pressed=true]{background:var(--acento);color:#0b2328}
 #edDialogo button:disabled{opacity:.47;cursor:default}
 #edDialogo input[type=range]{width:100%;min-width:0;accent-color:var(--acento);padding:0;height:20px;background:none}
-#edDialogo input[type=checkbox]{width:auto;accent-color:var(--acento)}
+#edDialogo input[type=checkbox]{width:18px;accent-color:var(--acento)}
 #edDialogo output{white-space:nowrap;font-variant-numeric:tabular-nums}
 #edDialogo .edPie{padding:12px 18px;border-top:1px solid var(--linea)}
 .edImagen{display:grid;grid-template-rows:1fr auto;min-height:0;min-width:0}
@@ -37,11 +37,11 @@
 #registroRM{border-block:1px solid var(--linea,#52616c);padding:15px 0;margin:12px 0}
 #registroRM label{display:block;font-size:13px;margin:12px 0}
 #registroRM input[type=file]{display:block;max-width:100%;font-size:13px}
-#registroRM input[type=checkbox]{width:auto}
+#registroRM input[type=checkbox]{width:18px}
 #tgModos{display:grid;gap:12px;padding:10px 0;border-bottom:1px solid var(--linea,#52616c)}
 #tgModos label{display:block;font-size:13px}
 #tgModos select{background:var(--campo);color:var(--texto);border:1px solid var(--linea);display:block;width:100%;padding:7px 8px;font:inherit;margin-top:4px}
 #tgModos input{width:auto}#tgRevisionMascaras{margin:12px 0;display:flex;flex-wrap:wrap;gap:8px}
 #tgMetodoActual{font-size:13px;margin:5px 0;line-height:1.5}
 #tgMetodoActual strong{font-weight:600}
-#revisionOpcional label{display:block;margin-top:9px}#revisionOpcional input[type=checkbox]{width:auto}
+#revisionOpcional label{display:block;margin-top:9px}#revisionOpcional input[type=checkbox]{width:18px}

@@ -1,10 +1,8 @@
 /* Revisión topográfica: controles compactos y evidencia en filas, sin tarjetas. */
-#topografia { margin: 0 0 16px; min-width: 0; }
+#topografia { min-width: 0; }
 #topografia [hidden] { display: none !important; }
-#topografia .tg-panel { border-top: 2px solid var(--acento); border-bottom: 1px solid var(--linea); }
 #topografia summary { cursor: pointer; padding: 10px 0; color: var(--texto); font-weight: 600; }
-#topografia .tg-panel > summary { font-size: 17px; padding: 14px 0; }
-#topografia .tg-panel > summary span { display: block; color: var(--tenue); font-size: 13px; font-weight: 400; margin: 3px 0 0 18px; }
+#topografia .tg-panel > summary { padding: 8px 0; }
 #topografia .tg-contenido { padding: 0 0 14px; font-size: 14px; line-height: 1.45; }
 #topografia p { margin: 0 0 10px; }
 #topografia .tg-nota, #topografia small, #topografia figcaption { color: var(--tenue); font-size: 12.5px; }
@@ -76,8 +74,7 @@
 #topografia button:focus-visible, #topografia summary:focus-visible, #topografia input:focus-visible, #topografia select:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
 @media (max-width: 700px) {
   #topografia .tg-serie { grid-template-columns: 1fr; gap: 5px; }
-  #topografia .tg-panel > summary span { display: block; margin: 2px 0 0 16px; }
-  #topografia .tg-vista-anatomica { flex-wrap: wrap; gap: 12px; }
+    #topografia .tg-vista-anatomica { flex-wrap: wrap; gap: 12px; }
   #topografia #tgEscena { flex-basis: 100%; }
   #topografia .tg-plan-columnas { grid-template-columns: 1fr; gap: 16px; }
 }

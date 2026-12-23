@@ -137,6 +137,7 @@ async function main() {
   await expect(protocolo.locator('#atlasLienzo')).toBeVisible();
   assert.equal(await protocolo.locator('#atlasLienzo').evaluate(el => el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0), true);
   await protocolo.locator('#nuevoPlan').click();
+  await protocolo.locator('#dPaciente > summary').click();
   await sinMarca();
   assert.deepEqual((await caso()).regiones, []);
   for (const [id, valor] of Object.entries(CASO)) {
@@ -236,7 +237,7 @@ async function main() {
   registrar('Los clics suman tres puntos de dos regiones y ambos hemisferios; duplicar el mismo vértice no añade otro');
   registrar('La lista y Anterior/Siguiente permiten recorrer puntos y mostrar el hemisferio correspondiente');
 
-  await protocolo.locator('#guardarPlan').click();
+  await protocolo.locator('#menuPlan > summary').click(); await protocolo.locator('#guardarPlan').click();
   await expect(protocolo.locator('#dialogoPlan')).toBeVisible();
   await protocolo.locator('#tituloPlan').fill('Atlas sintético · Varios puntos');
   await protocolo.locator('#confirmarPlan').click();

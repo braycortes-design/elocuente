@@ -1,6 +1,6 @@
 # Elocuente para Mac y Windows
 
-La versión 0.9.2 mide el TR con los triggers durante la corrida y ajusta las dinámicas. La 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Prequirúrgico** a **Paradigmas**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
+La versión 0.10.0 cambia el diseño: tres secciones (**Planear**, **Sesión** y **Resultados**), una barra abajo que dice qué sigue y un color para cada tipo de tarea. Abre en oscuro y el modo claro está en **Ajustes**. La 0.9.2 mide el TR con los triggers durante la corrida y ajusta las dinámicas. La 0.9.1 lee las ExamCards de Philips. La 0.9.0 pasa la rutina completa de **Planear** a **Sesión**, incluye en ella tus propios paradigmas y toma los tiempos de tu resonador de un estudio tuyo. Las anteriores añadieron la revisión antes del paciente, el desempeño en vivo de las tareas con botones, la comparación de triggers con dinámicas y la posibilidad de preparar el BOLD a partir de una RM previa. La reconstrucción de un estudio propio y el postproceso usan la Spark vinculada. Puedes probar **Demo 3D**, marcar puntos en el atlas, editar paradigmas y presentar estímulos sin conexión.
 
 ## Instalación
 
@@ -19,7 +19,7 @@ En Windows, descomprime `Elocuente-Windows.zip` completo en una carpeta propia y
 3. Revisa la **Cuadrícula de alineación** en Ajustes. Desactívala antes de iniciar. Para la orientación, pulsa **Ajustar con el paciente** y elige cómo ve la F.
 4. Cuando aparezcan las instrucciones, pulsa **Espacio** con la consola o la ventana del paciente activa. Sólo se ignora mientras escribes en un campo de texto. La pantalla alterna entre cruz, mano derecha, cruz, mano izquierda y cruz. Cada bloque dura seis segundos. Para practicar con palabras elige **Verbos en silencio · 30 s**.
 5. **Esc** sale de pantalla completa. **Detener** interrumpe la corrida en la consola. Antes de cerrar, guarda los archivos que necesites desde **Archivos de la corrida**.
-6. Para probar el simulador, elige TR de 2 s, inicio con el primer trigger, activa **Simular el resonador** y pulsa **Preparar**. En el ensayo de proyector se esperan 15 pulsos, uno cada 2 s dentro de los 30 s. Desactiva la simulación al terminar. Los ajustes se conservan entre sesiones.
+6. Para practicar, elige en **Ajustes** TR de 2 s e inicio con el primer trigger, vuelve a la sesión, marca **Practicar sin resonador** y pulsa **Preparar**. En el ensayo de proyector se esperan 15 pulsos, uno cada 2 s dentro de los 30 s. Quita la marca al terminar. Los ajustes se conservan entre sesiones.
 
 La simulación sirve para comprobar el funcionamiento de la app. La latencia del proyector, las respuestas y los pulsos del equipo requieren medición en el montaje real. Las dos pruebas de 30 s son para ensayo fuera del resonador.
 
@@ -29,7 +29,7 @@ La conexión de la Cedrus Lumina está en [docs/LUMINA.md](../docs/LUMINA.md).
 
 ## Antes de empezar y durante la corrida
 
-**Revisar antes de empezar** reúne pantalla, orientación, botones, trigger, secuencia, audio y código del participante. Lo que se puede comprobar se comprueba; lo demás lo confirmas tú. Si cambias de participante se vuelven a pedir la orientación y los botones, y si cambias el TR o la botonera, el trigger. La revisión no bloquea la corrida: queda guardada en `corrida.json` tal como estaba al iniciar.
+La barra de abajo dice qué sigue y tiene un solo botón para hacerlo: abrir la pantalla, mostrar la F, probar botones y trigger, confirmar la secuencia y preparar. **Antes de empezar** reúne lo mismo en una lista, por si prefieres otro orden: pantalla, orientación, botones, trigger, secuencia, audio y código del participante. Lo que se puede comprobar se comprueba; lo demás lo confirmas tú. Si cambias de participante se vuelven a pedir la orientación y los botones, y si cambias el TR o la botonera, el trigger. La revisión no bloquea la corrida: queda guardada en `corrida.json` tal como estaba al iniciar.
 
 En las tareas que piden botones aparece una marca por ensayo, los aciertos, los que quedaron sin contestar y la mediana del tiempo de respuesta. Hay un aviso si el paciente deja de contestar tres seguidos, si pulsa siempre el mismo botón o si acierta casi al azar. Son reglas simples para orientar al operador, sin validación clínica. El tiempo de respuesta incluye el retraso del proyector y de la botonera.
 
@@ -43,7 +43,7 @@ Al terminar, la consola compara los triggers con las dinámicas esperadas y preg
 
 ### Antes del BOLD, con la RM previa
 
-En **Prequirúrgico → Nuevo → Planear desde la RM previa**, elige primero el método. Puedes preparar la sesión aunque aún no haya BOLD ni difusión.
+En **Planear**, abre **Planear desde la RM previa** y elige primero el método. Puedes preparar la sesión aunque aún no haya BOLD ni difusión.
 
 | Método | Series de la misma RM | Qué se puede revisar |
 | --- | --- | --- |
@@ -72,28 +72,28 @@ El registro de las series con FLIRT figura aparte. El total de la Spark incluye 
 
 Después de confirmar el plan puedes pulsar **Guardar RM revisada para otra sesión**. El archivo `.eloc` contiene el T1 de visualización sin cráneo, la geometría y la máscara global. Es información anatómica sensible sin cifrado propio. Guárdala sólo en almacenamiento autorizado y protegido. Conserva la correspondencia con el paciente fuera del nombre del archivo. El protocolo guardado por separado no contiene imágenes.
 
-En **Postproceso** elige el T1 de la sesión actual, selecciona el archivo `.eloc`, confirma la identidad y pulsa **Enviar y comparar los T1**. La Spark estima un registro rígido con FLIRT y remuestrea la máscara por vecino más próximo. Revisa el damero y alterna ambos T1 en los tres planos. Las pruebas de solapamiento e información mutua son controles técnicos. Si hay cambios entre sesiones, discrepancias de identidad o mala alineación, descarta el resultado. Una máscara sólo entra al análisis cuando aceptas el registro. Cambiar el T1 retira la máscara asociada.
+En **Resultados** elige el T1 de la sesión actual, selecciona el archivo `.eloc`, confirma la identidad y pulsa **Enviar y comparar los T1**. La Spark estima un registro rígido con FLIRT y remuestrea la máscara por vecino más próximo. Revisa el damero y alterna ambos T1 en los tres planos. Las pruebas de solapamiento e información mutua son controles técnicos. Si hay cambios entre sesiones, discrepancias de identidad o mala alineación, descarta el resultado. Una máscara sólo entra al análisis cuando aceptas el registro. Cambiar el T1 retira la máscara asociada.
 
 ### Señalar una región en el atlas 3D
 
-1. En **Prequirúrgico → Nuevo**, selecciona el hemisferio. Arrastra el cerebro para girarlo o elige una vista. Usa **Inflar** para explorar los surcos. El botón de las cuatro esquinas amplía el visor y **Esc** recupera el formulario.
+1. En **Planear**, elige el lado de la lesión. Arrastra el cerebro para girarlo o elige una vista. Usa **Inflar** para explorar los surcos. El botón de las cuatro esquinas amplía el visor y **Esc** recupera el formulario.
 2. Pasa el puntero para ver el nombre de la parcela. Un clic fija la marca naranja. En el giro precentral, por ejemplo, elige mano o cara para precisar la topografía. Si la parcela carece de regla directa, revisa las regiones del formulario.
-3. Pulsa el nombre de una tarea para leer el motivo. **Abrir** la carga en la consola. En la lista de tractos, **Evaluación externa** indica que esa vía requiere otra herramienta. **Revisar sesión y avisos** lleva a los detalles del plan.
-4. Cada clic añade un punto. Cambia el hemisferio visible para marcar el otro lado. Si hay marcas en ambos, el plan pasa a bilateral. Puedes recorrer la lista, quitar una marca o deshacer cambios. **Guardar como…** conserva todos los puntos y las selecciones manuales.
+3. Pulsa el nombre de una tarea para leer el motivo. **Abrir** la carga en la consola. En la lista de tractos, **Evaluación externa** indica que esa vía requiere otra herramienta. **Ver la sesión completa** abre el orden y los tiempos.
+4. Cada clic añade un punto. Cambia el hemisferio visible para marcar el otro lado. Si hay marcas en ambos, el plan pasa a bilateral. Puedes recorrer la lista, quitar una marca o deshacer cambios. **Imprimir y guardar → Guardar como protocolo…** conserva todos los puntos y las selecciones manuales.
 
 La marca señala un vértice de la plantilla fsaverage6 con etiquetas de Destrieux. El color cubre la parcela y no representa la extensión de una lesión. El visor sirve para investigación y demostración. Comprueba la topografía en la RM del paciente antes de interpretar cualquier propuesta. La licencia de los datos está en `LICENSE-FreeSurfer.txt` junto a la aplicación.
 
 ### Revisar el protocolo
 
-En **Prequirúrgico**, pulsa **Nuevo** para empezar sin regiones seleccionadas. Elige equipo, indicación, hemisferio y las regiones de **Topografía de la lesión**. Revisa las características del paciente y el tiempo disponible. El Copiloto muestra las tareas, sus motivos, los tiempos y las posibles adaptaciones según las reglas actuales de la suite. Las propuestas y las estimaciones del modelo requieren revisión profesional.
+En **Planear**, pulsa **Caso nuevo** para empezar sin regiones seleccionadas. Contesta dónde está la lesión y en qué equipo se hará. En **Paciente y estudio** están la indicación, las características del paciente y el tiempo disponible. El Copiloto muestra las tareas, sus motivos, los tiempos y las posibles adaptaciones según las reglas actuales de la suite. Las propuestas y las estimaciones del modelo requieren revisión profesional.
 
-**Guardar como…** conserva los ajustes del formulario en este equipo. Elige un nombre descriptivo sin identificadores. **Descargar plan** guarda el plan de procesamiento en JSON. **Abrir** carga una sola tarea con el TR del equipo. También puedes **Crear ensayo corto**. Termina o detén la corrida antes de cambiar de sección.
+**Imprimir y guardar → Guardar como protocolo…** conserva los ajustes del formulario en este equipo. Elige un nombre descriptivo sin identificadores. **Descargar plan** guarda el plan de procesamiento en JSON. **Abrir** carga una sola tarea con el TR del equipo. También puedes **Crear ensayo corto**. Termina o detén la corrida antes de cambiar de sección.
 
 ### Cargar la rutina en Paradigmas
 
-1. En **Prequirúrgico**, marca las regiones. La columna derecha muestra la **Rutina de fMRI** con las tareas que proponen las reglas. Quita las que no quieras, elige una o dos corridas y cambia el orden con **Subir**. En **Agregar otro paradigma…** están la biblioteca y los tuyos.
-2. Pulsa **Cargar rutina en Paradigmas**. La lista queda arriba a la izquierda, con la primera tarea lista y el TR del equipo. Al terminar cada corrida, la consola dice cuál sigue. El avance es de cada participante y las corridas simuladas no cuentan como hechas.
-3. **Guardar en archivo** lleva la rutina a otra computadora, con tus paradigmas dentro. Allí usa **Abrir paradigma o rutina**. También abre los planes descargados con versiones anteriores. Los protocolos guardados se eligen en Paradigmas sin pasar por Prequirúrgico.
+1. En **Planear**, marca las regiones. La columna derecha muestra las **Tareas sugeridas** por las reglas. Quita las que no quieras, elige una o dos corridas y cambia el orden con **Subir**. En **Agregar otro paradigma…** están la biblioteca y los tuyos.
+2. Pulsa **Usar en la sesión**. La lista queda a la izquierda, con la primera tarea lista y el TR del equipo. Al terminar cada corrida, la consola dice cuál sigue. El avance es de cada participante y las corridas simuladas no cuentan como hechas.
+3. **Imprimir y guardar → Guardar la rutina en un archivo** la lleva a otra computadora, con tus paradigmas dentro. Allí usa **Abrir un archivo**. También abre los planes descargados con versiones anteriores. Los protocolos guardados se eligen en Sesión sin pasar por Planear.
 
 Para que un paradigma tuyo entre solo, ábrelo en el editor y marca en **Qué evalúa** las regiones que explora. Un protocolo guardado conserva las tareas que tenía aunque después crees otros paradigmas. Si cambias sus regiones, se vuelven a considerar todos.
 
@@ -107,13 +107,13 @@ La ExamCard dice además si la sincronía externa está apagada, cuántos dummie
 
 ## Más paradigmas
 
-La biblioteca incluye 12 plantillas clínicas y 3 ejemplos, algunos con tareas similares. Usa **Duplicar y editar** o **+ Nuevo paradigma** para preparar otra versión con texto, imágenes o audio. **Exportar** guarda un JSON de Elocuente. **Abrir paradigma o rutina** lo añade a «Mis paradigmas». Usa este método para pasar tus propios paradigmas del navegador a la app o de una computadora a otra.
+La biblioteca incluye 12 plantillas clínicas y 3 ejemplos, algunos con tareas similares. En **Paradigmas** usa **Duplicar** o **Nuevo paradigma** para preparar otra versión con texto, imágenes o audio. **Exportar** guarda un JSON de Elocuente. **Abrir archivo** lo añade a «Mis paradigmas». Usa este método para pasar tus propios paradigmas del navegador a la app o de una computadora a otra.
 
-## Postproceso
+## Resultados
 
-La edición personal intenta conectar al abrir con Tailscale activo. Si la Spark no estaba disponible, abre **Postproceso → Reconectar mi Spark**. La autorización corresponde a la Mac vinculada en Tailscale. Cualquiera que tenga acceso a esa sesión del equipo podría usarla. La edición personal no tiene envío al PACS.
+La edición personal intenta conectar al abrir con Tailscale activo. Si la Spark no estaba disponible, abre la línea **Servidor** en **Resultados** y pulsa **Reconectar mi Spark**. La autorización corresponde a la Mac vinculada en Tailscale. Cualquiera que tenga acceso a esa sesión del equipo podría usarla. La edición personal no tiene envío al PACS.
 
-Para usar el servidor habitual, pulsa **Desconectar** e introduce su dirección y clave. La aplicación recuerda la dirección manual. La clave se mantiene en memoria durante la conexión y se elimina al desconectar o cerrar la consola. La API por IP usa el puerto 8790 y la conexión HTTPS usa el 8791.
+Para usar el servidor habitual, abre la línea **Servidor**, pulsa **Desconectar** e introduce su dirección y clave. La aplicación recuerda la dirección manual. La clave se mantiene en memoria durante la conexión y se elimina al desconectar o cerrar la consola. La API por IP usa el puerto 8790 y la conexión HTTPS usa el 8791.
 
 Antes de enviar, comprueba el código de cada corrida, el TR, el orden de cortes y la correspondencia con sus archivos BOLD. Revisa las corridas excluidas, en especial los ensayos y las simulaciones. Selecciona el T1 y las series opcionales disponibles en la Mac. **Analizar** envía los archivos elegidos a la Spark y muestra el avance. El reporte se abre en una ventana aislada. Para comprobar el servicio sin cargar estudios propios, usa **Caso de demostración** si el servidor lo ofrece.
 

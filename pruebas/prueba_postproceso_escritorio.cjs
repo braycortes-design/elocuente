@@ -51,7 +51,7 @@ async function probar() {
     const cop = c.frameLocator("#protocolo");
     await expect(cop.locator("#regiones input:checked")).toHaveCount(0);
     for (const region of ["motor", "broca"]) await cop.locator('#regiones input[value="' + region + '"]').check();
-    await cop.locator("#guardarPlan").click();
+    await cop.locator("#menuPlan > summary").click(); await cop.locator("#guardarPlan").click();
     await cop.locator("#tituloPlan").fill("Prueba local");
     await cop.locator("#confirmarPlan").click();
     await expect(cop.locator("#misProtocolos option")).toHaveCount(2);
@@ -131,6 +131,7 @@ async function probar() {
     await expect(visor.locator("h1")).toHaveText("Reporte de prueba");
     assert.equal(await visor.evaluate(()=>typeof window.proyeccion), "undefined");
     await visor.close();
+    await expect(a.locator("#bDesconectar")).toBeHidden(); await a.locator("#servidor > summary").click(); // ya conectado, los campos quedan plegados
     await a.locator("#bDesconectar").click();
     await expect(a.locator("#bAnalizar")).toBeDisabled();
     await p.close();

@@ -1,0 +1,168 @@
+/* Consola: tres modos (sesión, ajustes, editor) y, dentro de la sesión, cuatro fases (preparar, espera,
+   corriendo, fin). Los pone el código en <body data-modo data-fase>; aquí sólo se decide qué se ve. */
+body :is(dialog, textarea) { scrollbar-width: thin; scrollbar-color: var(--linea) transparent; }
+body :is(.par, #lista button.par, #linea, .item, .grupo, .monitores, #vista, .volteos button) { border-radius: var(--radio); }
+header .lat button { font: inherit; font-size: 15px; min-height: 38px; padding: 0 13px; color: var(--texto); background: none; border: 1px solid transparent; border-radius: var(--radio); cursor: pointer; }
+header .lat button:hover { background: var(--hover); }
+header .lat button[aria-pressed=true] { background: var(--hover); border-color: var(--linea); font-weight: 600; }
+#guardado { margin: 0 8px 0 0; font-size: 14px; }
+
+/* ---------- estructura ---------- */
+main { display: grid; grid-template-columns: clamp(250px, 21vw, 310px) minmax(0, 1fr) clamp(300px, 28vw, 420px); }
+section, section:last-child, section:last-of-type { border: 0; }
+#lado { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--linea); padding: 20px 14px 14px; }
+#centro { grid-area: 1 / 2; padding: 30px clamp(22px, 3vw, 48px) 36px; }
+#derecha, section#derecha:last-of-type { grid-area: 1 / 3; background: none; padding: 30px clamp(18px, 2vw, 32px) 30px 14px; }
+main h2 { margin: 0 0 10px; }
+
+/* Qué se ve en cada modo */
+body:not([data-modo=editor]) .m-editor, body:not([data-modo=ajustes]) .m-ajustes, body:not([data-modo=sesion]) .m-sesion, body[data-modo=ajustes] .no-ajustes, body[data-modo=editor] .no-editor { display: none !important; }
+body[data-modo=editor] #derecha { padding-top: 34px; }
+body[data-modo=editor] #barra { display: none; }
+
+/* ---------- columna de tareas ---------- */
+.quien { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; padding: 0 6px 18px; }
+.quien label { display: grid; gap: 6px; font-size: 15px; font-weight: 600; color: var(--tenue); }
+.quien input { width: 100%; min-height: 42px; padding: 0 11px; font-size: 17px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+.quien input::placeholder { font-size: 15px; }
+.quien button.b { min-height: 42px; }
+#lado h2, #rutina .grupo-l:first-child { font-size: 17px; font-weight: 700; color: var(--texto); margin: 0 6px 8px; }
+#rutina { border: 0; padding: 0 0 14px; margin: 0; }
+#lado button.par, #lista button.par, #rutina button.par { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 42px; margin: 0 0 2px; padding: 7px 10px;
+  font: inherit; font-size: 16px; line-height: 1.25; text-align: left; color: var(--texto); background: none; border: 1px solid transparent; cursor: pointer; }
+#lado button.par:hover { background: var(--hover); }
+#lado button.par.sel { background: var(--elegida); border-color: transparent; box-shadow: none; font-weight: 600; }
+#rutina button.par[data-dominio] > span { position: relative; padding-left: 20px; }
+#rutina button.par[data-dominio] > span::before { position: absolute; left: 0; top: .3em; }
+#rutina button.par[data-dominio] > span::before, #lista .grupo-l[data-dominio]::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border-radius: 2px; background: var(--d); }
+#lado button.par:disabled { opacity: .5; cursor: default; }
+#lista button.par::after { content: attr(data-dura); flex: none; font-size: 14px; font-weight: 400; color: var(--tenue); font-variant-numeric: tabular-nums; }
+#lista .grupo-l { margin: 16px 10px 5px; font-size: 14px; font-weight: 600; color: var(--tenue); }
+#lista .grupo-l:first-child { margin-top: 4px; }
+#rutina small { flex: none; font-size: 14px; }
+#rutina .nota { margin: 6px 10px 8px; }
+#rutina select { width: calc(100% - 12px); margin: 0 6px; min-height: 42px; padding: 0 9px; font-size: 15px; }
+#rutina .fila { margin: 6px 4px 0; gap: 4px; }
+button.texto { font: inherit; font-size: 15px; padding: 7px 8px; color: var(--tenue); background: none; border: 0; border-radius: var(--radio); cursor: pointer; text-decoration: underline; text-decoration-color: var(--borde-fuerte); text-underline-offset: 4px; }
+button.texto:hover { color: var(--texto); background: var(--hover); }
+#todas > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 10px; font-size: 16px; color: var(--tenue); cursor: pointer; border-radius: var(--radio); }
+#todas > summary::-webkit-details-marker { display: none; }
+#todas > summary:hover { background: var(--hover); color: var(--texto); }
+#todas > summary svg { transition: transform .16s ease-out; }
+#todas[open] > summary svg { transform: rotate(90deg); }
+body[data-modo=editor] #todas > summary, #todas.unica > summary { display: none; }
+body:not([data-modo=editor]) #lista .ejemplo { display: none !important; }
+.practica { position: sticky; bottom: -14px; display: flex; gap: 10px; align-items: center; margin: auto -14px -14px; padding: 14px 24px; background: var(--panel); border-top: 1px solid var(--linea); font-size: 15px; cursor: pointer; }
+.practica input { width: 18px; height: 18px; margin: 0; accent-color: var(--acento); flex: none; }
+
+/* ---------- centro: la tarea ---------- */
+#nombre { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.desc { font-size: 16px; line-height: 1.5; max-width: 64ch; margin: 6px 0 26px; }
+.cifras { gap: 0; margin: 0 0 22px; }
+.cifra { padding-right: clamp(20px, 3vw, 44px); }
+.cifra + .cifra { padding-left: clamp(20px, 3vw, 44px); border-left: 1px solid var(--linea); }
+.cifra .v { font-size: 38px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cifra .e { font-size: 15px; margin-top: 3px; }
+#linea { height: 26px; margin-bottom: 10px; }
+#leyenda { font-size: 14px; gap: 18px; margin: 0; }
+#antes { margin-top: 34px; }
+#antes h2, #descargas h2 { font-size: 17px; font-weight: 700; color: var(--texto); }
+#rLista { margin: 0; border-top: 1px solid var(--linea); }
+#rLista > div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 54px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+#rLista svg { width: 22px; height: 22px; fill: none; stroke: var(--borde-fuerte); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#rLista .ok svg { stroke: var(--ok); stroke-width: 2.2; } #rLista .aviso svg { stroke: var(--alerta); }
+#rLista b { display: block; font-size: 16px; font-weight: 600; }
+#rLista .ok b { font-weight: 400; }
+#rLista span.q { display: block; font-size: 15px; line-height: 1.4; color: var(--tenue); }
+#rLista .solo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Orientación: la F ocupa el centro mientras se le pregunta al paciente */
+#pregunta { margin-top: 8px; }
+#pregunta p { font-size: 18px; line-height: 1.5; margin: 0 0 18px; max-width: 58ch; }
+#pregunta .volteos { gap: 12px; max-width: 620px; }
+#pregunta .volteos button { padding: 16px 4px 14px; font-size: 15px; }
+#pregunta .volteos i { font-size: 62px; line-height: 1.05; margin-bottom: 8px; }
+body.preguntando :is(#descripcion, #philips, #antes) { display: none; }
+
+/* Avisos */
+#avisos > * { margin: 0 0 18px; font-size: 16px; line-height: 1.5; }
+#avisos > :empty { display: none; }
+#avisoTr { margin: 0 0 22px; padding: 14px 0 16px; border-top: 2px solid var(--alerta); }
+
+/* ---------- corriendo ---------- */
+#enVivo { display: none; }
+body[data-fase=corriendo] #enVivo { display: block; }
+body[data-fase=corriendo] :is(#descripcion, #philips .cifras, #philips h2, #antes, .no-corriendo), body[data-fase=fin] :is(#philips, #antes, #descripcion, .no-fin), body[data-fase=espera] :is(#antes, .no-corriendo) { display: none; }
+body:not([data-fase=fin]) #descargas { display: none; }
+#enVivo .grande { display: flex; flex-wrap: wrap; gap: 14px 52px; margin: 24px 0 28px; }
+#enVivo .grande .v { font-size: clamp(42px, 5vw, 68px); line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#enVivo .grande .e { font-size: 16px; color: var(--tenue); margin-top: 8px; }
+body[data-fase=corriendo] #linea { height: 40px; }
+#desemp { font-size: 16px; margin: 26px 0 0; padding: 16px 0 0; border-bottom: 0; }
+#tecnico { margin-top: 22px; }
+.vivo { gap: 14px 24px; }
+body[data-fase=corriendo] #lado { opacity: .55; }
+body[data-fase=corriendo] #decir { display: none; }
+
+/* ---------- fin ---------- */
+#descargas { border: 0; padding: 0; margin: 14px 0 0; }
+#descargas .cierre { font-size: 17px; line-height: 1.5; margin: 0 0 10px; max-width: 62ch; }
+#descargas .hizo { font-size: 17px; margin: 26px 0; padding: 20px 0; border: solid var(--linea); border-width: 1px 0; gap: 10px; }
+#descargas .hizo > span:first-child { font-size: 19px; font-weight: 700; margin-right: 8px; }
+#descargas .hizo button { min-height: 46px; min-width: 76px; font-size: 16px; }
+#descargas details a { font-size: 15px; margin: 8px 0; }
+#descargas details .nota { margin: 6px 0 12px; }
+
+/* ---------- derecha: lo que ve el paciente ---------- */
+#derecha h2 { margin-bottom: 10px; }
+#vista { margin: 0; border: 1px solid var(--linea); font-family: "Atkinson", system-ui, sans-serif; } /* la misma letra que ve el paciente */
+#conexion { display: block; margin: 12px 0 0; font-size: 15px; line-height: 1.45; color: var(--tenue); }
+#derecha .fila { margin: 12px 0 0; }
+#seleccion { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; color: var(--tenue); }
+#destino { width: 100%; min-height: 42px; padding: 0 9px; font-size: 15px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
+#infoPantalla { margin-top: 10px; } #infoPantalla:empty { display: none; }
+.decir { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--linea); }
+#consigna { white-space: pre-line; font-size: 17px; line-height: 1.55; margin: 0; max-width: 46ch; }
+body:is([data-fase=corriendo], [data-fase=espera]) #derecha .no-corriendo { display: none; }
+.monitores { margin: 14px 0 0; }
+
+/* ---------- barra ---------- */
+#barra #estadoTxt { margin: 0; font-size: 20px; }
+body[data-fase=espera] #barra { background: var(--pie-espera); border-color: var(--medio); }
+body[data-fase=corriendo] #barra { background: var(--pie-corre); border-color: var(--d-motor); }
+#barra #estadoSub { margin-top: 2px; min-height: 0; font-size: 15px; }
+body[data-fase=corriendo] #bDetener { border-color: var(--alerta); min-height: 56px; padding: 0 28px; font-weight: 600; }
+
+/* ---------- ajustes ---------- */
+.cab-m { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 24px; }
+.cab-m h3 { flex: 1; font-size: 28px; margin: 0; letter-spacing: -.02em; }
+.grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 34px 48px; max-width: 980px; }
+.grupos h2 { font-size: 17px; font-weight: 700; color: var(--texto); padding-bottom: 9px; border-bottom: 1px solid var(--linea); margin-bottom: 12px; }
+.grupos label.c { grid-template-columns: minmax(0, 1fr) minmax(130px, 48%); font-size: 16px; margin: 10px 0; }
+.grupos label.c.ancho { grid-template-columns: 1fr; }
+.grupos label.c :is(input[type=text], input[type=number], select) { min-height: 40px; font-size: 16px; padding: 0 9px; }
+.grupos label.chk { font-size: 16px; margin: 12px 0; } .grupos input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); flex: none; }
+.grupos .volteos { margin: 8px 0 12px; }
+.grupos details.mas { margin-top: 8px; }
+
+/* ---------- editor ---------- */
+.pestanas { margin-top: 24px; } .pestanas button { font-size: 16px; padding: 10px 14px; }
+#editor, #panelTabla { font-size: 15px; }
+#tabla td { padding-block: 11px; font-size: 15px; }
+#avisoBase { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0 0; padding: 14px 0; border: solid var(--linea); border-width: 1px 0; font-size: 16px; }
+
+dialog h2 { color: var(--texto); }
+@media (max-width: 1180px) {
+  main { grid-template-columns: 236px minmax(0, 1fr) 290px; }
+  header nav { margin-left: 10px; } header nav :is(a, button) { padding-inline: 10px; }
+  .cifra .v { font-size: 32px; }
+}
+@media (max-width: 900px) {
+  main { display: flex; flex-direction: column; }
+  #centro { order: -1; padding: 22px 18px; } #derecha, section#derecha:last-of-type { padding: 0 18px 22px; }
+  #lado { border: 0; border-top: 1px solid var(--linea); }
+  #barra { order: -2; top: 0; bottom: auto; border: 0; border-bottom: 1px solid var(--linea); }
+  .cifras { flex-wrap: wrap; gap: 12px 0; }
+  .grupos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { #todas > summary svg { transition: none; } }

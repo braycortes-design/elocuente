@@ -74,7 +74,7 @@ try:
 
         def cargar(modo="trigger"):
             consola.evaluate("""modo => {
-                ponerAjustes({inicio:modo, simular:false}); cargarEnPantalla();
+                ponerAjustes({inicio:modo, simular:false}); repetir();
             }""", modo)
             paciente.wait_for_function("estado === 'listo'")
             consola.wait_for_function("ultimoEstado?.estado === 'listo'")

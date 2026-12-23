@@ -31,7 +31,7 @@ with sync_playwright() as p:
     con.goto((APP / "index.html").as_uri())
     con.evaluate("localStorage.setItem('pf_ajustes', JSON.stringify({sujeto:'ed', run:1, tr:0.5, inicio:'trigger', tecla_trigger:'s', teclas_respuesta:'1234', escala:1, simular:true}))")
     con.reload()
-    con.click("#bNuevo")
+    con.click("#irEditor"); con.click("#bNuevo")
     # El editor ya trae tarjetas del paradigma anterior: hay que esperar a que se guarde y se seleccione el nuevo.
     con.wait_for_selector('#lista button.par.sel:text-is("Nuevo paradigma")')
     con.wait_for_selector("#editor .tarjeta")
@@ -102,13 +102,13 @@ with sync_playwright() as p:
     con.screenshot(path=str(OUT / "1_editor.png"), full_page=True)
 
     # Persistencia
-    con.reload(); con.wait_for_selector("#editor .tarjeta")
+    con.reload(); con.click("#irEditor"); con.wait_for_selector("#editor .tarjeta")
     ok(con.locator("#lista button.par.sel").inner_text() == "Prueba editor", "sigue ahí después de recargar")
     ok(con.locator("#editor .item.img img").count() == 1 and con.locator("#editor .item.aud").count() == 1, "imagen y audio guardados")
 
     # Corrida
     with ctx.expect_page() as pp:
-        con.click("#bAbrir")
+        con.click("#bUsar"); con.click("#bAbrir")
     pac = pp.value; pac.set_viewport_size({"width": 1280, "height": 720}); pac.wait_for_load_state()
     pac.on("pageerror", lambda e: errores.append("paciente: " + str(e)))
     con.wait_for_function("document.querySelector('#conexion').classList.contains('ok')", timeout=5000)

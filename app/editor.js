@@ -84,7 +84,7 @@ window.Editor = (function () {
       <div class="fila-e"><label>Tipo de tarea <select data-c="dominio">${Object.entries(PF.DOMINIOS).map(([k, v]) => op1(k, v, PF.dominio(par))).join("")}</select></label>
         <label>Lesión del lado <select data-c="hemisferio">${[["", "cualquiera"], ["izq", "izquierdo"], ["der", "derecho"]].map(([k, v]) => op1(k, v, lado)).join("")}</select></label></div>
       <div class="ed-reg">${Object.entries(Copiloto.REGIONES).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${regs.has(k) ? "checked" : ""}> ${esc(v)}</label>`).join("")}</div>
-      <p class="nota">Marca las regiones que explora. Cuando un caso de Prequirúrgico las toque, este paradigma entra solo a su rutina.</p></div>`);
+      <p class="nota">Marca las regiones que explora. Cuando un caso de Planear las toque, este paradigma entra solo a su rutina.</p></div>`);
     el.addEventListener("change", () => {
       const lado = el.querySelector('[data-c="hemisferio"]').value, { lado: _mano, hemisferio: _antes, ...resto } = par.clinico || {};
       par.clinico = { ...resto, dominio: el.querySelector('[data-c="dominio"]').value, regiones: [...el.querySelectorAll(".ed-reg input:checked")].map((i) => i.value), ...(lado ? { hemisferio: lado } : {}) };
@@ -164,7 +164,7 @@ window.Editor = (function () {
     const el = h(`<div class="tarjeta" data-ruta="${ruta}">
       <div class="t-cab">
         <span class="asa" title="Arrastra para mover">⋮⋮</span>
-        <span class="chip" style="background:${PF.colorCondicion(b.condicion, conds)}"></span>
+        <span class="chip" style="background:${PF.colorCondicion(b.condicion, conds, PF.dominio(par))}"></span>
         <input type="text" class="cond" list="ed-conds" value="${esc(b.condicion)}" title="Condición (reposo = línea base)">
         <span class="dur"><input type="number" min="0.1" step="0.1" value="${b.duracion}"> s</span>
         <select class="clase">${PF.CLASES.map((c) => `<option value="${c}" ${c === est.clase ? "selected" : ""}>${PF.NOMBRE_CLASE[c]}</option>`).join("")}</select>

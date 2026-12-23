@@ -42,13 +42,13 @@ async function panel(boton, selector) {
 }
 async function volverConsola() {
   await consola.locator('#irParadigmas').click();
-  await expect(consola.locator('#bNuevo')).toBeVisible();
+  await expect(consola.locator('#bSiguiente, #bArmar').filter({ visible: true }).first()).toBeVisible();
   await expect(consola.locator('#protocolo')).toBeHidden();
   await expect(consola.locator('#postproceso')).toBeHidden();
 }
 async function esperarSeleccion(id) {
   await consola.waitForFunction(id => actual().id === id && selId === id, id);
-  await expect(consola.locator('#lista button.par.sel')).toHaveText(await consola.evaluate(() => actual().nombre));
+  await expect(consola.locator('#lista button.par.sel')).toHaveAttribute('title', await consola.evaluate(() => actual().nombre));
   if (paciente) {
     await paciente.waitForFunction(id => par && par.id === id && estado === 'listo', id);
     await expect(paciente.locator('#instr')).toBeVisible();
@@ -93,6 +93,7 @@ async function main() {
 
   let protocolo = await panel('#irProtocolo', '#protocolo');
   await expect(protocolo.locator('#caso')).toBeVisible();
+  await protocolo.locator('#dPaciente > summary').click(); await protocolo.locator('#dTareas > summary').click();
   // Fijar cada campo y cada región: no depender de la selección inicial del formulario.
   for (const [id, valor] of Object.entries(CASO)) {
     if (id === 'regiones') continue;
@@ -170,7 +171,7 @@ async function main() {
   await expect(consola.locator('#cDin')).toHaveText('34');
   registrar('Crear ensayo corto guarda cinco bloques en IndexedDB y los carga en el paciente ya abierto');
 
-  await consola.locator('#bNuevo').click();
+  await consola.locator('#irEditor').click(); await consola.locator('#bNuevo').click();
   await consola.waitForFunction(anterior => actual().id.startsWith('propio_') && actual().id !== anterior, ensayo.id);
   const nuevoId = await consola.evaluate(() => actual().id);
   await expect(consola.locator('#editor input[data-k="nombre"]')).toBeEnabled();

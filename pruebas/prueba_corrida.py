@@ -58,6 +58,7 @@ with sync_playwright() as p:
     con.screenshot(path=str(OUT / "5_consola_fin.png"), full_page=True)
     r = json.loads(con.evaluate("localStorage.getItem('pf_ultima_corrida')"))
     (OUT / "corrida.json").write_text(json.dumps(r, indent=2, ensure_ascii=False))
+    con.click("#descargas summary")
     links = con.eval_on_selector_all("#descargas a", "els => els.map(e => e.download)")
     print("archivos:", links)
     for n in links:

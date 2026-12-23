@@ -1,4 +1,4 @@
-// La rutina: las tareas de un caso, en orden, para correrlas una tras otra en Paradigmas.
+// La rutina: las tareas de un caso, en orden, para correrlas una tras otra en la sesión.
 // Se guarda sólo la lista; los paradigmas viven en la biblioteca o en «Mis paradigmas».
 window.Rutina = (function () {
   const CLAVE = "pf_rutina", FORMATO = "elocuente-rutina-1";
@@ -45,7 +45,7 @@ window.Rutina = (function () {
   }
   // Dos paradigmas son el mismo si coinciden en todo menos en su identificador, sin importar el orden de los campos.
   const sinId = (p) => { const { id, creado, base, ...x } = p; return JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)); };
-  /** Lee un archivo de paradigma, de rutina o un plan de Prequirúrgico. Lanza un Error con lo que falta. */
+  /** Lee un archivo de paradigma, de rutina o un plan de Planear. Lanza un Error con lo que falta. */
   function abrir(texto, biblioteca, propios, nuevoId) {
     let o; try { o = JSON.parse(texto); } catch (e) { throw new Error("El archivo está dañado o no es de Elocuente."); }
     if (Array.isArray(o?.secuencia)) {
@@ -53,7 +53,7 @@ window.Rutina = (function () {
       return { paradigma: sanear(o) };
     }
     if (!Array.isArray(o?.fmri)) throw new Error("Aquí se abren paradigmas y rutinas de Elocuente. Este archivo no es ninguno de los dos.");
-    if (!o.fmri.length) throw new Error("La rutina no tiene ninguna tarea de fMRI. Marca regiones en Prequirúrgico y vuelve a guardarla.");
+    if (!o.fmri.length) throw new Error("La rutina no tiene ninguna tarea de fMRI. Marca regiones en Planear y vuelve a guardarla.");
     const nuevos = [], tareas = [], fallas = [];
     for (const f of o.fmri) {
       const nombre = String(f?.nombre || f?.id || "Tarea");

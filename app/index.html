@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elocuente · consola</title>
 <link rel="stylesheet" href="fuentes/atkinson.css">
+<link rel="stylesheet" href="fuentes/hanken.css">
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
 <link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#101417">
+<meta name="theme-color" content="#1f2d3d">
 <meta name="application-name" content="Elocuente">
 <link rel="apple-touch-icon" href="marca/app-192.png">
 <script src="marca.js" defer></script>
 <script src="instalacion.js" defer></script>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
+  body { margin: 0; font-family: var(--letra); background: var(--fondo); color: var(--texto); font-size: 15px; }
   input, select, textarea, button { font-family: inherit; }
   header { display: flex; align-items: baseline; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--linea); background: var(--panel); }
   header h1 { margin: 0; font-size: 19px; font-weight: 700; }
@@ -160,17 +161,6 @@
   #desemp .marcas .error { background: var(--alerta); border-color: var(--alerta); }
   #desemp .marcas .sin_calificar { background: var(--tenue); border-color: var(--tenue); }
   #desemp .alerta { color: var(--alerta); font-weight: 600; margin-top: 4px; }
-  /* revisión antes del paciente */
-  #dRevision { width: min(720px, 94vw); max-height: 92vh; overflow: auto; border: 1px solid var(--linea); border-radius: 2px; background: var(--panel); color: var(--texto); padding: 22px 26px; }
-  #dRevision:focus { outline: none; }
-  #dRevision::backdrop { background: #000a; }
-  #dRevision h2 { font-size: 20px; color: var(--texto); margin: 0 0 4px; }
-  #rLista { margin: 16px 0; border-top: 1px solid var(--linea); }
-  #rLista > div { display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linea); min-height: 58px; }
-  #rLista b { display: block; font-size: 15px; }
-  #rLista span.q { font-size: 14px; color: var(--tenue); line-height: 1.4; }
-  #rLista .es { font-size: 14px; font-weight: 600; }
-  #rLista .ok .es { color: var(--ok); } #rLista .falta .es { color: var(--alerta); } #rLista .aviso .es { color: var(--texto); } #rLista .na .es { color: var(--tenue); font-weight: 400; }
   .cierre { margin: 10px 0; font-size: 14px; line-height: 1.45; } .cierre.mal { color: var(--alerta); }
   .hizo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0; }
   /* prueba de botonera y trigger */
@@ -260,176 +250,224 @@
     .sp-pulso, .sp-onda, .rc-corte { display: none; } .rc-anillo, .rc-anillo2 { -webkit-mask: none !important; mask: none !important; } .rc-cerebro { clip-path: none !important; } .rc-anillo2 { transform: scaleX(-1) !important; } #splash { animation: sp-salir .4s ease 1.2s forwards; }
   }
 </style>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="sesion.css">
 </head>
-<body>
+<body data-modo="sesion" data-fase="preparar">
 <div id="splash" aria-hidden="true">
   <div class="sp-lockup"><svg class="marca sp" viewBox="0 0 64 64" aria-hidden="true"><path class="m-barra" d="M18 32 H42" stroke="var(--marca-barra)" stroke-width="4" stroke-linecap="round"/><path class="m-fibra" style="--i:0" d="M52.00 32.00 A18.4 18.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:1" d="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><path class="m-fibra" style="--i:2" d="M52.00 32.00 A22.6 22.6 0 1 0 46.86 45.38" fill="none" stroke="var(--marca-haz)" stroke-width="2.2" stroke-linecap="round"/><circle class="m-nodo" cx="52.00" cy="32.00" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="m-nodo" cx="46.86" cy="45.38" r="4.4" fill="var(--marca-nodo)" stroke="var(--marca-anillo)" stroke-width="1.6"/><circle class="sp-onda sp-o1" cx="46.86" cy="45.38" r="4.4"/><circle class="sp-onda sp-o2" cx="46.86" cy="45.38" r="4.4"/><g class="sp-pulso"><circle r="5" class="sp-halo"/><circle r="2.4"/><animateMotion dur="1.2s" begin="0.55s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".6 0 .25 1" path="M52.00 32.00 A20.4 20.4 0 1 0 46.86 45.38"/></g></svg><div class="sp-texto"><div class="sp-nombre" aria-label="elocuente"><span style="--k:0">e</span><span style="--k:1">l</span><span style="--k:2">o</span><span style="--k:3">c</span><span style="--k:4">u</span><span style="--k:5">e</span><span style="--k:6">n</span><span style="--k:7">t</span><span style="--k:8">e</span></div><div class="sp-firma"><span>by</span><div class="rc" role="img" aria-label="RadCortex"><i class="rc-fondo"></i><img class="rc-anillo" src="marca/rc/anillo.png" alt=""><img class="rc-anillo2" src="marca/rc/anillo2.png" alt=""><img class="rc-deco" src="marca/rc/deco.png" alt=""><img class="rc-cerebro" src="marca/rc/cerebro.png" alt=""><img class="rc-disco" src="marca/rc/disco.png" alt=""><img class="rc-letras" src="marca/rc/letras.png" alt=""><i class="rc-corte"></i></div></div></div></div>
 </div>
 <header>
   <h1 data-marca>Elocuente</h1>
-  <span id="conexion" class="no">Pantalla del paciente: <b>cerrada</b></span>
-  <a href="copiloto.html" target="copiloto" style="color:var(--acento);font-size:14px">Copiloto prequirúrgico</a>
-  <a href="analisis.html" target="analisis" style="color:var(--acento);font-size:14px">Análisis</a>
-  <span id="guardado"></span>
-  <button class="tema" id="bTema"></button>
+  <nav aria-label="Secciones">
+    <a href="copiloto.html" target="copiloto">Planear</a>
+    <a href="index.html" aria-current="page">Sesión</a>
+    <a href="analisis.html" target="analisis">Resultados</a>
+  </nav>
+  <div class="lat">
+    <span id="guardado"></span>
+    <button type="button" id="irEditor" aria-pressed="false">Paradigmas</button>
+    <button type="button" id="irAjustes" aria-pressed="false">Ajustes</button>
+  </div>
 </header>
 <main>
-  <section>
-    <div class="fila" style="margin-top:0"><button class="b prim" id="bNuevo">+ Nuevo paradigma</button><button class="b" id="bImportar">Abrir paradigma o rutina</button></div>
-    <div id="rutina"></div>
-    <div id="lista"></div>
-    <div class="fila">
-      <button class="b chico" id="bDuplicar">Duplicar</button>
-      <button class="b chico" id="bExportar">Exportar</button>
-      <button class="b chico peligro" id="bEliminar">Eliminar</button>
+  <section id="lado" aria-label="Tareas">
+    <div class="quien no-editor">
+      <label for="aSujeto">Participante <input type="text" id="aSujeto" placeholder="Código, no el nombre" autocomplete="off" spellcheck="false"></label>
+      <button class="b" id="bOtro" type="button" title="Empezar con otro participante">Otro</button>
     </div>
-    <input type="file" id="archivo" accept=".json,application/json" hidden>
-    <p class="nota">Tus paradigmas se guardan solos en este navegador, con sus imágenes y audios. «Exportar» los guarda en un archivo para respaldarlos o pasarlos a otra computadora.</p>
-  </section>
-
-  <section>
-    <h3 id="nombre"></h3>
-    <p class="desc" id="descripcion"></p>
-    <div class="cifras">
-      <div class="cifra"><div class="v" id="cDur"></div><div class="e">duración</div></div>
-      <div class="cifra"><div class="v" id="cDin"></div><div class="e">dinámicas a programar en el Philips</div></div>
-      <div class="cifra"><div class="v" id="cBloq"></div><div class="e">bloques</div></div>
-    </div>
-    <div id="linea"><div id="cursor"></div></div>
-    <div id="leyenda"></div>
-    <div class="pestanas">
-      <button data-p="editor" id="pEditor">Editor</button>
-      <button data-p="tabla">Bloques en orden</button>
-      <button data-p="json">Avanzado</button>
-    </div>
-    <div id="panelEditor">
-      <div id="avisoBase" class="aviso-base" hidden><span>Es un paradigma de ejemplo y no se modifica. Duplícalo para hacer tu versión.</span><button class="b prim chico" id="bDuplicar2">Duplicar y editar</button></div>
-      <div id="erroresEd"></div>
-      <div id="editor"></div>
-    </div>
-    <div id="panelTabla" hidden>
-      <table><thead><tr><th>#</th><th>Inicio</th><th>Duración</th><th>Condición</th><th>Lo que ve el paciente</th></tr></thead><tbody id="tabla"></tbody></table>
-    </div>
-    <div id="panelJson" hidden>
-      <textarea id="json" spellcheck="false"></textarea>
-      <div id="errores"></div>
-      <div class="fila"><button class="b prim" id="bAplicar">Guardar cambios</button><button class="b" id="bDescartar">Descartar</button></div>
-      <p class="nota">Formato interno del paradigma. Las imágenes y audios aparecen abreviados como <code>data:…#n</code>; no los borres.</p>
-    </div>
-  </section>
-
-  <section>
-    <h2>Corrida</h2>
-    <div class="fila">
-      <button class="b prim" id="bProyectar">Proyectar en el monitor del paciente</button>
-      <button class="b" id="bCast">Transmitir</button>
-      <button class="b" id="bAbrir">Abrir en ventana</button>
-    </div>
-    <div id="monitores" class="monitores" hidden>
-      <div class="m-cab"><b id="mTitulo">Monitor externo detectado</b><button class="b chico" id="bConfigMon">Elegir monitores</button></div>
-      <div id="mapa" class="mapa" hidden></div>
-      <div class="fila" id="filaMia" hidden><button class="b chico" id="bConsolaMia">Llevar la consola a mi pantalla</button></div>
-    </div>
-    <div class="fila" id="filaCompleta" hidden><button class="b prim" id="bCompleta">Pantalla completa en el proyector</button></div>
-    <div id="infoPantalla" class="nota"></div>
-    <div class="orienta">
-      <div class="o-cab"><span>Orientación de la imagen</span><button class="b chico" id="bOrientar" type="button" disabled>Ajustar con el paciente</button></div>
-      <div class="volteos" id="volteos" role="group" aria-label="Orientación de la imagen">
-        <button type="button" data-h="0" data-v="0"><i>F</i>Normal</button>
-        <button type="button" data-h="1" data-v="0"><i style="transform:scaleX(-1)">F</i>Espejo</button>
-        <button type="button" data-h="0" data-v="1"><i style="transform:scaleY(-1)">F</i>De cabeza</button>
-        <button type="button" data-h="1" data-v="1"><i style="transform:rotate(180deg)">F</i>Girada 180°</button>
-      </div>
-      <div class="pregunta" id="pregunta" hidden>
-        <p>El paciente tiene una F en su pantalla. Pregúntale cómo la ve y elige la misma. Elocuente la corrige.</p>
-        <div class="volteos" id="loVe" role="group" aria-label="Cómo ve la F el paciente">
-          <button type="button" data-h="0" data-v="0"><i>F</i>Así, bien</button>
-          <button type="button" data-h="1" data-v="0"><i style="transform:scaleX(-1)">F</i>Así</button>
-          <button type="button" data-h="0" data-v="1"><i style="transform:scaleY(-1)">F</i>Así</button>
-          <button type="button" data-h="1" data-v="1"><i style="transform:rotate(180deg)">F</i>Así</button>
-        </div>
-        <div class="fila"><button class="b chico" id="bFinOrientar" type="button">Listo</button></div>
-      </div>
-      <input type="checkbox" id="aEspejoH" hidden><input type="checkbox" id="aEspejoV" hidden>
-    </div>
-    <div id="vista"></div>
-    <div id="estadoTxt">Sin pantalla</div>
-    <div id="estadoSub"></div>
-    <div id="avisoFoco" role="status" hidden>Las teclas están llegando a otro programa. Haz clic en esta ventana para que Espacio, el trigger y los botones funcionen.</div>
-    <div id="avisoPac"></div>
-    <div id="avisoTr" role="status" hidden></div>
-    <div class="fila">
-      <button class="b prim" id="bArmar">Preparar</button>
-      <button class="b" id="bManual">Iniciar ya <kbd>espacio</kbd></button>
-      <button class="b peligro" id="bDetener">Detener</button>
-    </div>
-    <div class="fila"><button class="b" id="bRevision" type="button">Revisar antes de empezar</button></div>
-    <div id="desemp" role="status" hidden></div>
-    <div class="vivo">
-      <div><div class="v" id="vTiempo">0:00</div><div class="e">tiempo / total</div></div>
-      <div><div class="v" id="vTrig">0</div><div class="e">triggers recibidos / esperados<span id="vPerdidos" class="malo"></span></div></div>
-      <div><div class="v" id="vIntervalo">—</div><div class="e">último intervalo entre triggers</div></div>
-      <div><div class="v" id="vResp">0</div><div class="e">respuestas del paciente</div></div>
-      <div><div class="v" id="vCuadros">—</div><div class="e">cuadros perdidos</div></div>
-      <div><div class="v" id="vPantalla">—</div><div class="e">pantalla</div></div>
-    </div>
-    <div id="descargas" class="bloque" hidden><h2>Archivos de la corrida</h2></div>
-
-    <div class="bloque">
-      <h2>Ajustes</h2>
-      <label class="c">Código del participante <input type="text" id="aSujeto" placeholder="p. ej. 001"></label>
-      <label class="c">Corrida <input type="number" id="aRun" min="1" value="1"></label>
-      <label class="c">TR (s) <input type="number" id="aTr" step="0.001" min="0.1" value="2"></label>
-      <label class="c">Inicio
-        <select id="aInicio"><option value="trigger">con el primer trigger</option><option value="manual">manual (barra espaciadora)</option></select></label>
-      <label class="c ancho">Trigger y botones
-        <select id="aEquipo"></select></label>
-      <div id="opTeclado">
-        <label class="c">Tecla del trigger <input type="text" id="aTecla" maxlength="1" value="s"></label>
-        <label class="c">Teclas de respuesta <input type="text" id="aResp" value="1234"></label>
-      </div>
-      <div id="opLumina" hidden>
-        <p class="nota" id="ayudaEquipo"></p>
-        <div class="fila" id="filaUsb" hidden><button class="b" id="bUsb" type="button">Conectar la Lumina por USB</button></div>
-        <p class="nota" id="estadoUsb" role="status"></p>
-        <label class="chk"><input type="checkbox" id="aCambiarManos"> Intercambiar mano izquierda y derecha</label>
-      </div>
-      <div class="fila"><button class="b" id="bPrueba" type="button">Probar botones y trigger</button></div>
-      <label class="c">Tamaño del texto
-        <select id="aEscala"><option value="0.8">pequeño</option><option value="1" selected>normal</option><option value="1.25">grande</option><option value="1.5">muy grande</option></select></label>
-      <div class="recuadro">
-        <h3>Recuadro en la pantalla del paciente</h3>
-        <label class="c">Tamaño <span class="rango"><input type="range" id="aArea" min="15" max="100" step="1" value="100"><output id="oArea">100 %</output></span></label>
-        <label class="c">Mover ↔ <span class="rango"><input type="range" id="aDx" min="-45" max="45" step="0.5" value="0"><output id="oDx">0</output></span></label>
-        <label class="c">Mover ↕ <span class="rango"><input type="range" id="aDy" min="-45" max="45" step="0.5" value="0"><output id="oDy">0</output></span></label>
-        <label class="chk"><input type="checkbox" id="aCuadricula"> Cuadrícula de alineación</label>
-        <div class="fila"><button class="b chico" id="bCentrar" type="button">Centrar al 100 %</button></div>
-        <p class="nota">Para una pantalla al fondo del bore: activa la cuadrícula, achica y mueve el recuadro hasta que el borde quede justo dentro de la pantalla, y usa «Orientación de la imagen» hasta que «ARRIBA» se lea derecho en el espejo del paciente. Se recuerda en este navegador.</p>
-      </div>
-      <label class="chk"><input type="checkbox" id="aSimular"> Simular el resonador (un trigger cada TR)</label>
-      <p class="nota">Con la caja de trigger conectada, cada pulso del Philips llega como una tecla (<kbd>s</kbd>): elige inicio con trigger y pulsa «Preparar». Sin caja: con la pantalla lista, pulsa <kbd>Espacio</kbd> o «Iniciar ya» justo cuando el Philips empieza a adquirir. Espacio inicia aunque la tarea esté esperando el trigger; sólo se ignora mientras escribes en un campo de texto. Si el paradigma tiene audio, haz doble clic en la pantalla del paciente antes de empezar: eso habilita el sonido.</p>
-    </div>
-    <details id="ayudaInstalacion">
-      <summary>Abrir como aplicación</summary>
-      <p>Instala esta consola para abrir Elocuente desde el escritorio o el Dock. La pantalla del paciente se abre desde «Proyectar» o «Abrir en ventana».</p>
-      <button class="b" id="bInstalarApp" type="button" hidden>Instalar Elocuente</button>
-      <p id="estadoInstalacion" role="status" aria-live="polite"></p>
-      <ul>
-        <li>Chrome: menú → Enviar, guardar y compartir → Instalar página como aplicación.</li>
-        <li>Edge: menú → Más herramientas → Aplicaciones → Instalar este sitio como una aplicación.</li>
-        <li>Safari en macOS Sonoma 14 o posterior: Archivo → Añadir al Dock. Si falla la apertura del paciente, usa Chrome o Edge.</li>
-      </ul>
-      <p>También puedes guardar esta página como favorito y abrirla en el navegador. Con la pantalla del paciente abierta, muévela al monitor externo y pulsa «Pantalla completa».</p>
-      <p>El servidor debe seguir disponible. Para instalar, abre la consola por HTTPS o desde localhost. Revisa monitores, audio y ajustes de la corrida al abrirla por primera vez como app.</p>
+    <div class="fila m-editor" style="margin-top:0"><button class="b prim" id="bNuevo">Nuevo paradigma</button><button class="b" id="bImportar">Abrir archivo</button></div>
+    <div id="rutina" class="no-editor"></div>
+    <details id="todas" open>
+      <summary><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5 8.5 6 4 10.5"/></svg>Todas las tareas</summary>
+      <div id="lista"></div>
     </details>
+    <input type="file" id="archivo" accept=".json,application/json" hidden>
+    <label class="practica no-editor"><input type="checkbox" id="aSimular"> Practicar sin resonador</label>
   </section>
+
+  <section id="centro">
+    <div class="no-ajustes" id="tarea">
+      <div id="avisos" class="m-sesion">
+        <div id="avisoFoco" role="status" hidden>Las teclas están llegando a otro programa. Haz clic en esta ventana para que el trigger y los botones funcionen.</div>
+        <div id="avisoPac"></div>
+        <div id="avisoTr" role="status" hidden></div>
+      </div>
+      <h3 id="nombre" role="heading" aria-level="2"></h3>
+      <p class="desc" id="descripcion"></p>
+      <div class="fila m-editor" style="margin:-12px 0 24px">
+        <button class="b" id="bUsar">Usar en la sesión</button>
+        <button class="b" id="bDuplicar">Duplicar</button>
+        <button class="b" id="bExportar">Exportar</button>
+        <button class="b peligro" id="bEliminar">Eliminar</button>
+      </div>
+      <div id="enVivo">
+        <div class="grande">
+          <div><div class="v" id="vTiempo">0:00</div><div class="e">tiempo</div></div>
+          <div><div class="v" id="vTrig">0</div><div class="e">triggers<span id="vPerdidos" class="malo"></span></div></div>
+        </div>
+      </div>
+      <div id="philips">
+        <h2 class="m-sesion">Pon esto en el Philips</h2>
+        <div class="cifras">
+          <div class="cifra"><div class="v" id="cTr"></div><div class="e">TR</div></div>
+          <div class="cifra"><div class="v" id="cDin"></div><div class="e">dinámicas</div></div>
+          <div class="cifra"><div class="v" id="cDur"></div><div class="e">duración</div></div>
+          <div class="cifra m-editor"><div class="v" id="cBloq"></div><div class="e">bloques</div></div>
+        </div>
+        <div id="linea"><div id="cursor"></div></div>
+        <div id="leyenda"></div>
+      </div>
+      <div id="desemp" class="m-sesion" role="status" hidden></div>
+      <div id="descargas" class="m-sesion" hidden></div>
+      <details class="mas m-sesion" id="tecnico" hidden>
+        <summary>Detalles técnicos</summary>
+        <div class="vivo">
+          <div><div class="v" id="vIntervalo">—</div><div class="e">último intervalo entre triggers</div></div>
+          <div><div class="v" id="vResp">0</div><div class="e">respuestas del paciente</div></div>
+          <div><div class="v" id="vCuadros">—</div><div class="e">cuadros perdidos</div></div>
+          <div><div class="v" id="vPantalla">—</div><div class="e">pantalla</div></div>
+        </div>
+      </details>
+      <div class="pregunta m-sesion" id="pregunta" hidden>
+        <p id="preguntaTxt">El paciente tiene una F en su pantalla. Pregúntale cómo la ve y elige la misma.</p>
+        <div class="volteos" id="loVe" role="group" aria-label="Cómo ve la F el paciente">
+          <button type="button" data-h="0" data-v="0"><i>F</i>Bien</button>
+          <button type="button" data-h="1" data-v="0"><i style="transform:scaleX(-1)">F</i>Al revés</button>
+          <button type="button" data-h="0" data-v="1"><i style="transform:scaleY(-1)">F</i>De cabeza</button>
+          <button type="button" data-h="1" data-v="1"><i style="transform:rotate(180deg)">F</i>Girada</button>
+        </div>
+        <div class="fila" style="margin-top:20px"><button class="b" id="bFinOrientar" type="button">Ya la ve bien</button></div>
+      </div>
+      <div id="antes" class="m-sesion">
+        <h2 id="antesTit">Antes de empezar</h2>
+        <div id="rLista"></div>
+      </div>
+
+      <div class="m-editor">
+        <div id="avisoBase" hidden><span>Viene con Elocuente y no se modifica. Duplícalo para hacer tu versión.</span><button class="b prim" id="bDuplicar2">Duplicar y editar</button></div>
+        <div class="pestanas">
+          <button data-p="editor" id="pEditor">Editor</button>
+          <button data-p="tabla">Bloques en orden</button>
+          <button data-p="json">Avanzado</button>
+        </div>
+        <div id="panelEditor">
+          <div id="erroresEd"></div>
+          <div id="editor"></div>
+        </div>
+        <div id="panelTabla" hidden>
+          <table><thead><tr><th>#</th><th>Inicio</th><th>Duración</th><th>Condición</th><th>Lo que ve el paciente</th></tr></thead><tbody id="tabla"></tbody></table>
+        </div>
+        <div id="panelJson" hidden>
+          <textarea id="json" spellcheck="false"></textarea>
+          <div id="errores"></div>
+          <div class="fila"><button class="b prim" id="bAplicar">Guardar cambios</button><button class="b" id="bDescartar">Descartar</button></div>
+          <p class="nota">Formato interno del paradigma. Las imágenes y audios aparecen abreviados como <code>data:…#n</code>; no los borres.</p>
+        </div>
+        <p class="nota" style="margin-top:28px">Tus paradigmas se guardan solos en este navegador. «Exportar» los pasa a otra computadora.</p>
+      </div>
+    </div>
+
+    <div class="m-ajustes" id="ajustes">
+      <div class="cab-m"><h3 role="heading" aria-level="2">Ajustes</h3><button class="b" id="bFinAjustes" type="button">Listo</button></div>
+      <div class="grupos">
+        <div>
+          <h2>Resonador</h2>
+          <label class="c">TR en segundos <input type="number" id="aTr" step="0.001" min="0.1" value="2"></label>
+          <label class="c">La tarea empieza
+            <select id="aInicio"><option value="trigger">con el primer trigger</option><option value="manual">a mano, con Espacio</option></select></label>
+          <label class="c">Número de corrida <input type="number" id="aRun" min="1" value="1"></label>
+        </div>
+        <div>
+          <h2>Trigger y botones</h2>
+          <label class="c ancho">Cómo llegan a esta computadora
+            <select id="aEquipo"></select></label>
+          <div id="opTeclado">
+            <label class="c">Tecla del trigger <input type="text" id="aTecla" maxlength="1" value="s"></label>
+            <label class="c">Teclas de respuesta <input type="text" id="aResp" value="1234"></label>
+          </div>
+          <div id="opLumina" hidden>
+            <p class="nota" id="ayudaEquipo"></p>
+            <div class="fila" id="filaUsb" hidden><button class="b" id="bUsb" type="button">Conectar la Lumina por USB</button></div>
+            <p class="nota" id="estadoUsb" role="status"></p>
+            <label class="chk"><input type="checkbox" id="aCambiarManos"> Intercambiar mano izquierda y derecha</label>
+          </div>
+          <div class="fila"><button class="b" id="bPrueba" type="button">Probar botones y trigger</button></div>
+        </div>
+        <div>
+          <h2>Imagen del paciente</h2>
+          <label class="c">Tamaño del texto
+            <select id="aEscala"><option value="0.8">pequeño</option><option value="1" selected>normal</option><option value="1.25">grande</option><option value="1.5">muy grande</option></select></label>
+          <label class="c">Tamaño del recuadro <span class="rango"><input type="range" id="aArea" min="15" max="100" step="1" value="100"><output id="oArea">100 %</output></span></label>
+          <label class="c">Mover a los lados <span class="rango"><input type="range" id="aDx" min="-45" max="45" step="0.5" value="0"><output id="oDx">0</output></span></label>
+          <label class="c">Mover arriba o abajo <span class="rango"><input type="range" id="aDy" min="-45" max="45" step="0.5" value="0"><output id="oDy">0</output></span></label>
+          <label class="chk"><input type="checkbox" id="aCuadricula"> Mostrar cuadrícula para alinear</label>
+          <div class="fila"><button class="b" id="bCentrar" type="button">Centrar al 100 %</button></div>
+        </div>
+        <div>
+          <h2>Orientación</h2>
+          <p class="nota" style="margin-top:0">Lo más seguro es preguntarle al paciente cómo ve la F.</p>
+          <div class="volteos" id="volteos" role="group" aria-label="Orientación de la imagen">
+            <button type="button" data-h="0" data-v="0"><i>F</i>Normal</button>
+            <button type="button" data-h="1" data-v="0"><i style="transform:scaleX(-1)">F</i>Espejo</button>
+            <button type="button" data-h="0" data-v="1"><i style="transform:scaleY(-1)">F</i>De cabeza</button>
+            <button type="button" data-h="1" data-v="1"><i style="transform:rotate(180deg)">F</i>Girada 180°</button>
+          </div>
+          <button class="b" id="bOrientar" type="button" disabled>Preguntarle al paciente</button>
+          <input type="checkbox" id="aEspejoH" hidden><input type="checkbox" id="aEspejoV" hidden>
+        </div>
+        <div>
+          <h2>Esta aplicación</h2>
+          <button class="tema" id="bTema"></button>
+          <details id="ayudaInstalacion">
+            <summary>Abrir como aplicación</summary>
+            <p>Instala esta consola para abrir Elocuente desde el escritorio o el Dock.</p>
+            <button class="b" id="bInstalarApp" type="button" hidden>Instalar Elocuente</button>
+            <p id="estadoInstalacion" role="status" aria-live="polite"></p>
+            <ul>
+              <li>Chrome: menú → Enviar, guardar y compartir → Instalar página como aplicación.</li>
+              <li>Edge: menú → Más herramientas → Aplicaciones → Instalar este sitio como una aplicación.</li>
+              <li>Safari en macOS Sonoma 14 o posterior: Archivo → Añadir al Dock. Si falla la apertura del paciente, usa Chrome o Edge.</li>
+            </ul>
+            <p>El servidor debe seguir disponible. Para instalar, abre la consola por HTTPS o desde localhost.</p>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="derecha" aria-label="Pantalla del paciente">
+    <h2>Lo que ve el paciente</h2>
+    <div id="vista"></div>
+    <span id="conexion" class="no">Pantalla del paciente: <b>cerrada</b></span>
+    <div class="no-editor no-corriendo">
+      <!-- monitores del navegador -->
+      <div class="fila">
+        <button class="b" id="bProyectar">Proyectar en el monitor del paciente</button>
+        <button class="b" id="bAbrir">Abrir en ventana</button>
+        <button class="b" id="bCast">Transmitir</button>
+      </div>
+      <div id="monitores" class="monitores" hidden>
+        <div class="m-cab"><b id="mTitulo">Monitor externo detectado</b><button class="b chico" id="bConfigMon">Elegir monitores</button></div>
+        <div id="mapa" class="mapa" hidden></div>
+        <div class="fila" id="filaMia" hidden><button class="b chico" id="bConsolaMia">Llevar la consola a mi pantalla</button></div>
+      </div>
+      <!-- fin de monitores -->
+      <div class="fila" id="filaCompleta" hidden><button class="b" id="bCompleta">Pantalla completa en el proyector</button></div>
+      <div id="infoPantalla" class="nota"></div>
+    </div>
+    <div class="decir m-sesion" id="decir"><h2>Dile al paciente</h2><p id="consigna"></p></div>
+  </section>
+
+  <div id="barra" class="pie">
+    <div class="donde" role="status"><div id="estadoTxt">Sin pantalla</div><div id="estadoSub"></div></div>
+    <button class="b quieto" id="bManual" type="button">Iniciar ya <kbd>espacio</kbd></button>
+    <button class="b" id="bRepetir" type="button">Repetir esta tarea</button>
+    <button class="b" id="bArmar" type="button">Preparar</button>
+    <button class="b peligro" id="bDetener" type="button">Detener</button>
+    <button class="b prim" id="bSiguiente" type="button"></button>
+  </div>
 </main>
-<dialog id="dRevision" tabindex="-1">
-  <h2>Revisión antes del paciente</h2>
-  <p class="nota" id="rTarea"></p>
-  <div id="rLista"></div>
-  <div class="fila"><button class="b prim" id="rPreparar" type="button">Preparar</button><button class="b" id="rCerrar" type="button">Cerrar</button></div>
-</dialog>
 <dialog id="dPrueba">
   <h2>Probar botones y trigger</h2>
   <p class="nota" id="pEquipo"></p>
@@ -446,7 +484,6 @@
   <p id="pVeredicto" role="status"></p>
   <div class="fila"><button class="b prim" id="pUsarTr" type="button" hidden></button><button class="b prim" id="pCerrar" type="button">Cerrar</button><button class="b" id="pLimpiar" type="button">Empezar de nuevo</button></div>
 </dialog>
-
 <script src="comun.js"></script>
 <script src="lumina.js"></script>
 <script src="paradigmas.js"></script>
@@ -466,11 +503,17 @@ let propios = [], almacenOk = true;
 let selId = localStorage.getItem(CLAVE_SEL), pestana = "editor";
 let pac = null, ultimoEstado = null, conectada = false, ultimoPong = 0, corriendo = false;
 let rutaSel = null;
+let modo = "sesion", fin = null; // fin: lo que dejó la última corrida, hasta que se elige otra cosa
 
 const base = () => PARADIGMAS_BASE.map((p) => ({ ...p, base: true }));
 const todos = () => [...base(), ...propios];
 const actual = () => todos().find((p) => p.id === selId) || todos()[0];
 const limpio = (p) => { const { base, ...r } = p; return r; };
+// «Motor · mano derecha (20/20)» se lee «Mano derecha» dentro del grupo Motor. El nombre completo no cambia: es el que se guarda.
+function partes(nombre) {
+  const m = /^(Motor|Lenguaje|Visual|Reposo)\s*[·:]\s*(.+)$/.exec(nombre || ""), t = (m ? m[2] : nombre || "Sin nombre").replace(/\s*(\(20\/20\)|·\s*\d+ min)$/, "");
+  return { grupo: m ? m[1] : /^Reposo/.test(nombre || "") ? "Reposo" : "", titulo: t.charAt(0).toUpperCase() + t.slice(1) };
+}
 const nuevoId = () => "propio_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 // ---------- ajustes ----------
@@ -535,11 +578,17 @@ $("volteos").addEventListener("click", (e) => { const s = elegido(e); if (s) { v
 // Dos volteos iguales se cancelan: lo que el paciente ve al revés se suma al volteo que ya había.
 $("loVe").addEventListener("click", (e) => {
   const s = elegido(e); if (!s) return;
+  if (!s.h && !s.v) { terminarOrientar(); return; }
   const a = leerAjustes(); voltear(a.espejo_h !== s.h, a.espejo_v !== s.v); if (e.detail) s.b.blur();
+  $("preguntaTxt").textContent = "Elocuente ya la corrigió. Pregúntale otra vez cómo la ve.";
 });
-function orientar(ver) { $("pregunta").hidden = !ver; enviar({ t: "figura", ver }); $("bOrientar").disabled = ver || !conectada || corriendo; }
+function orientar(ver) {
+  if (ver) { irModo("sesion"); $("preguntaTxt").textContent = "El paciente tiene una F en su pantalla. Pregúntale cómo la ve y elige la misma."; }
+  $("pregunta").hidden = !ver; enviar({ t: "figura", ver }); vistaBloque(-1); $("bOrientar").disabled = ver || !conectada || corriendo; pintarGuia();
+}
 $("bOrientar").onclick = () => orientar(true);
-$("bFinOrientar").onclick = () => { orientar(false); confirmado.orientacion = llaveOrientacion(); pintarRevision(); if (volverARevision) abrirRevision(); };
+function terminarOrientar() { orientar(false); confirmado.orientacion = llaveOrientacion(); pintarRevision(); pintarGuia(); }
+$("bFinOrientar").onclick = terminarOrientar;
 
 // ---------- guardado ----------
 let tGuardar = null, tCargar = null, porGuardar = null;
@@ -560,25 +609,32 @@ function programarGuardado(p) {
 // ---------- lista ----------
 function pintarLista() {
   const l = $("lista"); l.innerHTML = "";
-  const boton = (p) => {
+  const boton = (p, clase = "") => {
     const b = document.createElement("button");
-    b.className = "par" + (p.id === actual().id ? " sel" : "");
-    b.textContent = p.nombre || "Sin nombre";
-    b.onclick = () => { if (corriendo) return; seleccionarParadigma(p.id); };
+    b.className = "par" + clase + (p.id === actual().id ? " sel" : "");
+    b.textContent = clase ? p.nombre : partes(p.nombre).titulo; b.title = p.nombre || ""; b.dataset.dura = PF.mmss(PF.total(PF.expandir(p)));
+    b.onclick = () => { if (corriendo) return; seleccionarParadigma(p.id); if (modo === "ajustes") irModo("sesion"); };
     return b;
   };
-  if (propios.length) { l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Mis paradigmas</div>'); propios.forEach((p) => l.appendChild(boton(p))); }
-  const clin = base().filter((p) => p.clinico), ej = base().filter((p) => !p.clinico);
-  if (clin.length) { l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Biblioteca clínica</div>'); clin.forEach((p) => l.appendChild(boton(p))); }
-  l.insertAdjacentHTML("beforeend", '<div class="grupo-l">Ejemplos</div>');
-  ej.forEach((p) => l.appendChild(boton(p)));
+  const grupo = (nombre, ps, clase = "", dom = "") => {
+    if (!ps.length) return;
+    const t = document.createElement("div"); t.className = "grupo-l" + clase; t.textContent = nombre; if (dom) t.dataset.dominio = dom;
+    l.append(t, ...ps.map((p) => boton(p, clase)));
+  };
+  const clin = base().filter((p) => p.clinico), de = (g) => clin.filter((p) => partes(p.nombre).grupo === g);
+  grupo("Mis paradigmas", propios);
+  grupo("Motor", de("Motor"), "", "motor"); grupo("Lenguaje", de("Lenguaje"), "", "lenguaje"); grupo("Visual y reposo", [...de("Visual"), ...de("Reposo")], "", "visual");
+  grupo("Otras", clin.filter((p) => !partes(p.nombre).grupo));
+  grupo("Pruebas de 30 segundos", base().filter((p) => p.ensayo));
+  grupo("Ejemplos para copiar", base().filter((p) => !p.clinico && !p.ensayo), " ejemplo");
   $("bEliminar").disabled = !!actual().base;
 }
 
 function seleccionarParadigma(id) {
-  selId = id; localStorage.setItem(CLAVE_SEL, id); rutaSel = null; corridaDeRutina(id);
+  selId = id; localStorage.setItem(CLAVE_SEL, id); rutaSel = null; fin = null; corridaDeRutina(id);
   montarEditor(); pintarTodo();
   if (conectada) cargarEnPantalla();
+  $("pregunta").hidden = true; $("centro").scrollTop = 0; pintarConexion();
 }
 
 // ---------- rutina: las tareas del caso, en orden ----------
@@ -589,37 +645,42 @@ function corridaDeRutina(id) {
   $("aRun").value = Rutina.hechas(r, id, $("aSujeto").value) + 1;
   localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes()));
 }
+let habiaRutina = null;
 function pintarRutina() {
   const c = $("rutina"), r = Rutina.leer(), s = $("aSujeto").value; c.replaceChildren();
   const nodo = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto) e.textContent = texto; return e; };
-  const boton = (texto, haz) => { const b = nodo("button", "b chico", texto); b.type = "button"; b.onclick = haz; return b; };
-  c.append(nodo("div", "grupo-l", !r ? "Rutina" : /^rutina/i.test(r.nombre) ? r.nombre : "Rutina: " + r.nombre));
+  const boton = (texto, haz, clase = "texto") => { const b = nodo("button", clase, texto); b.type = "button"; b.onclick = haz; return b; };
+  c.append(nodo("div", "grupo-l", !r ? "Elige una tarea" : /^rutina/i.test(r.nombre) ? r.nombre : "Rutina: " + r.nombre));
+  $("todas").classList.toggle("unica", !r);
+  if (!!r !== habiaRutina) { habiaRutina = !!r; $("todas").open = !r || modo === "editor"; }
   if (r) {
     let faltan = 0;
     for (const t of r.tareas) {
       const p = todos().find((x) => x.id === t.id), n = Rutina.hechas(r, t.id, s), seg = p ? PF.total(PF.expandir(p)) : 0;
       faltan += Math.max(0, t.corridas - n) * seg;
       const b = nodo("button", "par" + (t.id === actual().id ? " sel" : "")); b.type = "button"; b.disabled = !p;
-      b.append(nodo("span", "", p?.nombre || t.nombre), nodo("small", n >= t.corridas ? "ok" : "",
+      b.title = p?.nombre || t.nombre; b.dataset.dominio = PF.dominio(p || t);
+      b.append(nodo("span", "", partes(p?.nombre || t.nombre).titulo), nodo("small", n >= t.corridas ? "ok" : "",
         !p ? "no está" : n >= t.corridas ? "hecha" : t.corridas > 1 ? `${n} de ${t.corridas}` : Rutina.ensayada(r, t.id, s) ? "simulada" : PF.mmss(seg)));
-      b.onclick = () => { if (!corriendo) seleccionarParadigma(t.id); };
+      b.onclick = () => { if (corriendo) return; seleccionarParadigma(t.id); irModo("sesion"); };
       c.append(b);
     }
-    c.append(nodo("p", "nota", faltan ? `Faltan ${PF.mmss(faltan)} de tareas, sin contar las pausas.` : "Rutina completa."));
+    c.append(nodo("p", "nota", faltan ? `Faltan ${PF.mmss(faltan)} de tareas.` : "Rutina completa."));
     const f = nodo("div", "fila");
     f.append(boton("Empezar de nuevo", () => { if (corriendo || !confirm("¿Borrar el avance de esta rutina con este participante? Los archivos de las corridas se conservan.")) return; Rutina.reiniciar(s); seleccionarParadigma(r.tareas[0].id); }),
-      boton("Quitar", () => { if (corriendo || !Rutina.cambiable(s)) return; Rutina.cerrar(); pintarRutina(); }));
+      boton("Quitar rutina", () => { if (corriendo || !Rutina.cambiable(s)) return; Rutina.cerrar(); pintarRutina(); }));
     c.append(f); return;
   }
   const l = protocolosGuardados();
-  c.append(nodo("p", "nota", l.length ? "Elige un protocolo guardado, o arma la rutina en Prequirúrgico." : "Marca las regiones en Prequirúrgico y pulsa «Cargar rutina», o abre una guardada en un archivo."));
+  const f = nodo("div", "fila"); f.append(boton("Armar la rutina del caso", () => irA("protocolo"), "b"), boton("Abrir un archivo", () => $("archivo").click(), "texto"));
+  c.append(f);
   if (!l.length) return;
-  const sel = nodo("select"); sel.setAttribute("aria-label", "Protocolos guardados"); sel.add(new Option("Protocolos guardados", ""));
+  const sel = nodo("select"); sel.setAttribute("aria-label", "Protocolos guardados"); sel.add(new Option("Abrir una rutina guardada…", "")); sel.style.marginTop = "10px";
   for (const p of l) sel.add(new Option(p.nombre, p.id));
   sel.onchange = () => {
     const p = l.find((x) => x.id === sel.value); sel.blur(); if (!p || corriendo) return;
     const plan = Copiloto.planear(p.caso, { propios, equipo: Equipo.perfil(p.caso.equipo) }), nueva = Rutina.desdePlan(plan, p.nombre);
-    if (!nueva.tareas.length || (!p.caso.regiones?.length && !p.caso.rutina?.poner?.length)) { alert("Ese protocolo no tiene tareas de fMRI. Ábrelo en Prequirúrgico y marca las regiones."); sel.value = ""; return; }
+    if (!nueva.tareas.length || (!p.caso.regiones?.length && !p.caso.rutina?.poner?.length)) { alert("Ese protocolo no tiene tareas de fMRI. Ábrelo en Planear y marca las regiones."); sel.value = ""; return; }
     cargarRutina(nueva);
   };
   c.append(sel);
@@ -627,7 +688,7 @@ function pintarRutina() {
 function cargarRutina(r) {
   Rutina.guardar(r);
   if (r.tr) { $("aTr").value = r.tr; localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(leerAjustes())); }
-  seleccionarParadigma(r.tareas[0].id); cambiarPestana(actual().base ? "tabla" : "editor");
+  seleccionarParadigma(r.tareas[0].id); cambiarPestana(actual().base ? "tabla" : "editor"); irModo("sesion");
 }
 window.addEventListener("storage", (e) => { if (e.key === "pf_rutina" || e.key === "elocuente_protocolos") pintarRutina(); });
 
@@ -636,20 +697,21 @@ function pintarResumen() {
   const p = actual(), bl = PF.expandir(p), tot = PF.total(bl), tr = leerAjustes().tr;
   $("cDur").textContent = PF.mmss(tot);
   $("cDin").textContent = tr > 0 ? Math.ceil(tot / tr - 1e-9) : "—";
-  $("cBloq").textContent = bl.length;
+  $("cBloq").textContent = bl.length; $("cTr").textContent = tr > 0 ? tr + " s" : "—";
 }
 
 function pintarTodo() {
   const p = actual(), bl = PF.expandir(p), tot = PF.total(bl) || 1;
   pintarLista(); pintarRutina();
-  $("nombre").textContent = p.nombre || "Sin nombre"; $("descripcion").textContent = p.descripcion || "";
+  $("nombre").textContent = partes(p.nombre).titulo; $("nombre").title = p.nombre || "";
+  $("consigna").textContent = p.instrucciones || ""; $("decir").hidden = !p.instrucciones; $("descripcion").textContent = p.descripcion || "";
   pintarResumen();
-  const conds = [...new Set(bl.map((b) => b.condicion))];
+  const conds = [...new Set(bl.map((b) => b.condicion))], dom = PF.dominio(p);
   const linea = $("linea"); linea.querySelectorAll(".seg").forEach((n) => n.remove());
   const mapa = p.base ? null : Editor.mapa();
   bl.forEach((b, i) => {
     const d = document.createElement("div"); d.className = "seg"; d.dataset.i = i;
-    d.style.width = (100 * b.duracion / tot) + "%"; d.style.background = PF.colorCondicion(b.condicion, conds);
+    d.style.width = (100 * b.duracion / tot) + "%"; d.style.background = PF.colorCondicion(b.condicion, conds, dom);
     d.title = `${i + 1}. ${b.condicion.replace(/_/g, " ")} · ${b.duracion} s`;
     d.onclick = () => {
       if (mapa) { rutaSel = mapa[i]; Editor.irA(rutaSel); if (pestana !== "editor") cambiarPestana("editor"); }
@@ -657,7 +719,7 @@ function pintarTodo() {
     };
     linea.insertBefore(d, $("cursor"));
   });
-  $("leyenda").innerHTML = conds.map((c) => `<span><i style="background:${PF.colorCondicion(c, conds)}"></i>${esc(c.replace(/_/g, " "))}</span>`).join("");
+  $("leyenda").innerHTML = conds.map((c) => `<span><i style="background:${PF.colorCondicion(c, conds, dom)}"></i>${esc(c.replace(/_/g, " "))}</span>`).join("");
   $("tabla").innerHTML = bl.map((b, i) =>
     `<tr data-i="${i}"><td class="num">${i + 1}</td><td class="num">${PF.mmss(b.inicio)}</td><td class="num">${b.duracion} s</td><td>${esc(b.condicion.replace(/_/g, " "))}</td><td>${esc(PF.resumen(b.estimulo))}</td></tr>`).join("");
   const err = PF.validar(p);
@@ -962,7 +1024,7 @@ function recibir(m) {
   if (m.t === "lista") { conectada = true; cargarEnPantalla(); }
   else if (m.t === "estado") { ultimoPong = performance.now(); conectada = true; ultimoEstado = m; pintarEstado(m); }
   else if (m.t === "cerrada") { conectada = false; pintarConexion(); }
-  else if (m.t === "inicio") { trVisto = null; volverARevision = false; revisionGuardada = puntosRevision().map(({ id, estado, q }) => ({ punto: id, estado, detalle: q })); $("descargas").hidden = true; $("pregunta").hidden = true; }
+  else if (m.t === "inicio") { trVisto = null; fin = null; irModo("sesion"); revisionGuardada = puntosRevision().map(({ id, estado, q }) => ({ punto: id, estado, detalle: q })); $("descargas").hidden = true; $("pregunta").hidden = true; }
   else if (m.t === "pulsacion") { anotarPrueba(m.entrada, m.epoca); }
   else if (m.t === "aviso") { $("avisoPac").textContent = m.texto; }
   else if (m.t === "resultados") { guardarResultados(m.datos, m.abortado); }
@@ -987,10 +1049,12 @@ function pintarConexion() {
   const c = $("conexion");
   const completa = !!(ultimoEstado && ultimoEstado.completa);
   if (conectada) { c.className = "ok"; c.innerHTML = `Pantalla del paciente: <b>${castActiva() ? "transmitiendo" : "abierta"}${completa && !castActiva() ? " en pantalla completa" : ""}</b>`; }
-  else { c.className = "no"; c.innerHTML = "Pantalla del paciente: <b>cerrada</b>"; $("estadoTxt").textContent = "Sin pantalla"; $("estadoSub").textContent = "Pulsa «Proyectar» para abrirla en el monitor del paciente."; }
+  else { c.className = "no"; c.innerHTML = "Pantalla del paciente: <b>cerrada</b>"; }
+  if (completa !== undefined) $("bAbrir").hidden = conectada && completa; $("bAbrir").textContent = conectada ? "Traer la ventana al frente" : "Abrir en ventana";
   $("filaCompleta").hidden = !conectada || completa || castActiva();
   $("bArmar").disabled = !conectada || corriendo; $("bManual").disabled = !conectada || corriendo; $("bDetener").disabled = !conectada;
-  $("bNuevo").disabled = corriendo;
+  $("bNuevo").disabled = $("irEditor").disabled = $("bOtro").disabled = $("aSimular").disabled = corriendo;
+  pintarGuia();
 }
 
 // El TR que miden los triggers durante la corrida pasa a Ajustes, así la siguiente tarea ya sale con él.
@@ -1021,23 +1085,14 @@ function pintarTr(m) {
   c.append(f);
 }
 
-const NOMBRES = { sin_paradigma: "Cargando…", listo: "Lista", armado: "Esperando trigger", corriendo: "Corriendo", terminado: "Terminó" };
 function pintarEstado(m) {
   seguirTr(m); pintarTr(m);
   const aj = leerAjustes();
   corriendo = m.estado === "corriendo";
-  $("estadoTxt").textContent = m.estado === "armado" && aj.inicio === "manual" ? "Preparada (inicio manual)" : NOMBRES[m.estado] || m.estado;
-  let sub = "";
-  if (m.estado === "armado") sub = aj.inicio === "manual" ? "Pulsa la barra espaciadora (o «Iniciar ya») cuando el Philips empiece a adquirir." : "Arranca sola con el primer trigger. Si no llega, pulsa Espacio justo cuando empiece a adquirir." + (aj.simular ? " Simulación activa." : "");
-  else if (m.estado === "corriendo") sub = `Bloque ${m.idx + 1} de ${m.n_bloques} · ${(m.condicion || "").replace(/_/g, " ")}`;
-  else if (m.estado === "listo") sub = (m.completa ? "El paciente ve las instrucciones." : "La pantalla del paciente está en ventana.") + " Pulsa Espacio para iniciar.";
-  else if (m.estado === "terminado") sub = "Descarga los archivos de la corrida. Espacio inicia otra.";
-  $("estadoSub").textContent = sub;
   $("vTiempo").textContent = `${PF.mmss(m.t_seg)} / ${PF.mmss(m.total)}`;
   const esperados = aj.tr > 0 ? Math.ceil(m.total / aj.tr - 1e-9) : 0;
   $("vTrig").textContent = `${m.triggers} / ${esperados}`;
   $("vPerdidos").textContent = (m.perdidos ? ` · ${m.perdidos} perdidos` : "") + (m.dobles ? ` · ${m.dobles} dobles` : "");
-  $("bArmar").textContent = m.medios === false ? "Cargando…" : "Preparar";
   if (m.ultimo_intervalo != null) {
     const d = m.ultimo_intervalo, malo = Math.abs(d - aj.tr) > 0.05 * aj.tr;
     $("vIntervalo").innerHTML = `<span class="${malo ? "malo" : ""}">${d.toFixed(3)} s</span>`;
@@ -1063,6 +1118,7 @@ function pintarVista(html) { if (html === vistaAnterior) return; vistaAnterior =
 function vistaBloque(i, tb = 0, etiqueta) {
   const p = actual(), a = leerAjustes();
   const marco = (html) => `<div class="marco${a.cuadricula ? " calib" : ""}" style="transform:${transformarRecuadro(a)}">${html}</div>`;
+  if (!$("pregunta").hidden) { pintarVista(`<span class="etq">Orientación</span>` + marco(`<b style="font-size:7em;line-height:1">F</b>`)); return; }
   if (i == null || i < 0) { pintarVista(`<span class="etq">Instrucciones</span>` + marco(`<div class="ins">${esc(p.instrucciones || "")}</div>`)); return; }
   const b = PF.expandir(p)[i]; if (!b) return;
   const c = PF.contenido(b.estimulo, Math.max(0, tb));
@@ -1070,7 +1126,7 @@ function vistaBloque(i, tb = 0, etiqueta) {
   pintarVista(`<span class="etq">${esc(etiqueta || `Bloque ${i + 1} · ${b.condicion.replace(/_/g, " ")}`)}${c.audio ? " · con audio" : ""}</span>` + marco(`${cuerpo}${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ""}`));
 }
 
-$("bArmar").onclick = () => { cargarEnPantalla(); enviar({ t: "armar" }); };
+$("bArmar").onclick = () => { fin = null; cargarEnPantalla(); enviar({ t: "armar" }); };
 $("bManual").onclick = (e) => { if (!ultimoEstado || ultimoEstado.estado === "terminado") cargarEnPantalla(); enviar({ t: "iniciar", origen: "boton", epoca: performance.timeOrigin + e.timeStamp }); };
 $("bDetener").onclick = () => { if (corriendo && !confirm("¿Detener la corrida? Se guardará lo registrado hasta ahora.")) return; enviar({ t: "detener" }); };
 
@@ -1087,7 +1143,7 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat || e.defaultPrevented || e.isComposing) return;
   const a = leerAjustes(), epoca = performance.timeOrigin + e.timeStamp;
   if (e.key === " ") {
-    if ($("dPrueba").open || $("dRevision").open || !conectada || !ultimoEstado || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || escribe(e.target)) return;
+    if ($("dPrueba").open || !conectada || !ultimoEstado || !$("pregunta").hidden || (modo !== "sesion" && ultimoEstado.estado !== "armado") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || escribe(e.target)) return;
     if (!["listo", "armado", "terminado"].includes(ultimoEstado.estado)) return;
     // Un botón al que se llegó con Tab conserva su Espacio, salvo que la tarea ya esté preparada.
     if (ultimoEstado.estado !== "armado" && e.target.closest?.("button:focus-visible, select:focus-visible, a[href]:focus-visible, summary:focus-visible")) return;
@@ -1151,7 +1207,7 @@ function pintarDesempeno(m) {
 // Lo que se puede comprobar se comprueba; lo demás lo confirma el operador. Cada confirmación vale sólo para
 // el participante, el equipo y la tarea con que se hizo: si algo de eso cambia, se vuelve a pedir.
 let confirmado = { orientacion: null, dinamicas: null, audio: null }, evidencia = { botones: null, trigger: null };
-let volverARevision = false, revisionGuardada = null, revisionAnterior = "";
+let revisionGuardada = null, revisionAnterior = "";
 const llaveOrientacion = () => { const a = leerAjustes(); return [a.sujeto, a.espejo_h, a.espejo_v].join("|"); };
 const llaveEquipo = () => { const a = leerAjustes(); return [a.equipo, a.cambiar_manos, a.equipo === "teclado" ? a.tecla_trigger + a.teclas_respuesta : ""].join("|"); };
 const llaveBotones = () => leerAjustes().sujeto + "|" + llaveEquipo();
@@ -1169,16 +1225,16 @@ function puntosRevision() {
   const p = actual(), a = leerAjustes(), s = PF.total(PF.expandir(p)), din = a.tr > 0 ? Math.ceil(s / a.tr - 1e-9) : 0, L = [];
   const pon = (id, titulo, estado, q, accion, haz) => L.push({ id, titulo, estado, q, accion, haz });
   const completa = conectada && ultimoEstado?.completa;
-  pon("pantalla", "Pantalla del paciente", completa ? "ok" : "falta", completa ? "Abierta en pantalla completa." : conectada ? "Está en una ventana." : "Todavía no está abierta.");
+  pon("pantalla", "Pantalla del paciente", completa ? "ok" : "falta", completa ? "Abierta en pantalla completa." : conectada ? "Está en una ventana. Con el paciente va en el proyector." : "Todavía no está abierta.", conectada ? "" : "Abrir", () => pasoSiguiente().haz());
   const o = confirmado.orientacion === llaveOrientacion();
-  pon("orientacion", "Orientación de la imagen", o ? "ok" : "falta", o ? "El paciente la confirmó." : "Pregúntale cómo ve la F, ya acostado y con el espejo puesto.", conectada && !o ? "Ajustar" : "", () => { volverARevision = true; orientar(true); $("pregunta").scrollIntoView({ block: "center" }); });
+  pon("orientacion", "Orientación de la imagen", o ? "ok" : "falta", o ? "El paciente la confirmó." : "Pregúntale cómo ve la F, ya acostado y con el espejo puesto.", conectada && !o ? "Mostrar la F" : "", () => orientar(true));
   const pide = PF.botonesQuePide(p), ev = evidencia.botones?.llave === llaveBotones() ? evidencia.botones.vistos : [];
-  const probar = () => { volverARevision = true; $("bPrueba").click(); };
+  const probar = () => $("bPrueba").click();
   const faltan = pide.filter((n) => !ev.some((k) => k === n));
   if (!pide.length) pon("botones", "Botones", "na", "Esta tarea no los usa.");
   else pon("botones", "Botones", faltan.length ? "falta" : "ok", faltan.length ? `El paciente tiene que oprimir ${faltan.length > 1 ? "los botones " : "el botón "}${faltan.join(" y ")}.` : `Respondieron ${pide.join(" y ")}.`, faltan.length ? "Probar" : "", probar);
   const g = evidencia.trigger?.llave === llaveTrigger() ? evidencia.trigger : null;
-  if (a.simular) pon("trigger", "Trigger del resonador", "falta", "Está activa la simulación. Con paciente debe estar apagada.", "Apagar", () => { $("aSimular").checked = false; $("aSimular").dispatchEvent(new Event("change")); });
+  if (a.simular) pon("trigger", "Trigger del resonador", "falta", "Elocuente los está simulando. Con un paciente debe estar apagado.", "Apagar", () => { $("aSimular").checked = false; $("aSimular").dispatchEvent(new Event("change")); });
   else if (a.inicio === "manual") pon("trigger", "Trigger del resonador", "aviso", "Inicio manual: el tiempo cero dependerá de tu mano.", "Usar trigger", () => { $("aInicio").value = "trigger"; $("aInicio").dispatchEvent(new Event("change")); });
   else pon("trigger", "Trigger del resonador", g?.bien ? "ok" : "falta", g ? (g.bien ? `Llegaron ${g.n} seguidos a su TR.` : "La última prueba tuvo pulsos perdidos, dobles o fuera del TR.") : "Corre unas dinámicas de prueba y revisa que lleguen.", g?.bien ? "" : "Probar", probar);
   const d = confirmado.dinamicas === llaveTarea();
@@ -1193,32 +1249,114 @@ function puntosRevision() {
   const repetida = a.sujeto && previas.some((c) => c.sujeto === a.sujeto && +c.run === +a.run && c.paradigma === (p.id || ""));
   pon("codigo", "Participante y corrida", !a.sujeto ? "aviso" : repetida ? "aviso" : "ok", !a.sujeto ? "Sin código. Los archivos quedarían sin identificar." : repetida ? `La corrida ${a.run} de ${a.sujeto} ya existe para esta tarea.` : `${a.sujeto}, corrida ${a.run}.`,
     !a.sujeto ? "Escribir" : repetida ? `Usar la ${+a.run + 1}` : "", () => {
-      if (!a.sujeto) { $("dRevision").close(); $("aSujeto").focus(); return; }
+      if (!a.sujeto) { $("aSujeto").focus(); return; }
       $("aRun").value = +a.run + 1; $("aRun").dispatchEvent(new Event("change"));
     });
   return L;
 }
 let audioTocado = false;
 const PALABRA = { ok: "Listo", falta: "Falta", aviso: "Ojo", na: "No aplica" };
+const DIBUJO = { ok: '<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>', falta: '<rect x="4" y="4" width="16" height="16" rx="2"/>', aviso: '<path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.1"/>' };
+// En un ensayo o con la simulación no se pide lo que sólo importa con el paciente en el equipo.
+const practica = () => leerAjustes().simular || !!actual().ensayo;
 function pintarRevision() {
-  const L = puntosRevision(), n = L.filter((x) => x.estado === "falta").length;
-  $("bRevision").textContent = n ? `Revisar antes de empezar (${n === 1 ? "falta 1" : "faltan " + n})` : "Revisión completa"; $("bRevision").disabled = corriendo;
-  if (!$("dRevision").open) return;
-  $("rTarea").textContent = actual().nombre + (n ? `. ${n === 1 ? "Falta 1 punto" : `Faltan ${n} puntos`}; puedes preparar de todos modos.` : ". Todo listo.");
-  $("rPreparar").disabled = !conectada;
-  const html = L.map((x) => `<div class="${x.estado}"><span class="es">${PALABRA[x.estado]}</span><span><b>${esc(x.titulo)}</b><span class="q">${esc(x.q)}</span></span>${x.accion ? `<button class="b chico" type="button" data-id="${x.id}">${esc(x.accion)}</button>` : "<span></span>"}</div>`).join("");
+  const pr = practica(), sigue = pasoSiguiente()?.id;
+  const L = puntosRevision().filter((x) => x.estado !== "na" && (!pr || x.id === "pantalla" || (x.id === "trigger" && leerAjustes().simular)));
+  const n = L.filter((x) => x.estado === "falta").length;
+  const t = pr ? "Modo de práctica" : n ? `Antes de empezar, ${n === 1 ? "falta 1" : "faltan " + n}` : "Antes de empezar, todo listo";
+  if ($("antesTit").textContent !== t) $("antesTit").textContent = t;
+  const html = L.map((x) => `<div class="${x.estado}"><svg viewBox="0 0 24 24" aria-hidden="true">${DIBUJO[x.estado]}</svg><span><span class="solo">${PALABRA[x.estado]}: </span><b>${esc(x.titulo)}</b>${x.id === sigue || x.estado === "aviso" || (x.id === "pantalla" && conectada && x.estado !== "ok") || (pr && x.estado !== "ok") ? `<span class="q">${esc(x.q)}</span>` : ""}</span>${x.accion ? `<button class="b" type="button" data-id="${x.id}">${esc(x.accion)}</button>` : "<span></span>"}</div>`).join("");
   if (html !== revisionAnterior) { revisionAnterior = html; $("rLista").innerHTML = html; }
 }
-function abrirRevision() { volverARevision = false; revisionAnterior = ""; if (corriendo) return; if (!$("dRevision").open) $("dRevision").showModal(); pintarRevision(); $("dRevision").focus(); } // el foco en el cuadro: un Espacio distraído no oprime «Preparar»
-$("bRevision").onclick = () => { $("bRevision").blur(); abrirRevision(); };
-$("rCerrar").onclick = () => $("dRevision").close();
-$("rPreparar").onclick = () => { $("dRevision").close(); $("bArmar").click(); };
 $("rLista").addEventListener("click", (e) => {
   const id = e.target.closest("button")?.dataset.id; if (!id) return;
-  const x = puntosRevision().find((y) => y.id === id);
-  if (id === "orientacion" || id === "botones" || (id === "trigger" && x.accion === "Probar")) $("dRevision").close();
-  x.haz(); pintarRevision();
+  puntosRevision().find((y) => y.id === id).haz(); pintarRevision(); pintarGuia();
 });
+
+// ---------- la guía: en qué modo y fase está la consola y cuál es el paso que sigue ----------
+let hayProyector = () => !!screen.isExtended; // la app de escritorio lo sabe por el sistema
+const irA = (seccion) => document.querySelector(`header nav [data-vista=${seccion}], header nav a[target=${{ protocolo: "copiloto", postproceso: "analisis" }[seccion]}]`)?.click();
+function irModo(m) {
+  if (corriendo && m === "editor") return;
+  if (m !== modo) { $("centro").scrollTop = 0; $("todas").open = m === "editor" || !Rutina.leer(); }
+  modo = m; document.body.dataset.modo = m;
+  $("irEditor").setAttribute("aria-pressed", String(m === "editor")); $("irAjustes").setAttribute("aria-pressed", String(m === "ajustes"));
+}
+const alternar = (m) => (e) => { irModo(modo === m ? "sesion" : m); if (e.detail) e.currentTarget.blur(); };
+$("irEditor").onclick = alternar("editor"); $("irAjustes").onclick = alternar("ajustes");
+$("bUsar").onclick = $("bFinAjustes").onclick = () => irModo("sesion");
+$("bOtro").onclick = () => {
+  if (corriendo) return;
+  // Sin código, el avance del participante anterior se confundiría con el del nuevo.
+  Rutina.reiniciar(""); confirmado = { orientacion: null, dinamicas: null, audio: null }; evidencia.botones = null;
+  $("aSujeto").value = ""; $("aRun").value = 1; $("aSujeto").dispatchEvent(new Event("change"));
+  const r = Rutina.leer(); seleccionarParadigma(r ? r.tareas[0].id : actual().id); irModo("sesion"); $("aSujeto").focus();
+};
+$("aSujeto").addEventListener("keydown", (e) => { if (e.key === "Enter") $("aSujeto").blur(); });
+
+function fase() {
+  if (corriendo) return "corriendo";
+  if (conectada && ultimoEstado?.estado === "armado") return "espera";
+  return fin ? "fin" : "preparar";
+}
+/** Lo primero que falta, en el orden en que se hace con el paciente. Nada de esto bloquea: siempre se puede preparar. */
+function pasoSiguiente() {
+  if (!conectada) {
+    const hay = hayProyector();
+    return { id: "pantalla", titulo: "Abre la pantalla del paciente", sub: hay ? "Hay un proyector conectado." : "No hay un segundo monitor. Se abrirá en una ventana de esta computadora.",
+      texto: hay ? "Proyectar al paciente" : "Abrir pantalla", haz: () => $(hay ? "bProyectar" : "bAbrir").click() };
+  }
+  if (practica()) return null;
+  const L = puntosRevision(), falta = (id) => L.find((x) => x.id === id && x.estado === "falta");
+  const pon = (id, titulo, texto, sub) => { const x = falta(id); return x && { id, titulo, texto, sub: sub || x.q, haz: x.haz }; };
+  return pon("orientacion", "Pregúntale cómo ve la F", "Mostrar la F", "Con el paciente ya acostado y el espejo puesto.") ||
+    pon("audio", "Revisa que oiga bien", audioTocado ? "Sí lo oye" : "Tocar el audio", "Con los audífonos puestos.") ||
+    pon("botones", "Prueba los botones", "Probar los botones") ||
+    pon("trigger", "Revisa que llegue el trigger", "Probar el trigger", evidencia.trigger?.llave === llaveTrigger() ? null : "Corre unas dinámicas de prueba en el Philips.") ||
+    (falta("dinamicas") && { id: "dinamicas", arma: true, titulo: "Pon la secuencia en el Philips", sub: falta("dinamicas").q, texto: "Ya está, preparar",
+      haz: () => { confirmado.dinamicas = llaveTarea(); $("bArmar").click(); } }) || null;
+}
+function repetir() {
+  const c = puntosRevision().find((x) => x.id === "codigo"); if (/^Usar la/.test(c.accion)) c.haz();
+  fin = null; cargarEnPantalla(); pintarConexion();
+}
+function pasoFin() {
+  const s = fin.paso?.sigue;
+  if (fin.abortado) return { repite: true, titulo: "Se detuvo antes de terminar", sub: "Lo registrado quedó guardado.", texto: "Repetir la tarea", haz: repetir };
+  if (s) return { titulo: "Terminó", sub: s.id === actual().id ? "Falta otra corrida de esta tarea." : "Anota si hizo la tarea y sigue.",
+    texto: s.id === actual().id ? "Seguir con la otra corrida" : "Seguir: " + partes(s.nombre).titulo.toLowerCase(), haz: () => { const id = s.id; seleccionarParadigma(id); } };
+  if (fin.paso && !fin.simulada) return { titulo: "Rutina completa", sub: "Las corridas ya están en Resultados.", texto: "Ir a Resultados", haz: () => irA("postproceso") };
+  return { repite: true, titulo: "Terminó", sub: "Elige otra tarea a la izquierda o repite ésta.", texto: "Repetir la tarea", haz: repetir };
+}
+let haceSiguiente = null;
+function pintarGuia() {
+  const f = fase(), a = leerAjustes(), m = ultimoEstado, pregunta = !$("pregunta").hidden, ensayo = !!actual().ensayo && !a.simular;
+  const s = pregunta ? null : f === "preparar" ? pasoSiguiente() : f === "fin" ? pasoFin() : null, puede = f === "preparar" && conectada && !pregunta;
+  if (document.body.dataset.fase !== f) { document.body.dataset.fase = f; $("centro").scrollTop = 0; }
+  document.body.classList.toggle("preguntando", pregunta);
+  let t = "", sub = "";
+  if (s) { t = s.titulo; sub = s.sub; }
+  else if (pregunta) { t = "Pregúntale cómo ve la F"; sub = "Elige la que se parezca."; }
+  else if (f === "corriendo") { t = "Corriendo"; sub = `Bloque ${m.idx + 1} de ${m.n_bloques}, ${(m.condicion || "").replace(/_/g, " ")}`; }
+  else if (f === "espera") {
+    t = a.inicio === "manual" ? "Preparada, inicio a mano" : "Esperando el trigger";
+    sub = a.simular ? "El trigger simulado llega solo." : a.inicio === "manual" ? "Pulsa Espacio cuando el Philips empiece a adquirir." : "Corre la secuencia en el Philips. Si el trigger no llega, pulsa Espacio cuando empiece a adquirir.";
+  }
+  else if (a.simular) { t = "Lista para practicar"; sub = "Elocuente simulará los triggers."; }
+  else if (ensayo) { t = "Lista para ensayar"; sub = "Esta prueba no necesita el resonador."; }
+  else { t = m?.completa ? "Todo listo" : "Falta pasar la pantalla al proyector"; sub = a.inicio === "manual" ? "Al preparar, la tarea espera a que pulses Espacio." : "Al preparar, la tarea espera el primer trigger."; }
+  const poner = (id, x) => { if ($(id).textContent !== x) $(id).textContent = x; };
+  poner("estadoTxt", t); poner("estadoSub", sub);
+  haceSiguiente = s?.haz || null; if (s) poner("bSiguiente", s.texto);
+  poner("bArmar", m?.medios === false ? "Cargando…" : s ? "Saltar y preparar" : "Preparar"); poner("bDetener", f === "espera" ? "Cancelar" : "Detener");
+  const ver = { bSiguiente: !!s, bArmar: puede && !s?.arma, bManual: f === "espera" || (puede && (ensayo || a.inicio === "manual")), bDetener: f === "espera" || f === "corriendo", bRepetir: f === "fin" && !s.repite };
+  for (const [id, v] of Object.entries(ver)) if ($(id).hidden === v) $(id).hidden = !v;
+  $("bArmar").classList.toggle("prim", !s && !ensayo); $("bManual").classList.toggle("prim", ensayo && f === "preparar"); $("bManual").classList.toggle("quieto", !(ensayo && f === "preparar"));
+  $("tecnico").hidden = !(f === "corriendo" || f === "fin");
+}
+$("bSiguiente").onclick = (e) => { const h = haceSiguiente; if (e.detail) $("bSiguiente").blur(); h?.(); pintarRevision(); pintarGuia(); };
+document.addEventListener("change", () => { pintarRevision(); pintarGuia(); }); // cualquier ajuste puede cambiar qué sigue
+$("bRepetir").onclick = (e) => { if (e.detail) $("bRepetir").blur(); repetir(); };
 
 let prTrig = [], prVistos = new Set();
 function limpiarPrueba() {
@@ -1253,7 +1391,7 @@ function pintarPrueba() {
 $("bPrueba").onclick = () => { if (corriendo) return; limpiarPrueba(); $("dPrueba").showModal(); $("bPrueba").blur(); };
 $("pUsarTr").onclick = () => { localStorage.setItem(CLAVE_TR, $("pUsarTr").value); $("aTr").value = $("pUsarTr").value; $("aTr").dispatchEvent(new Event("change")); pintarPrueba(); $("pCerrar").focus(); };
 $("pLimpiar").onclick = limpiarPrueba; $("pCerrar").onclick = () => $("dPrueba").close();
-$("dPrueba").addEventListener("close", () => { anotarEvidencia(); if (volverARevision) abrirRevision(); });
+$("dPrueba").addEventListener("close", () => { anotarEvidencia(); pintarRevision(); pintarGuia(); });
 pintarEquipo(); pintarVolteo();
 
 // ---------- archivos de la corrida ----------
@@ -1281,10 +1419,7 @@ function guardarResultados(r, abortado) {
   ].filter(([n]) => !(n.endsWith("elementos.tsv") && !r.items.length));
   if (r.desempeno) archivos.splice(-1, 0, [bidsNombre(r, "desempeno.tsv"), tsv(r.desempeno.ensayo, ["onset", "bloque", "condicion", "estimulo", "correcta", "boton", "rt", "resultado"]), "text/tab-separated-values"]);
   recordarCorrida(r, abortado, archivos[0][1]);
-  const d = $("descargas"); d.hidden = false;
-  d.innerHTML = `<h2>Archivos de la corrida${abortado ? " (detenida antes de terminar)" : ""}</h2>` +
-    `<p><a href="analisis.html" target="analisis" style="display:inline;font-weight:600">Analizar en el servidor</a> <span class="nota">(la corrida ya quedó en la lista)</span></p>` +
-    `<p class="nota">${r.triggers.length} triggers · intervalo medio ${r.intervalo_trigger_medio ?? "—"} s${r.pulsos_perdidos ? ` · <span class="malo">${r.pulsos_perdidos} pulsos perdidos</span>` : ""} · ${r.respuestas.length} respuestas · cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos</p>`;
+  const d = $("descargas"); d.hidden = false; d.innerHTML = "";
   if (!abortado) d.insertAdjacentHTML("beforeend", `<p class="cierre${pulsos.bien ? "" : " mal"}">${esc(pulsos.texto)}${r.ajustes.simular ? " Eran pulsos simulados." : ""}</p>`);
   const tv = r.tr_en_vivo;
   if (tv && tv.usado !== tv.programado) d.insertAdjacentHTML("beforeend", `<p class="cierre">La corrida quedó guardada con TR de ${tv.usado} s, ${tv.origen}. Estaba en ${tv.programado} s.</p>`);
@@ -1301,16 +1436,18 @@ function guardarResultados(r, abortado) {
   const paso = abortado ? null : Rutina.anotar(r.paradigma.id, r.ajustes.sujeto, r.ajustes.simular);
   if (paso) {
     const m = document.createElement("p"); m.className = "cierre"; m.id = "sigue";
-    if (paso.sigue) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "b prim chico"; b.textContent = "Cargarla"; b.style.marginLeft = "8px";
-      b.onclick = () => { if (!corriendo) { seleccionarParadigma(paso.sigue.id); $("estadoTxt").scrollIntoView({ block: "nearest" }); m.remove(); } };
-      m.append(paso.sigue.id === r.paradigma.id ? "Falta otra corrida de esta tarea." : "Sigue «" + paso.sigue.nombre + "».", b);
-    } else m.textContent = r.ajustes.simular ? "Era la última de la rutina. Al simular no se marca ninguna como hecha." : "Rutina completa.";
+    m.textContent = paso.sigue ? (paso.sigue.id === r.paradigma.id ? "Falta otra corrida de esta tarea." : "Sigue «" + partes(paso.sigue.nombre).titulo + "».")
+      : r.ajustes.simular ? "Era la última de la rutina. Al simular no se marca ninguna como hecha." : "Rutina completa.";
     d.append(m); pintarRutina();
   }
+  d.insertAdjacentHTML("beforeend", `<details class="mas"><summary>Archivos de la corrida</summary>` +
+    `<p><a href="analisis.html" target="analisis" style="display:inline;font-weight:600">Ver las corridas en Resultados</a></p>` +
+    `<p class="nota">${r.triggers.length} triggers, intervalo medio ${r.intervalo_trigger_medio ?? "—"} s${r.pulsos_perdidos ? `, <span class="malo">${r.pulsos_perdidos} pulsos perdidos</span>` : ""}. ${r.respuestas.length} respuestas. Cuadros: mediana ${r.cuadros.mediana_ms ?? "—"} ms, ${r.cuadros.perdidos} perdidos.</p></details>`);
+  const cajon = d.querySelector("details");
   for (const [n, c, t] of archivos) {
-    const a = document.createElement("a"); a.textContent = n; a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; d.appendChild(a);
+    const a = document.createElement("a"); a.textContent = n; a.href = URL.createObjectURL(new Blob([c], { type: t })); a.download = n; cajon.appendChild(a);
   }
+  fin = { paso, abortado: !!abortado, simulada: !!r.ajustes.simular }; pintarConexion();
 }
 // La página de análisis lee esta lista: lo justo para armar el caso (sin imágenes ni bitácora completa).
 let fechaCorrida = 0;

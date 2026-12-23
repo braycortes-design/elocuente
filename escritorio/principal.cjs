@@ -84,7 +84,7 @@ ipcMain.handle("informe", (e, id) => {
   aislada.webRequest.onBeforeRequest((r, resolver) => {
     resolver({ cancel: !r.url.startsWith(url) && !/^(data|blob):/.test(r.url) });
   });
-  const informe = new BrowserWindow({ ...consola.getBounds(), backgroundColor: "#101417",
+  const informe = new BrowserWindow({ ...consola.getBounds(), backgroundColor: "#17222f",
     webPreferences: { ...webPreferences, session: aislada } });
   bloquearNavegacion(informe, url);
   informe.loadURL(url).catch(() => {
@@ -159,7 +159,7 @@ function abrir() {
   consola = new BrowserWindow({
     width: Math.min(1480, width), height: Math.min(960, height),
     minWidth: Math.min(1000, width), minHeight: Math.min(620, height),
-    show: false, backgroundColor: "#101417",
+    show: false, backgroundColor: "#17222f",
     ...(mac ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 } } : {}),
     webPreferences: { ...webPreferences, preload: path.join(__dirname, "puente.cjs") }
   });
@@ -213,7 +213,7 @@ function menu() {
     ] },
     { label: "Ayuda", submenu: [{ label: "Ensayar con un proyector", click: () => dialog.showMessageBox({
       message: "Prueba de proyector", buttons: ["Entendido"],
-      detail: "En Pantallas, extiende el escritorio al proyector. En Paradigmas elige «Prueba de proyector» y pulsa «Proyectar». Cuando veas las instrucciones, pulsa Espacio para iniciar a mano. Si pulsas «Preparar» con inicio por trigger, se esperará el primer pulso; Espacio también puede iniciarla.\n\nEsc sale de pantalla completa. Usa «Detener» en la consola para interrumpir la corrida y descargar los archivos."
+      detail: "En Pantallas, extiende el escritorio al proyector. En Sesión elige «Prueba de proyector» y pulsa «Proyectar al paciente». Cuando veas las instrucciones, pulsa Espacio para iniciar a mano. Si pulsas «Preparar» con inicio por trigger, se esperará el primer pulso; Espacio también puede iniciarla.\n\nEsc sale de pantalla completa. Usa «Detener» en la consola para interrumpir la corrida y descargar los archivos."
     }) }] }
   ]));
 }

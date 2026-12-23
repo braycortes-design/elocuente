@@ -93,7 +93,8 @@ async function protocolo() {
   await expect.poll(() => m.evaluate(async () => JSON.stringify(propios) === JSON.stringify(await Almacen.todos()))).toBe(true);
   return m;
 }
-const nombres = () => consola.locator('#rutina button.par span').allInnerTexts();
+const nombres = () => consola.locator('#rutina button.par').evaluateAll((l) => l.map((b) => b.title));
+const titulo = (n) => consola.evaluate((x) => partes(x).titulo, n);
 const estados = () => consola.locator('#rutina button.par small').allInnerTexts();
 async function abrirArchivo(datos, nombre = 'archivo.json') {
   consola.avisos.length = 0;
@@ -101,6 +102,7 @@ async function abrirArchivo(datos, nombre = 'archivo.json') {
 }
 async function correr() { // inicio manual: es una corrida de verdad, no una simulada
   await consola.waitForFunction(() => conectada && ultimoEstado?.estado === 'listo' && ultimoEstado);
+  await consola.locator('#bArmar').click(); await consola.waitForFunction(() => ultimoEstado?.estado === 'armado');
   await consola.locator('#bManual').click();
   await consola.waitForFunction(() => ultimoEstado?.estado === 'corriendo');
   await consola.waitForFunction(() => ultimoEstado?.estado === 'terminado' && !corriendo);
@@ -108,7 +110,8 @@ async function correr() { // inicio manual: es una corrida de verdad, no una sim
 
 (async () => {
   await abrirApp();
-  await expect(consola.locator('#rutina')).toContainText('Marca las regiones en Prequirúrgico');
+  await consola.locator('#rutina button', { hasText: 'Armar la rutina del caso' }).click(); await expect(consola.locator('#protocolo')).toBeVisible();
+  await consola.locator('#irEditor').click(); await expect(consola.locator('#protocolo')).toBeHidden(); await expect(consola.locator('#bNuevo')).toBeVisible();
 
   // ---------- un paradigma propio que dice qué evalúa ----------
   await consola.evaluate(async (l) => { for (const p of l) await agregar(p); }, [corto('Corto de Broca'), corto('Corto derecho', { dominio: 'lenguaje', regiones: ['broca'], hemisferio: 'der' }), corto('Sin regiones')]);
@@ -138,7 +141,7 @@ async function correr() { // inicio manual: es una corrida de verdad, no una sim
   // 2 s de tarea con TR de 3 s son 1 dinámica: 3 s más 12 de arranque y 60 de pausa, dos veces.
   assert.deepEqual(act[0], ['Corto de Broca', 2, 150]);
   assert.deepEqual(act.map((x) => x[0]).sort(), ['Corto de Broca', 'Motor · mano derecha (20/20)', 'Sin regiones'].sort());
-  await m.locator('#guardarPlan').click(); await m.locator('#tituloPlan').fill('Broca breve'); await m.locator('#confirmarPlan').click();
+  await m.locator('#menuPlan > summary').click(); await m.locator('#guardarPlan').click(); await m.locator('#tituloPlan').fill('Broca breve'); await m.locator('#confirmarPlan').click();
   const orden = act.map((x) => x[0]);
   await m.locator('#nuevoPlan').click();
   await expect(m.locator('#rutinaVacia')).toContainText('Marca un punto'); await expect(m.locator('#atlasTareas [data-tarea]')).toHaveCount(0); await expect(m.locator('#bRutina')).toBeDisabled();
@@ -165,9 +168,9 @@ async function correr() { // inicio manual: es una corrida de verdad, no una sim
   await consola.locator('#bAbrir').click(); const paciente = await nueva; paciente.on('pageerror', (e) => errores.push(e.message));
   await correr();
   assert.equal((await estados())[0], '1 de 2'); await expect(consola.locator('#sigue')).toContainText('Falta otra corrida');
-  await consola.locator('#sigue button').click(); await expect(consola.locator('#aRun')).toHaveValue('2');
+  await consola.locator('#bSiguiente').click(); await expect(consola.locator('#aRun')).toHaveValue('2');
   await correr();
-  assert.equal((await estados())[0], 'hecha'); await expect(consola.locator('#sigue')).toContainText('Sigue «' + orden[1] + '»');
+  assert.equal((await estados())[0], 'hecha'); await expect(consola.locator('#sigue')).toContainText('Sigue «' + await titulo(orden[1]) + '»');
   assert.deepEqual(await consola.evaluate(() => JSON.parse(localStorage.getItem('pf_corridas')).map((c) => [c.nombre, c.run, c.dominio])), [['Corto de Broca', 2, 'lenguaje'], ['Corto de Broca', 1, 'lenguaje']]);
   ok('Cada corrida avanza la rutina, sube el número de corrida y dice cuál sigue');
 
@@ -197,7 +200,7 @@ async function correr() { // inicio manual: es una corrida de verdad, no una sim
   assert.deepEqual(await nombres(), orden, 'Un archivo malo no cambia la rutina');
   // Un plan de la 0.8.1: sin paradigmas dentro, con sus corridas y su TR.
   await abrirArchivo({ creado: '2026-12-20', caso: {}, sesion: [], procesamiento: { equipo: 'Ingenia 3T' }, fmri: [{ id: 'cl_motor_pie', nombre: 'Motor', dinamicas: 104, tr: 2.5, corridas: 2 }, { id: 'cl_leng_rimas', nombre: 'Rimas', tr: 2.5, corridas: 1 }] });
-  await expect(consola.locator('#nombre')).toHaveText('Motor · pies (20/20)'); assert.equal((await nombres()).length, 2); await expect(consola.locator('#aTr')).toHaveValue('2.5');
+  await expect(consola.locator('#nombre')).toHaveAttribute('title', 'Motor · pies (20/20)'); assert.equal((await nombres()).length, 2); await expect(consola.locator('#aTr')).toHaveValue('2.5');
   // Regiones inventadas en un archivo ajeno no llegan al plan.
   await abrirArchivo({ ...corto('Ajeno'), clinico: { dominio: 'xx', regiones: ['broca', 'inventada', 5], requiere: 'lee' } });
   await expect(consola.locator('#nombre')).toHaveText('Ajeno');
@@ -224,6 +227,7 @@ async function correr() { // inicio manual: es una corrida de verdad, no una sim
   assert.deepEqual(await seg('sin contraste'), [300, true]);
   await expect(m.locator('#eSesion')).toHaveText('minutos de sesión, estimados');
   const tr = m.locator('[data-tiempo="tr"]');
+  await m.locator('#dTiempos > summary').click();
   await tr.fill('2'); await tr.press('Enter');
   assert.deepEqual(await m.evaluate(() => { const f = plan.fmri.find((x) => x.id === 'cl_motor_mano_der'); return [plan.equipo.tr, f.dinamicas, f.analisis.nvol, plan.equipo.bold.tr]; }), [2, 130, 130, '2000 ms']);
   await expect(m.locator('#tablaTiempos tr').first()).toContainText('Lo pusiste tú');

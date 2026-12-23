@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elocuente · copiloto prequirúrgico</title>
+<title>Elocuente, planear</title>
 <link rel="stylesheet" href="fuentes/atkinson.css">
+<link rel="stylesheet" href="fuentes/hanken.css">
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
 <link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
 <script src="marca.js" defer></script>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Atkinson", system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 15px; }
+  body { margin: 0; font-family: var(--letra); background: var(--fondo); color: var(--texto); font-size: 15px; }
   input, select, textarea, button { font-family: inherit; }
   header { display: flex; align-items: baseline; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--linea); background: var(--panel); }
   header h1 { margin: 0; font-size: 19px; font-weight: 700; }
@@ -78,7 +79,7 @@
   #panelRutina { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--linea); }
   #panelRutina h2 { font-size: 17px; color: var(--texto); }
   #rutinaAgregar { width: 100%; padding: 6px 7px; font: inherit; font-size: 14px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
-  #atlasTareas > div > input { margin: 2px 0 0; accent-color: var(--acento); }
+  #atlasTareas > div > input { margin: 2px 0 0; accent-color: var(--d, var(--acento)); }
   #atlasTareas .datos { grid-column: 2 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 5px; font-size: 13px; color: var(--tenue); font-variant-numeric: tabular-nums; }
   #atlasTareas .datos select { font: inherit; padding: 1px 3px; color: var(--texto); background: var(--campo); border: 1px solid var(--linea); }
   #atlasTareas .fuera summary { color: var(--tenue); }
@@ -104,29 +105,54 @@
     #hoja .guion { white-space: pre-line; margin: 0 0 8pt; }
     #hoja .salto { page-break-before: always; }
   }
+  @media screen {
+    main { grid-template-columns: clamp(270px, 23vw, 330px) minmax(0, 1fr) clamp(290px, 26vw, 380px); }
+    #caso { grid-row: 1 / 3; background: var(--panel); padding: 22px 20px; }
+    #centro { border: 0; padding: 22px clamp(18px, 2.4vw, 36px) 30px; }
+    #derecha, section#derecha:last-of-type { background: none; padding: 22px clamp(16px, 2vw, 28px) 30px 14px; }
+    main:has(#atlas.ampliado) .pie { grid-column: 1 / -1; }
+  }
+  #caso h2, #derecha h2, .atlasBarra h2 { font-size: 17px; font-weight: 700; color: var(--texto); }
+  #caso h2.sep { margin-top: 26px; }
+  #caso label.c { grid-template-columns: minmax(80px, .8fr) minmax(0, 1.2fr); font-size: 15px; margin: 8px 0; }
+  #caso label.c :is(select, input) { min-height: 40px; font-size: 15px; padding: 0 9px; }
+  .regiones { gap: 0; margin: 10px 0 0; }
+  .regiones label { min-height: 34px; gap: 10px; font-size: 15px; line-height: 1.25; cursor: pointer; }
+  .regiones label:hover { color: var(--acento-osc); } .regiones label:has(:checked) { font-weight: 600; }
+  .regiones input, .check input { width: 17px; height: 17px; margin: 0; flex: none; }
+  #dPaciente { margin-top: 24px; } #resumenCaso { margin: 0 0 14px; } #dPaciente[open] + #resumenCaso { display: none; }
+  .check label { font-size: 15px; gap: 10px; margin: 9px 0; }
+  #avisosCaso { margin: 0 0 18px; font-size: 15px; } #avisosCaso:empty { display: none; }
+  .avisos li { padding: 4px 0; border: 0; } .avisos li.alto { color: var(--alerta); }
+  .tarjeta { background: none; border: 0; border-top: 1px solid var(--linea); padding: 16px 0 10px; }
+  #pliegues { border-bottom: 1px solid var(--linea); }
+  #panelRutina { border: 0; margin: 0; }
+  #rutinaAgregar { min-height: 42px; font-size: 15px; }
 </style>
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="base.css">
 </head>
 <body>
 <header>
-  <h1 data-marca>Elocuente <span style="font-weight:400;color:var(--tenue)">copiloto prequirúrgico</span></h1>
-  <a href="index.html" target="consola">Consola de paradigmas</a>
-  <div class="der">
-    <button class="tema" id="bTema"></button>
-    <button class="b chico" id="bHoja">Imprimir hoja del técnico</button>
-    <button class="b chico" id="bGuion">Imprimir guion del paciente</button>
-    <button class="b chico" id="bPlan">Descargar plan de procesamiento</button>
-  </div>
+  <h1 data-marca>Elocuente</h1>
+  <nav aria-label="Secciones">
+    <a href="copiloto.html" aria-current="page">Planear</a>
+    <a href="index.html" target="consola">Sesión</a>
+    <a href="analisis.html" target="analisis">Resultados</a>
+  </nav>
+  <div class="lat"><button class="tema" id="bTema"></button></div>
 </header>
 <main>
   <section id="caso">
-    <h2>Caso</h2>
-    <label class="c">Equipo <select id="equipo"><option value="ambition15">Ambition X 1.5T</option><option value="ingenia3">Ingenia 3T</option></select></label>
-    <label class="c">Indicación <select id="indicacion"><option value="tumor">Tumor</option><option value="epilepsia">Epilepsia</option><option value="mav">MAV / cavernoma</option><option value="otra">Otra</option></select></label>
-    <label class="c">Hemisferio de la lesión <select id="hemisferio"><option value="izq">Izquierdo</option><option value="der">Derecho</option><option value="medial">Línea media / bilateral</option></select></label>
-    <div class="grupo-c"><h2>Regiones que toca o rodea la lesión</h2><div class="regiones" id="regiones"></div></div>
-    <div class="grupo-c">
-      <h2>Paciente</h2>
+    <!-- protocolos -->
+    <h2>¿Dónde está la lesión?</h2>
+      <label class="c">Lado <select id="hemisferio"><option value="izq">Izquierdo</option><option value="der">Derecho</option><option value="medial">Línea media / bilateral</option></select></label>
+    <div class="regiones" id="regiones" role="group" aria-label="Regiones que toca o rodea la lesión"></div>
+    <h2 class="sep">¿En qué equipo?</h2>
+      <label class="c">Resonador <select id="equipo"><option value="ambition15">Ambition X 1.5T</option><option value="ingenia3">Ingenia 3T</option></select></label>
+    <details class="pliegue" id="dPaciente">
+      <summary>Paciente y estudio</summary>
+      <label class="c">Indicación <select id="indicacion"><option value="tumor">Tumor</option><option value="epilepsia">Epilepsia</option><option value="mav">MAV / cavernoma</option><option value="otra">Otra</option></select></label>
       <label class="c">Lateralidad manual <select id="mano"><option value="diestro">Diestro</option><option value="zurdo">Zurdo</option><option value="ambidiestro">Ambidiestro</option></select></label>
       <label class="c">Edad (años) <input type="number" id="edad" min="1" max="100" value="45"></label>
       <label class="c">Colaboración <select id="colabora"><option value="completa">Completa</option><option value="limitada">Limitada</option><option value="no">No colabora / sedado</option></select></label>
@@ -137,14 +163,15 @@
       <label class="c">Gadolinio <select id="contraste"><option value="si">Permitido</option><option value="no">No</option></select></label>
       <label class="c">Falla renal <select id="renal"><option value="no">No</option><option value="si">Sí</option></select></label>
       <label class="c">Minutos para fMRI <input type="number" id="minutos" min="5" max="90" value="30"></label>
-    </div>
-    <p class="nota">Las recomendaciones son reglas explícitas basadas en la ASFNR (lenguaje, Black et al. 2017), el consenso DSC de gliomas (Boxerman 2020) y el libro blanco de ASL (Alsop 2015). Revíselas como cualquier protocolo: la decisión es del neurorradiólogo.</p>
+    </details>
+    <p class="nota" id="resumenCaso"></p>
+    <details class="mas"><summary>De dónde salen las sugerencias</summary><p class="nota">Las recomendaciones son reglas explícitas basadas en la ASFNR (lenguaje, Black et al. 2017), el consenso DSC de gliomas (Boxerman 2020) y el libro blanco de ASL (Alsop 2015). Revíselas como cualquier protocolo: la decisión es del neurorradiólogo.</p></details>
   </section>
 
   <section id="centro">
     <div id="atlas" hidden>
       <div class="atlasBarra">
-        <h2>Atlas cerebral 3D</h2>
+        <h2>Márcala en el cerebro</h2>
         <select id="atlasLado" aria-label="Hemisferio visible en el atlas">
           <option value="izq">Izquierdo</option><option value="der">Derecho</option>
         </select>
@@ -166,7 +193,7 @@
         <div class="atlasZoom">
           <button id="atlasMenos" aria-label="Alejar">−</button>
           <button id="atlasMas" aria-label="Acercar">+</button>
-          <button id="atlasInicio" aria-label="Restablecer la vista" title="Restablecer la vista">↺</button>
+          <button id="atlasInicio" aria-label="Restablecer la vista" title="Restablecer la vista"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1L2.5 5.5"/><path d="M2.5 2v3.5H6"/></svg></button>
         </div>
       </div>
       <div class="atlasLectura">
@@ -182,52 +209,34 @@
       </details>
     </div>
     <p id="atlasFallo" class="nota" hidden>El atlas no está disponible. Selecciona las regiones en el formulario.</p>
+    <ul class="avisos" id="avisosCaso"></ul>
+    <div id="pliegues">
+      <!-- rm previa -->
+      <details class="pliegue" id="dSesion"><summary>Sesión completa <span class="q" id="rSesion"></span></summary>
     <div class="cifras">
       <div class="cifra"><div class="v" id="cSesion">—</div><div class="e" id="eSesion">minutos de sesión</div></div>
       <div class="cifra"><div class="v" id="cCorridas">—</div><div class="e">corridas de fMRI</div></div>
       <div class="cifra"><div class="v" id="cFmri">—</div><div class="e">minutos de fMRI</div></div>
     </div>
-    <h2>Orden de la sesión</h2>
     <ol class="sesion" id="sesion"></ol>
-    <p class="nota" id="notaSesion" hidden>≈ es un tiempo estimado, no de tu resonador. Corrígelo en la tabla de abajo.</p>
-    <ul class="avisos" id="avisosCaso"></ul>
-    <h2 id="tiempos" style="margin-top:22px">Tiempos y parámetros de tu equipo</h2>
+    <p class="nota" id="notaSesion" hidden>≈ es un tiempo estimado, no de tu resonador. Corrígelo en «Tiempos y parámetros de tu equipo».</p>
+      </details>
+      <details class="pliegue" id="dTiempos"><summary>Tiempos y parámetros de tu equipo <span class="q" id="rTiempos"></span></summary>
     <p class="nota">Elocuente no se conecta al resonador. Lo que dura cada tarea sale de sus bloques y del TR. Lo demás es un estimado hasta que lo corrijas o lo leas de una ExamCard o de un estudio tuyo.</p>
     <table class="p tiempos"><thead><tr><th>Secuencia</th><th>Valor</th><th>De dónde sale</th></tr></thead><tbody id="tablaTiempos"></tbody></table>
     <div class="fila"><button class="b" id="bFicha" type="button">Leer una ExamCard</button><button class="b" id="bDicom" type="button">Leer de un estudio (DICOM)</button><button class="b chico" id="bFabrica" type="button">Volver a los valores de partida</button></div>
     <input type="file" id="carpetaDicom" webkitdirectory hidden><input type="file" id="archivoFicha" accept=".ExamCard,.examcard" hidden>
     <p class="nota" id="estadoDicom" role="status"></p>
-    <dialog id="dDicom" tabindex="-1">
-      <h2 id="dicomTitulo">Series del estudio</h2>
-      <p class="nota" id="dicomNota"></p>
-      <div id="dicomSeries"></div>
-      <p class="nota" id="dicomPie">Se leyó sólo la cabecera, en este equipo. No se guarda el nombre, el expediente ni la fecha del estudio.</p>
-      <div class="fila"><button class="b prim" id="dicomUsar" type="button">Usar estos valores</button><button class="b" id="dicomCerrar" type="button">Cancelar</button></div>
-    </dialog>
-    <h2 style="margin-top:16px">fMRI</h2>
-    <div id="fmri"></div>
-    <h2>Parámetros de partida en el Philips</h2>
     <div class="tarjeta" id="parBold"></div>
+      </details>
+      <details class="pliegue" id="dTareas"><summary>Detalle de cada tarea <span class="q">potencia y ensayo corto</span></summary>
+    <div id="fmri"></div>
+      </details>
+      <details class="pliegue" id="dTractos"><summary>Difusión y perfusión <span class="q" id="rTractos"></span></summary>
     <div id="dti"></div>
     <div id="perf"></div>
-  </section>
-
-  <section id="derecha">
-    <div id="panelRutina">
-      <h2>Rutina de fMRI</h2>
-      <p class="nota" id="rutinaVacia"></p>
-      <div id="atlasTareas"></div>
-      <select id="rutinaAgregar" aria-label="Agregar un paradigma a la rutina"></select>
-      <p class="nota" id="rutinaTotal" role="status"></p>
-      <div class="fila"><button class="b prim" id="bRutina">Cargar rutina en Paradigmas</button><button class="b" id="bRutinaArchivo">Guardar en archivo</button></div>
-    </div>
-    <div id="atlasPlan" hidden>
-      <h2>Tractos de interés</h2>
-      <div id="atlasHaces"></div>
-      <p class="nota" id="atlasNota"></p>
-      <button class="b chico" id="atlasRevisar">Revisar sesión y avisos ↓</button>
-    </div>
-    <h2>Prueba de sincronía con el Philips</h2>
+      </details>
+      <details class="pliegue" id="dSync"><summary>Probar la sincronía con el Philips</summary>
     <p class="nota">Con la caja conectada, corra una dinámica BOLD corta (o el generador de prueba). Cada pulso llega como la tecla <kbd id="kTecla">s</kbd>. Si además conecta la caja por USB serie, compara el tiempo del hardware (µs) con el del teclado.</p>
     <label class="c">TR esperado (s) <input type="number" id="sTr" step="0.001" value="2"></label>
     <label class="c">Dinámicas esperadas <input type="number" id="sDin" min="0" value="20"></label>
@@ -249,10 +258,44 @@
     <div class="nota">Desviación de cada intervalo respecto al TR, en ms. Gris: teclado. Verde: hardware.</div>
     <div id="veredicto"></div>
 
-    <div class="bloque check" id="lista">
-      <h2>Lista antes del paciente</h2>
+      </details>
+      <details class="pliegue" id="dLista"><summary>Lista antes del paciente <span class="q" id="rLista"></span></summary>
+        <div class="check" id="lista"></div>
+      </details>
+    </div>
+    <dialog id="dDicom" tabindex="-1">
+      <h2 id="dicomTitulo">Series del estudio</h2>
+      <p class="nota" id="dicomNota"></p>
+      <div id="dicomSeries"></div>
+      <p class="nota" id="dicomPie">Se leyó sólo la cabecera, en este equipo. No se guarda el nombre, el expediente ni la fecha del estudio.</p>
+      <div class="fila"><button class="b prim" id="dicomUsar" type="button">Usar estos valores</button><button class="b" id="dicomCerrar" type="button">Cancelar</button></div>
+    </dialog>
+  </section>
+
+  <section id="derecha">
+    <div id="panelRutina">
+      <h2>Tareas sugeridas</h2>
+      <p class="nota" id="rutinaVacia"></p>
+      <div id="atlasTareas"></div>
+      <select id="rutinaAgregar" aria-label="Agregar un paradigma a la rutina"></select>
+    </div>
+    <div id="atlasPlan" hidden>
+      <h2>Tractos de interés</h2>
+      <div id="atlasHaces"></div>
+      <p class="nota" id="atlasNota"></p>
+      <button class="b chico" id="atlasRevisar">Ver la sesión completa</button>
     </div>
   </section>
+
+  <div class="pie">
+    <div class="donde" role="status"><div id="estadoPlan"></div><div id="rutinaTotal"></div></div>
+    <details class="menu" id="menuPlan"><summary>Imprimir y guardar</summary><div>
+      <button class="b" id="bHoja">Imprimir hoja del técnico</button>
+      <button class="b" id="bGuion">Imprimir guion del paciente</button>
+      <button class="b" id="bRutinaArchivo">Guardar la rutina en un archivo</button>
+    </div></details>
+    <button class="b prim" id="bRutina">Usar en la sesión</button>
+  </div>
 </main>
 <div id="hoja"></div>
 
@@ -355,7 +398,7 @@ function pintar() {
         </div></div>` : `<p class="chico tenue">El reposo se analiza por conectividad con semillas motoras y de lenguaje.</p>`}
       <ul class="avisos">${an.avisos.filter((a) => !(repetir && a.txt.includes("potencia"))).map((a) => `<li class="${a.nivel}">${esc(a.txt)}</li>`).join("")}</ul>
       <div class="fila">
-        <button class="b prim chico" data-abrir="${f.id}">Abrir en la consola</button>
+        <button class="b chico" data-abrir="${f.id}">Abrir en la sesión</button>
         <button class="b chico" data-ensayo="${f.id}">Crear ensayo corto (fuera del resonador)</button>
       </div>`;
     $("fmri").appendChild(div);
@@ -386,7 +429,22 @@ function pintar() {
       : `<tr><td>Secuencia</td><td>${esc(p.parametros.sec)}</td></tr><tr><td>Marcaje / PLD</td><td>${esc(p.parametros.lab)} · ${esc(p.parametros.pld)}</td></tr><tr><td>Además</td><td>${esc(p.parametros.extra)}</td></tr>`}
     </table></div>` : "";
 
-  pintarLista();
+  pintarLista(); resumirCaso();
+}
+// Lo que está plegado se dice en una línea, para no tener que abrirlo.
+function resumirCaso() {
+  const v = (id) => $(id).value, t = (id) => $(id).selectedOptions[0].text;
+  const l = [t("indicacion"), t("mano").toLowerCase(), v("edad") + " años", v("minutos") + " min de fMRI"];
+  if (v("colabora") !== "completa") l.push(v("colabora") === "no" ? "no colabora" : "colaboración limitada");
+  if (v("paresia") !== "ninguna") l.push("paresia " + v("paresia"));
+  if (v("afasia") !== "no") l.push("afasia " + v("afasia"));
+  if (v("lee") === "no") l.push("no lee"); if (v("vision") === "no") l.push("no ve la pantalla");
+  if (v("contraste") === "no") l.push("sin gadolinio"); if (v("renal") === "si") l.push("falla renal");
+  $("resumenCaso").textContent = l.join(", ") + ".";
+  const n = $("cCorridas").textContent;
+  $("rSesion").textContent = `${$("cSesion").textContent} min, ${n} ${n === "1" ? "corrida" : "corridas"}`;
+  $("rTiempos").textContent = `TR de ${plan.equipo.tr} s`;
+  $("rTractos").textContent = [plan.dti && plan.dti.haces.length + (plan.dti.haces.length === 1 ? " tracto" : " tractos"), plan.perfusion?.tipo].filter(Boolean).join(", ");
 }
 
 // Potencia con dos corridas: t crece √2.
@@ -400,12 +458,12 @@ function dibujarRegresores(cv, an, par) {
   const bl = PF.expandir(par), tot = PF.total(bl), nombres = an.nombres;
   for (const b of bl) {
     if (b.condicion === "reposo" || b.condicion.startsWith("control")) continue;
-    g.fillStyle = PF.colorCondicion(b.condicion, ["reposo", ...nombres]) + "33";
+    g.fillStyle = PF.colorCondicion(b.condicion, ["reposo", ...nombres], PF.dominio(par)) + "33";
     g.fillRect(b.inicio / tot * W, 0, b.duracion / tot * W, H);
   }
   an.regresores.forEach((r, j) => {
     const max = Math.max(...r, 1e-9);
-    g.strokeStyle = PF.colorCondicion(nombres[j], ["reposo", ...nombres]); g.lineWidth = 2.5; g.beginPath();
+    g.strokeStyle = PF.colorCondicion(nombres[j], ["reposo", ...nombres], PF.dominio(par)); g.lineWidth = 2.5; g.beginPath();
     r.forEach((v, i) => { const x = (i + 0.5) / r.length * W, y = H - 6 - (v / max) * (H - 14); i ? g.lineTo(x, y) : g.moveTo(x, y); });
     g.stroke();
   });
@@ -425,16 +483,16 @@ function pintarRutina() {
   const sinRegiones = !leerCaso().regiones.length, fmri = sinRegiones && !(cambiosRutina.poner || []).length ? [] : plan.fmri;
   const nodo = (tag, texto) => { const e = document.createElement(tag); if (texto) e.textContent = texto; return e; };
   fmri.forEach((f, i) => {
-    const fila = document.createElement("div"), detalle = nodo("details"), usar = nodo("input"), abrir = nodo("button", "Abrir ↗"), datos = nodo("div");
-    fila.classList.toggle("fuera", !!f.omitida);
+    const fila = document.createElement("div"), detalle = nodo("details"), usar = nodo("input"), abrir = nodo("button", "Abrir"), datos = nodo("div");
+    fila.classList.toggle("fuera", !!f.omitida); fila.dataset.dominio = PF.dominio(f.par);
     usar.type = "checkbox"; usar.checked = !f.omitida; usar.setAttribute("aria-label", "Incluir " + f.par.nombre);
     usar.onchange = () => cambiarRutina((r) => {
       if (usar.checked) { r.quitar = sin(r.quitar, f.id); if (f.omitida === "tiempo") r.poner = [...sin(r.poner, f.id), f.id]; }
       else { r.poner = sin(r.poner, f.id); if (!f.agregado) r.quitar = [...sin(r.quitar, f.id), f.id]; }
     });
-    detalle.append(nodo("summary", f.par.nombre), nodo("p", [f.motivo, f.adaptacion].filter(Boolean).join(" ")));
-    abrir.dataset.tarea = f.id; abrir.disabled = !!f.omitida; abrir.title = f.omitida ? FUERA[f.omitida] : "Abrir sólo esta tarea en Paradigmas";
-    abrir.setAttribute("aria-label", (f.omitida ? "Omitida" : "Abrir en la consola") + " · " + f.par.nombre);
+    detalle.append(nodo("summary", f.par.nombre.replace(/ \(20\/20\)$/, "")), nodo("p", [f.motivo, f.adaptacion].filter(Boolean).join(" ")));
+    abrir.dataset.tarea = f.id; abrir.disabled = !!f.omitida; abrir.title = f.omitida ? FUERA[f.omitida] : "Abrir sólo esta tarea en la sesión";
+    abrir.setAttribute("aria-label", (f.omitida ? "Omitida" : "Abrir en la sesión") + " · " + f.par.nombre);
     abrir.onclick = () => abrirConsola(f.id);
     datos.className = "datos"; datos.append(nodo("span", f.omitida ? FUERA[f.omitida][0].toUpperCase() + FUERA[f.omitida].slice(1) : `${PF.mmss(f.duracion)}, ${f.dinamicas} dinámicas`));
     if (!f.omitida) {
@@ -460,7 +518,8 @@ function pintarRutina() {
   $("rutinaVacia").hidden = !!fmri.length;
   $("rutinaVacia").textContent = sinRegiones ? "Marca un punto en el atlas o selecciona las regiones que toca la lesión. También puedes armarla sólo con tus paradigmas." : "Sin tareas propuestas. Revisa los avisos del caso o agrega un paradigma.";
   const n = activas.reduce((a, f) => a + f.corridas, 0), seg = activas.reduce((a, f) => a + f.segundos, 0);
-  $("rutinaTotal").textContent = n ? `${n === 1 ? "1 corrida" : n + " corridas"}, ${PF.mmss(seg)} con pausas y arranque. TR de ${plan.equipo.tr} s.` : "";
+  $("estadoPlan").textContent = n ? "Rutina lista" : "Marca dónde está la lesión";
+  $("rutinaTotal").textContent = !n ? "Elocuente sugiere las tareas y las pasa a la sesión." : `${n === 1 ? "1 corrida" : n + " corridas"}, ${PF.mmss(seg)} con pausas y arranque. TR de ${plan.equipo.tr} s.`;
   $("bRutina").disabled = $("bRutinaArchivo").disabled = !n;
 }
 $("rutinaAgregar").onchange = (e) => { const id = e.target.value; if (id) cambiarRutina((r) => { r.quitar = sin(r.quitar, id); r.poner = [...sin(r.poner, id), id]; }); };
@@ -656,7 +715,7 @@ const LISTA = [
 ];
 function pintarLista() {
   const marcadas = JSON.parse(sessionStorage.getItem("copiloto_lista") || "[]");
-  $("lista").innerHTML = "<h2>Lista antes del paciente</h2>" + LISTA.map((t, i) => `<label><input type="checkbox" data-i="${i}" ${marcadas.includes(i) ? "checked" : ""}> ${esc(t)}</label>`).join("");
+  $("lista").innerHTML = LISTA.map((t, i) => `<label><input type="checkbox" data-i="${i}" ${marcadas.includes(i) ? "checked" : ""}> ${esc(t)}</label>`).join("");
 }
 $("lista").addEventListener("change", () => sessionStorage.setItem("copiloto_lista", JSON.stringify([...document.querySelectorAll("#lista input:checked")].map((i) => +i.dataset.i))));
 
@@ -689,9 +748,9 @@ Entre cada tarea le hablaremos por el intercomunicador.</div>
 function imprimir(html) { $("hoja").innerHTML = html; window.print(); }
 $("bHoja").onclick = () => imprimir(hojaTecnico());
 $("bGuion").onclick = () => imprimir(guionPaciente());
-// El mismo archivo sirve de plan y de rutina: lleva los paradigmas completos y se abre en Paradigmas.
+// El mismo archivo sirve de plan y de rutina: lleva los paradigmas completos y se abre en Sesión.
 function nombreRutina() { const s = document.getElementById("misProtocolos"); return s?.value ? s.selectedOptions[0].text : "Rutina del caso"; }
-$("bPlan").onclick = $("bRutinaArchivo").onclick = () => {
+$("bRutinaArchivo").onclick = () => {
   const datos = { formato: Rutina.FORMATO, nombre: nombreRutina(), creado: new Date().toISOString(), equipo: plan.equipo.nombre, tr: plan.equipo.tr, tiempos: plan.equipo.tiempos,
     caso: leerCaso(), sesion: plan.sesion, procesamiento: plan.procesamiento,
     fmri: plan.fmri.filter((f) => !f.omitida).map((f) => ({ id: f.id, nombre: f.par.nombre, dinamicas: f.dinamicas, tr: plan.equipo.tr, corridas: f.corridas, valorar_repetir: !!f.repetir,
@@ -701,6 +760,10 @@ $("bPlan").onclick = $("bRutinaArchivo").onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
   a.download = nombreRutina().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_") + ".json"; a.click();
 };
+
+// El menú se cierra al elegir, al hacer clic fuera o con Escape.
+document.addEventListener("click", (e) => { const m = $("menuPlan"); if (!m.contains(e.target) || e.target.closest("#menuPlan button")) m.open = false; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("menuPlan").open) { $("menuPlan").open = false; $("menuPlan").firstElementChild.focus(); } });
 
 Tema.boton($("bTema"));
 Tema.alCambiar(() => { pintar(); pintarSync(); });

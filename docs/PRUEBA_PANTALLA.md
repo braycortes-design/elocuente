@@ -19,7 +19,7 @@ Para usarla sin instalar, guarda la consola como favorito. La pantalla del pacie
 1. Conecta el monitor externo en modo extendido. Abre la consola desde el acceso directo o el navegador y permite las ventanas emergentes del sitio.
 2. Pulsa «Proyectar en el monitor del paciente». Si el navegador no permite elegir monitor, usa «Abrir en ventana» y arrastra esa ventana al monitor externo.
 3. En la ventana del paciente, pulsa «Pantalla completa». Revisa instrucciones, tamaño, orientación, espejo y encuadre. Si hay audio, prueba que se escucha desde esa ventana.
-4. Ejecuta una corrida de ensayo con «Simular el resonador». Comprueba que la consola recibe el estado del paciente y que los estímulos llegan completos. Prueba también detener y volver a preparar.
+4. Ejecuta una corrida de ensayo con «Practicar sin resonador». Comprueba que la consola recibe el estado del paciente y que los estímulos llegan completos. Prueba también detener y volver a preparar.
 5. Para probar pulsos externos, desactiva la simulación y verifica la llegada de pulsos desde la caja en la configuración prevista. Registra cualquier pulso perdido y la correspondencia con los volúmenes. El ensayo del navegador no mide la latencia física de pantalla ni certifica la sincronización.
 6. Descarga los archivos del ensayo y confirma que puedes encontrarlos. Comprueba que `Esc` permite salir de pantalla completa y que sabes detener la corrida desde la consola.
 
